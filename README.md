@@ -74,6 +74,8 @@ The central rule is simple: MAVIS core code talks to capability interfaces, not 
 
 The concrete Phase 2 contract is documented in [docs/capability-framework.md](docs/capability-framework.md).
 
+The static household, room, and device model is documented in [docs/digital-home.md](docs/digital-home.md).
+
 ## Repository layout
 
 ```text

@@ -1,0 +1,60 @@
+# Digital Home Contract
+
+## Purpose
+
+The digital-home domain model gives MAVIS one stable description of a household before any device integration exists. It is used first by the in-memory simulator and later by adapters for real smart-home systems.
+
+The model is intentionally static. It describes a home's rooms, household members, device metadata, declared actions, and immutable state snapshots. It does not execute an action, decide permissions, or connect to hardware.
+
+## Domain models
+
+| Model | Responsibility |
+| --- | --- |
+| `Home` | Validated aggregate of rooms, household members, and devices. |
+| `Room` | Named physical area with a stable room identifier. |
+| `HouseholdMember` | Basic identity and role record, without credentials or voice data. |
+| `Device` | Static metadata, room assignment, type, and declared supported actions. |
+| `DeviceState` | Immutable, generic snapshot of one device's values. |
+| `DeviceType` | Initial categories: light, switch, lock, and sensor. |
+| `DeviceAction` | Initial declarations: read state, set power, set brightness, and set lock state. |
+
+## Contract rules
+
+- Identifiers are canonical lower-case strings using letters, numbers, underscores, or hyphens.
+- A `Home` cannot contain duplicate room, member, or device identifiers.
+- Every device must belong to a room that exists in its `Home`.
+- Device state is separate from device metadata, so the later simulator owns changes without mutating the household definition.
+- Models and top-level state mappings are immutable after creation.
+- Roles are descriptive only in this section. The safety-policy feature will decide what roles may do.
+
+## Example
+
+```python
+from app.home import Device, DeviceAction, DeviceType, Home, Room
+
+kitchen = Room(room_id="kitchen", name="Kitchen")
+kitchen_light = Device(
+    device_id="kitchen-main-light",
+    name="Kitchen Main Light",
+    device_type=DeviceType.LIGHT,
+    room_id="kitchen",
+    supported_actions={
+        DeviceAction.READ_STATE,
+        DeviceAction.SET_POWER,
+        DeviceAction.SET_BRIGHTNESS,
+    },
+)
+
+home = Home(
+    home_id="mavis-home",
+    name="MAVIS Home",
+    rooms=(kitchen,),
+    devices=(kitchen_light,),
+)
+```
+
+## Next sections
+
+The next digital-home sections will add deterministic fixture data, an in-memory simulator, action validation, a capability adapter, and scenes. They will use this contract rather than redefining rooms or devices.
+
+Real integrations are explicitly out of scope for this feature. A future Home Assistant or Matter adapter must translate real devices into these same domain concepts rather than alter MAVIS core logic.
