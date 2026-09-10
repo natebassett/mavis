@@ -83,7 +83,7 @@ app/
   intent/       Intent types and routing
   memory/       SQLite storage and semantic memory utilities
   utils/        Shared utilities, including logging
-tests/          Current development checks and examples
+tests/          Automated test layers, fixtures, and manual checks
 docs/           Architecture and public contract documentation
 main.py         Console entry point
 ROADMAP.md      Product roadmap and scope controls
