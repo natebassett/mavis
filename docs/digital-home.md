@@ -79,21 +79,24 @@ state = fixture.state_for("living-room-sensor")
 
 ## In-memory simulator
 
-`HomeSimulator` creates an isolated runtime state from a fixture. It supports device and room lookup, immutable snapshots, deterministic room-state queries, and generic state patches.
+`HomeSimulator` creates an isolated runtime state from a fixture. It supports device and room lookup, immutable snapshots, deterministic room-state queries, and validated device commands.
 
 ```python
-from app.home import HomeSimulator
+from app.home import DeviceAction, DeviceCommand, HomeSimulator
 
 simulator = HomeSimulator.with_default_fixture()
-transition = simulator.update_state(
-    "kitchen-main-light",
-    {"power": True},
+result = simulator.perform_action(
+    DeviceCommand(
+        "kitchen-main-light",
+        DeviceAction.SET_POWER,
+        {"power": True},
+    )
 )
 ```
 
-Each update returns a `StateTransition` containing the previous snapshot, current snapshot, and sorted fields that actually changed. Creating or changing a simulator never changes the fixture or another simulator instance.
+Each state-changing action returns a `DeviceActionResult` containing a `StateTransition` with the previous snapshot, current snapshot, and sorted fields that actually changed. A `read-state` action returns the current state without creating a transition. Creating or changing a simulator never changes the fixture or another simulator instance.
 
-The simulator currently validates state structure only. It does not yet decide whether a light supports a lock state, whether brightness is within range, whether a user is permitted, or whether confirmation is required. Those rules belong to the following device-action and safety sections.
+The simulator routes every command through the device rules before changing its private state. Callers cannot use the public simulator API to bypass supported-action, parameter-type, or value-range validation. User permissions and confirmation requirements still belong to the later safety-policy section.
 
 ## Device commands and rules
 

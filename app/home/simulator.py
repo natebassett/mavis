@@ -7,13 +7,15 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from app.home.errors import (
+    DeviceActionValidationError,
     InvalidHomeModelError,
     InvalidStateChangeError,
     UnknownDeviceError,
     UnknownRoomError,
 )
 from app.home.fixtures import DigitalHomeFixture, create_default_fixture
-from app.home.models import Device, DeviceState, Home, Room
+from app.home.models import Device, DeviceAction, DeviceState, Home, Room
+from app.home.rules import DeviceActionRules, DeviceCommand
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,12 +58,62 @@ class StateTransition:
         return bool(self.changed_fields)
 
 
+@dataclass(frozen=True, slots=True)
+class DeviceActionResult:
+    """The typed simulator outcome of one validated device command."""
+
+    command: DeviceCommand
+    state: DeviceState
+    transition: StateTransition | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.command, DeviceCommand):
+            raise DeviceActionValidationError(
+                "command must be a DeviceCommand value."
+            )
+
+        if not isinstance(self.state, DeviceState):
+            raise DeviceActionValidationError(
+                "state must be a DeviceState value."
+            )
+
+        if self.state.device_id != self.command.device_id:
+            raise DeviceActionValidationError(
+                "Action result state must match the command device."
+            )
+
+        is_read = self.command.action is DeviceAction.READ_STATE
+
+        if is_read and self.transition is not None:
+            raise DeviceActionValidationError(
+                "A read-state result must not contain a state transition."
+            )
+
+        if not is_read and self.transition is None:
+            raise DeviceActionValidationError(
+                "A state-changing action result requires a transition."
+            )
+
+        if self.transition is not None and (
+            self.transition.device_id != self.command.device_id
+            or self.transition.current_state != self.state
+        ):
+            raise DeviceActionValidationError(
+                "Action result transition must match its command and state."
+            )
+
+    @property
+    def changed(self) -> bool:
+        """Whether the validated command changed observable device state."""
+        return self.transition is not None and self.transition.changed
+
+
 class HomeSimulator:
     """Own isolated in-memory state for one digital-home fixture.
 
-    The simulator applies generic state patches only. Device-specific action
-    support, value ranges, safety policy, persistence, resets, and fault
-    injection are intentionally handled by later Phase 2 sections.
+    The simulator accepts typed device commands and enforces device-specific
+    action rules before changing state. Safety policy, persistence, resets, and
+    fault injection are intentionally handled by later Phase 2 sections.
     """
 
     def __init__(self, fixture: DigitalHomeFixture):
@@ -131,16 +183,39 @@ class HomeSimulator:
         """Return an immutable copy of every current simulator state."""
         return MappingProxyType(dict(self._states))
 
-    def update_state(
+    def perform_action(self, command: DeviceCommand) -> DeviceActionResult:
+        """Validate and execute one typed device command in memory."""
+        if not isinstance(command, DeviceCommand):
+            raise DeviceActionValidationError(
+                "HomeSimulator requires a DeviceCommand."
+            )
+
+        device = self.device_for(command.device_id)
+        current_state = self._states[device.device_id]
+        DeviceActionRules.validate_state(device, current_state)
+        state_changes = DeviceActionRules.state_changes_for(device, command)
+
+        if command.action is DeviceAction.READ_STATE:
+            return DeviceActionResult(command=command, state=current_state)
+
+        transition = self._update_state(command.device_id, state_changes)
+        DeviceActionRules.validate_state(device, transition.current_state)
+
+        return DeviceActionResult(
+            command=command,
+            state=transition.current_state,
+            transition=transition,
+        )
+
+    def _update_state(
         self,
         device_id: str,
         changes: Mapping[str, Any],
     ) -> StateTransition:
         """Merge a generic state patch and return its immutable transition.
 
-        This method validates only the structural state contract. The next
-        digital-home section will validate whether a device type supports an
-        action and whether its values are within an allowed range.
+        This internal primitive is reachable only after device-action rules
+        have produced a validated state patch.
         """
         device = self.device_for(device_id)
 

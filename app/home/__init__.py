@@ -24,13 +24,14 @@ from app.home.models import (
     HouseholdRole,
     Room,
 )
-from app.home.simulator import HomeSimulator, StateTransition
+from app.home.simulator import DeviceActionResult, HomeSimulator, StateTransition
 from app.home.rules import DeviceActionRules, DeviceCommand
 
 __all__ = [
     "Device",
     "DeviceAction",
     "DeviceActionRules",
+    "DeviceActionResult",
     "DeviceActionValidationError",
     "DeviceCommand",
     "DeviceState",

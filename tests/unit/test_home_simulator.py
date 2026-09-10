@@ -6,9 +6,12 @@ from types import MappingProxyType
 import unittest
 
 from app.home import (
+    DeviceAction,
+    DeviceCommand,
     HomeSimulator,
     InvalidHomeModelError,
-    InvalidStateChangeError,
+    InvalidActionParametersError,
+    UnsupportedDeviceActionError,
     UnknownDeviceError,
     UnknownRoomError,
     create_default_fixture,
@@ -25,24 +28,32 @@ class HomeSimulatorTests(unittest.TestCase):
             HomeSimulator(object())  # type: ignore[arg-type]
 
     def test_simulator_starts_from_fixture_without_mutating_it(self) -> None:
-        transition = self.simulator.update_state(
-            "kitchen-main-light",
-            {"power": True, "brightness": 50},
+        result = self.simulator.perform_action(
+            DeviceCommand(
+                "kitchen-main-light",
+                DeviceAction.SET_POWER,
+                {"power": True},
+            )
         )
+        transition = result.transition
 
         self.assertFalse(
             self.fixture.state_for("kitchen-main-light").values["power"]
         )
         self.assertFalse(transition.previous_state.values["power"])
         self.assertTrue(transition.current_state.values["power"])
-        self.assertEqual(("brightness", "power"), transition.changed_fields)
-        self.assertTrue(transition.changed)
+        self.assertEqual(("power",), transition.changed_fields)
+        self.assertTrue(result.changed)
 
     def test_update_merges_values_and_preserves_unmodified_fields(self) -> None:
-        transition = self.simulator.update_state(
-            "living-room-lamp",
-            {" Brightness ": 40},
+        result = self.simulator.perform_action(
+            DeviceCommand(
+                "living-room-lamp",
+                DeviceAction.SET_BRIGHTNESS,
+                {" Brightness ": 40},
+            )
         )
+        transition = result.transition
 
         self.assertFalse(transition.current_state.values["power"])
         self.assertEqual(40, transition.current_state.values["brightness"])
@@ -53,23 +64,54 @@ class HomeSimulatorTests(unittest.TestCase):
         )
 
     def test_no_op_update_returns_an_unchanged_transition(self) -> None:
-        transition = self.simulator.update_state(
-            "entrance-door-lock",
-            {"locked": True},
+        result = self.simulator.perform_action(
+            DeviceCommand(
+                "entrance-door-lock",
+                DeviceAction.SET_LOCK_STATE,
+                {"locked": True},
+            )
         )
+        transition = result.transition
 
-        self.assertFalse(transition.changed)
+        self.assertFalse(result.changed)
         self.assertEqual((), transition.changed_fields)
 
-    def test_simulator_rejects_empty_or_structurally_invalid_changes(self) -> None:
-        with self.assertRaises(InvalidStateChangeError):
-            self.simulator.update_state("bedroom-light", {})
+    def test_read_action_returns_state_without_a_transition(self) -> None:
+        result = self.simulator.perform_action(
+            DeviceCommand("living-room-sensor", DeviceAction.READ_STATE)
+        )
 
-        with self.assertRaises(InvalidStateChangeError):
-            self.simulator.update_state(
-                "bedroom-light",
-                {"invalid key": True},
+        self.assertEqual("living-room-sensor", result.state.device_id)
+        self.assertIsNone(result.transition)
+        self.assertFalse(result.changed)
+
+    def test_invalid_action_does_not_change_simulator_state(self) -> None:
+        before = self.simulator.snapshot()
+
+        with self.assertRaises(UnsupportedDeviceActionError):
+            self.simulator.perform_action(
+                DeviceCommand(
+                    "living-room-sensor",
+                    DeviceAction.SET_POWER,
+                    {"power": True},
+                )
             )
+
+        self.assertEqual(before, self.simulator.snapshot())
+
+    def test_invalid_action_parameters_do_not_change_state(self) -> None:
+        before = self.simulator.state_for("bedroom-light")
+
+        with self.assertRaises(InvalidActionParametersError):
+            self.simulator.perform_action(
+                DeviceCommand(
+                    "bedroom-light",
+                    DeviceAction.SET_BRIGHTNESS,
+                    {"brightness": 101},
+                )
+            )
+
+        self.assertEqual(before, self.simulator.state_for("bedroom-light"))
 
     def test_unknown_devices_and_rooms_raise_specific_errors(self) -> None:
         with self.assertRaises(UnknownDeviceError):
@@ -96,14 +138,26 @@ class HomeSimulatorTests(unittest.TestCase):
                 "bedroom-light"
             )  # type: ignore[index]
 
-        self.simulator.update_state("bedroom-light", {"power": True})
+        self.simulator.perform_action(
+            DeviceCommand(
+                "bedroom-light",
+                DeviceAction.SET_POWER,
+                {"power": True},
+            )
+        )
 
         self.assertFalse(snapshot["bedroom-light"].values["power"])
         self.assertTrue(self.simulator.state_for("bedroom-light").values["power"])
 
     def test_simulator_instances_do_not_share_runtime_state(self) -> None:
         other_simulator = HomeSimulator.with_default_fixture()
-        self.simulator.update_state("kitchen-main-light", {"power": True})
+        self.simulator.perform_action(
+            DeviceCommand(
+                "kitchen-main-light",
+                DeviceAction.SET_POWER,
+                {"power": True},
+            )
+        )
 
         self.assertTrue(
             self.simulator.state_for("kitchen-main-light").values["power"]
