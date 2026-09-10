@@ -23,3 +23,23 @@ class UnknownRoomError(HomeSimulationError, LookupError):
 
 class InvalidStateChangeError(HomeSimulationError, ValueError):
     """Raised when a requested state change cannot form a valid snapshot."""
+
+
+class DeviceActionValidationError(HomeSimulationError, ValueError):
+    """Base class for invalid device commands, declarations, or state."""
+
+
+class UnsupportedDeviceActionError(DeviceActionValidationError):
+    """Raised when a device does not support a requested action."""
+
+
+class InvalidActionParametersError(DeviceActionValidationError):
+    """Raised when device-action parameters are missing or invalid."""
+
+
+class InvalidDeviceStateError(DeviceActionValidationError):
+    """Raised when device state does not satisfy its type contract."""
+
+
+class InvalidDeviceDefinitionError(DeviceActionValidationError):
+    """Raised when a device declares actions its type cannot support."""

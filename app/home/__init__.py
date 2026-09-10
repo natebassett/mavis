@@ -1,12 +1,17 @@
 """Domain contracts for MAVIS's simulated and future physical home."""
 
 from app.home.errors import (
+    DeviceActionValidationError,
     DigitalHomeError,
     HomeSimulationError,
+    InvalidActionParametersError,
+    InvalidDeviceDefinitionError,
+    InvalidDeviceStateError,
     InvalidHomeModelError,
     InvalidStateChangeError,
     UnknownDeviceError,
     UnknownRoomError,
+    UnsupportedDeviceActionError,
 )
 from app.home.fixtures import DigitalHomeFixture, create_default_fixture
 from app.home.models import (
@@ -20,10 +25,14 @@ from app.home.models import (
     Room,
 )
 from app.home.simulator import HomeSimulator, StateTransition
+from app.home.rules import DeviceActionRules, DeviceCommand
 
 __all__ = [
     "Device",
     "DeviceAction",
+    "DeviceActionRules",
+    "DeviceActionValidationError",
+    "DeviceCommand",
     "DeviceState",
     "DeviceType",
     "DigitalHomeFixture",
@@ -34,10 +43,14 @@ __all__ = [
     "HouseholdMember",
     "HouseholdRole",
     "InvalidHomeModelError",
+    "InvalidActionParametersError",
+    "InvalidDeviceDefinitionError",
+    "InvalidDeviceStateError",
     "InvalidStateChangeError",
     "Room",
     "StateTransition",
     "UnknownDeviceError",
     "UnknownRoomError",
+    "UnsupportedDeviceActionError",
     "create_default_fixture",
 ]

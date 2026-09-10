@@ -17,6 +17,7 @@ from app.home.models import (
     HouseholdRole,
     Room,
 )
+from app.home.rules import DeviceActionRules
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +78,13 @@ class DigitalHomeFixture:
             raise InvalidHomeModelError(
                 "Initial states must cover exactly the fixture's devices "
                 f"({'; '.join(details)})."
+            )
+
+        for device in self.home.devices:
+            DeviceActionRules.validate_device(device)
+            DeviceActionRules.validate_state(
+                device,
+                normalised_states[device.device_id],
             )
 
         object.__setattr__(

@@ -95,6 +95,21 @@ Each update returns a `StateTransition` containing the previous snapshot, curren
 
 The simulator currently validates state structure only. It does not yet decide whether a light supports a lock state, whether brightness is within range, whether a user is permitted, or whether confirmation is required. Those rules belong to the following device-action and safety sections.
 
+## Device commands and rules
+
+`DeviceCommand` provides a typed, immutable instruction for one simulated device. `DeviceActionRules` validates the command against the device's declared actions and category before producing a canonical state patch.
+
+Current parameter contracts are:
+
+| Action | Valid device types | Parameters |
+| --- | --- | --- |
+| `read-state` | All declared devices | None |
+| `set-power` | Light, switch | `power`: boolean |
+| `set-brightness` | Light | `brightness`: integer from `0` to `100` |
+| `set-lock-state` | Lock | `locked`: boolean |
+
+Fixtures now validate every device declaration and initial state against these rules. Sensors remain read-only, every device must declare `read-state`, and state values must be simple scalar values that can later be logged or serialised predictably.
+
 ## Next sections
 
 The next digital-home sections will add action validation, a capability adapter, and scenes. They will use this contract, fixture baseline, and simulator rather than redefining rooms or devices.
