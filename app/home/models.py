@@ -54,10 +54,17 @@ def _freeze_mapping(value: Mapping[str, Any], field_name: str) -> Mapping[str, A
     if not value:
         return _EMPTY_MAPPING
 
-    frozen_value = dict(value)
+    frozen_value: dict[str, Any] = {}
 
-    for key in frozen_value:
-        _normalise_identifier(key, f"{field_name} key")
+    for key, item in value.items():
+        normalised_key = _normalise_identifier(key, f"{field_name} key")
+
+        if normalised_key in frozen_value:
+            raise InvalidHomeModelError(
+                f"{field_name} must not contain duplicate normalised keys."
+            )
+
+        frozen_value[normalised_key] = item
 
     return MappingProxyType(frozen_value)
 

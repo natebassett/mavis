@@ -77,8 +77,26 @@ fixture = create_default_fixture()
 state = fixture.state_for("living-room-sensor")
 ```
 
+## In-memory simulator
+
+`HomeSimulator` creates an isolated runtime state from a fixture. It supports device and room lookup, immutable snapshots, deterministic room-state queries, and generic state patches.
+
+```python
+from app.home import HomeSimulator
+
+simulator = HomeSimulator.with_default_fixture()
+transition = simulator.update_state(
+    "kitchen-main-light",
+    {"power": True},
+)
+```
+
+Each update returns a `StateTransition` containing the previous snapshot, current snapshot, and sorted fields that actually changed. Creating or changing a simulator never changes the fixture or another simulator instance.
+
+The simulator currently validates state structure only. It does not yet decide whether a light supports a lock state, whether brightness is within range, whether a user is permitted, or whether confirmation is required. Those rules belong to the following device-action and safety sections.
+
 ## Next sections
 
-The next digital-home sections will add an in-memory simulator, action validation, a capability adapter, and scenes. They will use this contract and fixture baseline rather than redefining rooms or devices.
+The next digital-home sections will add action validation, a capability adapter, and scenes. They will use this contract, fixture baseline, and simulator rather than redefining rooms or devices.
 
 Real integrations are explicitly out of scope for this feature. A future Home Assistant or Matter adapter must translate real devices into these same domain concepts rather than alter MAVIS core logic.

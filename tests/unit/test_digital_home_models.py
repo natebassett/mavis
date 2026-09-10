@@ -99,14 +99,22 @@ class DigitalHomeModelTests(unittest.TestCase):
     def test_device_state_freezes_values(self) -> None:
         state = DeviceState(
             device_id="kitchen-main-light",
-            values={"power": True, "brightness": 60},
+            values={" Power ": True, "brightness": 60},
         )
 
         self.assertIsInstance(state.values, MappingProxyType)
+        self.assertTrue(state.values["power"])
         self.assertEqual(60, state.values["brightness"])
 
         with self.assertRaises(TypeError):
             state.values["brightness"] = 20  # type: ignore[index]
+
+    def test_device_state_rejects_duplicate_normalised_keys(self) -> None:
+        with self.assertRaisesRegex(InvalidHomeModelError, "duplicate"):
+            DeviceState(
+                device_id="kitchen-main-light",
+                values={"power": True, " POWER ": False},
+            )
 
     def test_models_reject_invalid_identifiers(self) -> None:
         with self.assertRaises(InvalidHomeModelError):

@@ -1,0 +1,183 @@
+"""Deterministic in-memory state engine for the MAVIS digital home."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Mapping
+
+from app.home.errors import (
+    InvalidHomeModelError,
+    InvalidStateChangeError,
+    UnknownDeviceError,
+    UnknownRoomError,
+)
+from app.home.fixtures import DigitalHomeFixture, create_default_fixture
+from app.home.models import Device, DeviceState, Home, Room
+
+
+@dataclass(frozen=True, slots=True)
+class StateTransition:
+    """An immutable before-and-after record for one simulator state update."""
+
+    device_id: str
+    previous_state: DeviceState
+    current_state: DeviceState
+    changed_fields: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.previous_state, DeviceState):
+            raise InvalidStateChangeError(
+                "previous_state must be a DeviceState value."
+            )
+
+        if not isinstance(self.current_state, DeviceState):
+            raise InvalidStateChangeError(
+                "current_state must be a DeviceState value."
+            )
+
+        if (
+            self.device_id != self.previous_state.device_id
+            or self.device_id != self.current_state.device_id
+        ):
+            raise InvalidStateChangeError(
+                "A state transition must refer to one matching device."
+            )
+
+        object.__setattr__(
+            self,
+            "changed_fields",
+            tuple(sorted(set(self.changed_fields))),
+        )
+
+    @property
+    def changed(self) -> bool:
+        """Whether the update produced at least one observable state change."""
+        return bool(self.changed_fields)
+
+
+class HomeSimulator:
+    """Own isolated in-memory state for one digital-home fixture.
+
+    The simulator applies generic state patches only. Device-specific action
+    support, value ranges, safety policy, persistence, resets, and fault
+    injection are intentionally handled by later Phase 2 sections.
+    """
+
+    def __init__(self, fixture: DigitalHomeFixture):
+        if not isinstance(fixture, DigitalHomeFixture):
+            raise InvalidHomeModelError(
+                "HomeSimulator requires a DigitalHomeFixture."
+            )
+
+        self._fixture = fixture
+        self._states = {
+            device_id: DeviceState(
+                device_id=state.device_id,
+                values=dict(state.values),
+            )
+            for device_id, state in fixture.initial_states.items()
+        }
+
+    @classmethod
+    def with_default_fixture(cls) -> "HomeSimulator":
+        """Create an isolated simulator using the standard sandbox fixture."""
+        return cls(create_default_fixture())
+
+    @property
+    def home(self) -> Home:
+        """Return the immutable household definition used by the simulator."""
+        return self._fixture.home
+
+    def device_for(self, device_id: str) -> Device:
+        """Return device metadata or raise a simulator-specific lookup error."""
+        try:
+            device = self.home.device_by_id(device_id)
+        except InvalidHomeModelError as error:
+            raise UnknownDeviceError(f"Unknown device: {device_id!r}.") from error
+
+        if device is None:
+            raise UnknownDeviceError(f"Unknown device: {device_id!r}.")
+
+        return device
+
+    def room_for(self, room_id: str) -> Room:
+        """Return room metadata or raise a simulator-specific lookup error."""
+        try:
+            room = self.home.room_by_id(room_id)
+        except InvalidHomeModelError as error:
+            raise UnknownRoomError(f"Unknown room: {room_id!r}.") from error
+
+        if room is None:
+            raise UnknownRoomError(f"Unknown room: {room_id!r}.")
+
+        return room
+
+    def state_for(self, device_id: str) -> DeviceState:
+        """Return the current immutable state snapshot for one known device."""
+        device = self.device_for(device_id)
+        return self._states[device.device_id]
+
+    def states_for_room(self, room_id: str) -> tuple[DeviceState, ...]:
+        """Return current state snapshots in deterministic home-device order."""
+        room = self.room_for(room_id)
+        return tuple(
+            self._states[device.device_id]
+            for device in self.home.devices
+            if device.room_id == room.room_id
+        )
+
+    def snapshot(self) -> Mapping[str, DeviceState]:
+        """Return an immutable copy of every current simulator state."""
+        return MappingProxyType(dict(self._states))
+
+    def update_state(
+        self,
+        device_id: str,
+        changes: Mapping[str, Any],
+    ) -> StateTransition:
+        """Merge a generic state patch and return its immutable transition.
+
+        This method validates only the structural state contract. The next
+        digital-home section will validate whether a device type supports an
+        action and whether its values are within an allowed range.
+        """
+        device = self.device_for(device_id)
+
+        if not isinstance(changes, Mapping) or not changes:
+            raise InvalidStateChangeError(
+                "State changes must be a non-empty mapping."
+            )
+
+        try:
+            validated_changes = DeviceState(
+                device_id=device.device_id,
+                values=changes,
+            ).values
+            previous_state = self._states[device.device_id]
+            new_values = dict(previous_state.values)
+            new_values.update(validated_changes)
+            current_state = DeviceState(
+                device_id=device.device_id,
+                values=new_values,
+            )
+        except InvalidHomeModelError as error:
+            raise InvalidStateChangeError(
+                f"Invalid state change for device '{device.device_id}'."
+            ) from error
+
+        changed_fields = tuple(
+            key
+            for key, value in validated_changes.items()
+            if key not in previous_state.values
+            or previous_state.values[key] != value
+        )
+
+        self._states[device.device_id] = current_state
+
+        return StateTransition(
+            device_id=device.device_id,
+            previous_state=previous_state,
+            current_state=current_state,
+            changed_fields=changed_fields,
+        )
