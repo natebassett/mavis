@@ -55,6 +55,30 @@ home = Home(
 
 ## Next sections
 
-The next digital-home sections will add deterministic fixture data, an in-memory simulator, action validation, a capability adapter, and scenes. They will use this contract rather than redefining rooms or devices.
+## Deterministic fixture baseline
+
+`create_default_fixture()` returns a fresh fictional household for automated tests and future simulator development. It contains four rooms, two generic household records, and six devices:
+
+| Device | Type | Initial state |
+| --- | --- | --- |
+| Kitchen Main Light | Light | Off, brightness `0` |
+| Kitchen Coffee Switch | Switch | Off |
+| Living Room Lamp | Light | Off, brightness `0` |
+| Living Room Sensor | Sensor | `20.0` °C, no motion |
+| Bedroom Light | Light | Off, brightness `0` |
+| Entrance Door Lock | Lock | Simulated locked state |
+
+The fixture is private, in-memory, and deterministic. It does not describe a real home, read sensors, retain test changes, or operate hardware. A `DigitalHomeFixture` requires an immutable baseline state for every declared device, which prevents incomplete test setup.
+
+```python
+from app.home import create_default_fixture
+
+fixture = create_default_fixture()
+state = fixture.state_for("living-room-sensor")
+```
+
+## Next sections
+
+The next digital-home sections will add an in-memory simulator, action validation, a capability adapter, and scenes. They will use this contract and fixture baseline rather than redefining rooms or devices.
 
 Real integrations are explicitly out of scope for this feature. A future Home Assistant or Matter adapter must translate real devices into these same domain concepts rather than alter MAVIS core logic.
