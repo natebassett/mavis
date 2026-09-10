@@ -98,7 +98,7 @@ Phase 2 is intentionally split into focused feature branches. Each stream includ
 | ---: | --- | --- | --- | --- |
 | 1 | `p2/capability-framework` | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
 | 2 | `p2/test-harness` | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
-| 3 | `p2/digital-home` | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | Planned |
+| 3 | `p2/digital-home` | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | In progress |
 | 4 | `p2/action-lifecycle` | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
 | 5 | `p2/safety-policy` | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
 | 6 | `p2/audit-events` | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
@@ -108,6 +108,17 @@ Phase 2 is intentionally split into focused feature branches. Each stream includ
 | 10 | `p2/diagnostics` | Health/status output, configuration checks, and developer diagnostics. | Action lifecycle, audit events | Planned |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
+
+### Digital home section log
+
+- [x] **2a.1** — Define validated, immutable household, room, member, device, and device-state domain models.
+- [ ] **2a.2** — Add deterministic home fixtures and initial device-state baselines.
+- [ ] **2a.3** — Add an in-memory simulator for querying and changing simulated state.
+- [ ] **2a.4** — Add device action rules and typed validation failures.
+- [ ] **2a.5** — Expose the simulator through the MAVIS capability framework.
+- [ ] **2a.6** — Add validated, multi-device simulated scenes.
+- [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
+- [ ] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
 
 ### Exit criteria
 
