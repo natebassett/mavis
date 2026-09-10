@@ -114,7 +114,7 @@ The initial sequence is deliberate: it creates the shared contracts and quality 
 - [x] **2a.1** — Define validated, immutable household, room, member, device, and device-state domain models.
 - [x] **2a.2** — Add deterministic home fixtures and initial device-state baselines.
 - [x] **2a.3** — Add an in-memory simulator for querying and changing simulated state.
-- [ ] **2a.4** — Add device action rules and typed validation failures.
+- [x] **2a.4** — Add device action rules and typed validation failures.
 - [ ] **2a.5** — Expose the simulator through the MAVIS capability framework.
 - [ ] **2a.6** — Add validated, multi-device simulated scenes.
 - [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
