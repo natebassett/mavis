@@ -76,8 +76,8 @@ Feature branches are created from the current phase integration branch and merge
 
 ### Scope
 
-- [ ] Define capability interfaces for action execution, model responses, device state, and structured execution results.
-- [ ] Implement a capability registry, shared error types, and configuration validation.
+- [x] Define capability interfaces for action execution, model responses, device state, and structured execution results.
+- [x] Implement a capability registry, shared error types, and configuration validation.
 - [ ] Implement a simulated household: rooms, users, lights, locks, scenes, and routine device states.
 - [ ] Add an action lifecycle: plan, validate, request approval, execute, and record a result.
 - [ ] Add risk classification, permission rules, confirmation flows, dry-run mode, and an emergency stop.
@@ -86,25 +86,26 @@ Feature branches are created from the current phase integration branch and merge
 - [ ] Define a `ModelProvider` boundary with a fake scripted implementation; do not add a real LLM runtime yet.
 - [ ] Define the memory-context boundary needed by actions; richer personal memory remains Phase 3 work.
 - [ ] Connect the orchestrator to intent, memory, and simulated capabilities.
-- [ ] Create a formal automated unit, integration, and acceptance test suite.
+- [x] Create a formal automated unit, integration, and acceptance test suite.
+- [x] Add continuous integration for deterministic automated tests.
 - [ ] Establish a text-command interaction loop with useful help, status, and diagnostic output.
 
 ### Planned delivery streams
 
 Phase 2 is intentionally split into focused feature branches. Each stream includes its own tests and documentation, then merges into `p2/sandbox` before the next dependent stream begins.
 
-| Order | Feature branch | Outcome | Depends on |
-| ---: | --- | --- | --- |
-| 1 | `p2/capability-framework` | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel |
-| 2 | `p2/test-harness` | Test layout, fixtures, scenario conventions, and integration checks. | MAVIS Kernel |
-| 3 | `p2/digital-home` | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness |
-| 4 | `p2/action-lifecycle` | Structured planning, validation, execution, and result handling. | Capability framework, digital home |
-| 5 | `p2/safety-policy` | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle |
-| 6 | `p2/audit-events` | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy |
-| 7 | `p2/simulation-tools` | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness |
-| 8 | `p2/model-provider-contract` | Replaceable model interface and a fake scripted provider for tests. | Capability framework |
-| 9 | `p2/memory-contract` | Explicit action-to-memory context and storage boundary. | Capability framework |
-| 10 | `p2/diagnostics` | Health/status output, configuration checks, and developer diagnostics. | Action lifecycle, audit events |
+| Order | Feature branch | Outcome | Depends on | Status |
+| ---: | --- | --- | --- | --- |
+| 1 | `p2/capability-framework` | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
+| 2 | `p2/test-harness` | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
+| 3 | `p2/digital-home` | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | Planned |
+| 4 | `p2/action-lifecycle` | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
+| 5 | `p2/safety-policy` | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
+| 6 | `p2/audit-events` | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
+| 7 | `p2/simulation-tools` | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Planned |
+| 8 | `p2/model-provider-contract` | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Planned |
+| 9 | `p2/memory-contract` | Explicit action-to-memory context and storage boundary. | Capability framework | Planned |
+| 10 | `p2/diagnostics` | Health/status output, configuration checks, and developer diagnostics. | Action lifecycle, audit events | Planned |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
 
