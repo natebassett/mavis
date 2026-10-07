@@ -9,13 +9,16 @@ from typing import Any, Mapping
 from app.home.errors import (
     DeviceActionValidationError,
     InvalidHomeModelError,
+    InvalidSceneError,
     InvalidStateChangeError,
     UnknownDeviceError,
     UnknownRoomError,
+    UnknownSceneError,
 )
 from app.home.fixtures import DigitalHomeFixture, create_default_fixture
-from app.home.models import Device, DeviceAction, DeviceState, Home, Room
+from app.home.models import Device, DeviceAction, DeviceState, Home, Room, _as_tuple
 from app.home.rules import DeviceActionRules, DeviceCommand
+from app.home.scenes import Scene
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +111,49 @@ class DeviceActionResult:
         return self.transition is not None and self.transition.changed
 
 
+@dataclass(frozen=True, slots=True)
+class SceneResult:
+    """Immutable, ordered per-command outcomes from one committed scene."""
+
+    scene: Scene
+    results: tuple[DeviceActionResult, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.scene, Scene):
+            raise InvalidSceneError("SceneResult requires a Scene.")
+
+        try:
+            results = _as_tuple(self.results, "results")
+        except InvalidHomeModelError as error:
+            raise InvalidSceneError(str(error)) from error
+
+        if not all(isinstance(result, DeviceActionResult) for result in results):
+            raise InvalidSceneError(
+                "Scene results must contain DeviceActionResult values."
+            )
+
+        if tuple(result.command for result in results) != self.scene.commands:
+            raise InvalidSceneError(
+                "Scene results must match every command in scene order."
+            )
+
+        object.__setattr__(self, "results", results)
+
+    @property
+    def changed(self) -> bool:
+        """Whether at least one scene command changed observable state."""
+        return any(result.changed for result in self.results)
+
+    @property
+    def changed_device_ids(self) -> tuple[str, ...]:
+        """Unique changed targets in the order their first change occurred."""
+        return tuple(
+            dict.fromkeys(
+                result.command.device_id for result in self.results if result.changed
+            )
+        )
+
+
 class HomeSimulator:
     """Own isolated in-memory state for one digital-home fixture.
 
@@ -183,22 +229,67 @@ class HomeSimulator:
         """Return an immutable copy of every current simulator state."""
         return MappingProxyType(dict(self._states))
 
+    def scene_for(self, scene_id: str) -> Scene:
+        """Return a fixture scene or raise a typed lookup error."""
+        try:
+            scene = self._fixture.scene_for(scene_id)
+        except InvalidHomeModelError as error:
+            raise UnknownSceneError(f"Unknown scene: {scene_id!r}.") from error
+
+        if scene is None:
+            raise UnknownSceneError(f"Unknown scene: {scene_id!r}.")
+
+        return scene
+
+    def perform_scene(self, scene: Scene) -> SceneResult:
+        """Prepare all commands on copied state, then commit the whole scene.
+
+        No live state is changed until every command, resulting state, and
+        scene outcome has been validated. Any exception during preparation
+        leaves the original state intact. This guarantee applies to this
+        synchronous in-memory simulator, not to future physical devices.
+        """
+        if not isinstance(scene, Scene):
+            raise InvalidSceneError("HomeSimulator requires a Scene.")
+
+        staged_states = dict(self._states)
+        results = []
+        for command in scene.commands:
+            outcome = self._prepare_action(command, staged_states)
+            staged_states[command.device_id] = outcome.state
+            results.append(outcome)
+
+        result = SceneResult(scene, tuple(results))
+        self._states = staged_states
+        return result
+
     def perform_action(self, command: DeviceCommand) -> DeviceActionResult:
         """Validate and execute one typed device command in memory."""
+        outcome = self._prepare_action(command, self._states)
+        if outcome.transition is not None:
+            self._states[command.device_id] = outcome.state
+        return outcome
+
+    def _prepare_action(
+        self,
+        command: DeviceCommand,
+        states: Mapping[str, DeviceState],
+    ) -> DeviceActionResult:
+        """Compute a validated command outcome without changing supplied state."""
         if not isinstance(command, DeviceCommand):
             raise DeviceActionValidationError(
                 "HomeSimulator requires a DeviceCommand."
             )
 
         device = self.device_for(command.device_id)
-        current_state = self._states[device.device_id]
+        current_state = states[device.device_id]
         DeviceActionRules.validate_state(device, current_state)
         state_changes = DeviceActionRules.state_changes_for(device, command)
 
         if command.action is DeviceAction.READ_STATE:
             return DeviceActionResult(command=command, state=current_state)
 
-        transition = self._update_state(command.device_id, state_changes)
+        transition = self._prepare_transition(current_state, state_changes)
         DeviceActionRules.validate_state(device, transition.current_state)
 
         return DeviceActionResult(
@@ -207,17 +298,17 @@ class HomeSimulator:
             transition=transition,
         )
 
-    def _update_state(
+    def _prepare_transition(
         self,
-        device_id: str,
+        previous_state: DeviceState,
         changes: Mapping[str, Any],
     ) -> StateTransition:
-        """Merge a generic state patch and return its immutable transition.
+        """Merge a validated state patch without mutating runtime state.
 
         This internal primitive is reachable only after device-action rules
         have produced a validated state patch.
         """
-        device = self.device_for(device_id)
+        device_id = previous_state.device_id
 
         if not isinstance(changes, Mapping) or not changes:
             raise InvalidStateChangeError(
@@ -226,19 +317,18 @@ class HomeSimulator:
 
         try:
             validated_changes = DeviceState(
-                device_id=device.device_id,
+                device_id=device_id,
                 values=changes,
             ).values
-            previous_state = self._states[device.device_id]
             new_values = dict(previous_state.values)
             new_values.update(validated_changes)
             current_state = DeviceState(
-                device_id=device.device_id,
+                device_id=device_id,
                 values=new_values,
             )
         except InvalidHomeModelError as error:
             raise InvalidStateChangeError(
-                f"Invalid state change for device '{device.device_id}'."
+                f"Invalid state change for device '{device_id}'."
             ) from error
 
         changed_fields = tuple(
@@ -248,10 +338,8 @@ class HomeSimulator:
             or previous_state.values[key] != value
         )
 
-        self._states[device.device_id] = current_state
-
         return StateTransition(
-            device_id=device.device_id,
+            device_id=device_id,
             previous_state=previous_state,
             current_state=current_state,
             changed_fields=changed_fields,

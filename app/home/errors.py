@@ -43,3 +43,11 @@ class InvalidDeviceStateError(DeviceActionValidationError):
 
 class InvalidDeviceDefinitionError(DeviceActionValidationError):
     """Raised when a device declares actions its type cannot support."""
+
+
+class InvalidSceneError(DeviceActionValidationError):
+    """Raised when a scene definition or outcome breaks the scene contract."""
+
+
+class UnknownSceneError(HomeSimulationError, LookupError):
+    """Raised when a named scene is absent from the simulator fixture."""

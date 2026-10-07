@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
 
-from app.home.errors import InvalidHomeModelError
+from app.home.errors import InvalidHomeModelError, InvalidSceneError
 from app.home.models import (
     Device,
     DeviceAction,
@@ -16,13 +16,16 @@ from app.home.models import (
     HouseholdMember,
     HouseholdRole,
     Room,
+    _as_tuple,
+    _normalise_identifier,
 )
-from app.home.rules import DeviceActionRules
+from app.home.rules import DeviceActionRules, DeviceCommand
+from app.home.scenes import Scene
 
 
 @dataclass(frozen=True, slots=True)
 class DigitalHomeFixture:
-    """A validated household definition with a complete initial state baseline.
+    """A validated household, complete state baseline, and named scene catalog.
 
     Each call to :func:`create_default_fixture` returns a fresh fixture. This
     makes test setup repeatable while leaving state changes to the later
@@ -31,6 +34,7 @@ class DigitalHomeFixture:
 
     home: Home
     initial_states: Mapping[str, DeviceState]
+    scenes: tuple[Scene, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         if not isinstance(self.home, Home):
@@ -87,6 +91,22 @@ class DigitalHomeFixture:
                 normalised_states[device.device_id],
             )
 
+        try:
+            scenes = _as_tuple(self.scenes, "scenes")
+        except InvalidHomeModelError as error:
+            raise InvalidSceneError(str(error)) from error
+
+        if not all(isinstance(scene, Scene) for scene in scenes):
+            raise InvalidSceneError("Fixture scenes must contain Scene values.")
+
+        scene_ids = [scene.scene_id for scene in scenes]
+        if len(scene_ids) != len(set(scene_ids)):
+            raise InvalidSceneError("Fixture scenes must have unique identifiers.")
+
+        for scene in scenes:
+            scene.validate_for_home(self.home)
+
+        object.__setattr__(self, "scenes", scenes)
         object.__setattr__(
             self,
             "initial_states",
@@ -99,6 +119,14 @@ class DigitalHomeFixture:
             raise InvalidHomeModelError("device_id must be a string.")
 
         return self.initial_states.get(device_id.strip().lower())
+
+    def scene_for(self, scene_id: str) -> Scene | None:
+        """Look up an immutable scene by its canonical identifier."""
+        normalised_id = _normalise_identifier(scene_id, "scene_id")
+        return next(
+            (scene for scene in self.scenes if scene.scene_id == normalised_id),
+            None,
+        )
 
 
 def create_default_fixture() -> DigitalHomeFixture:
@@ -223,4 +251,43 @@ def create_default_fixture() -> DigitalHomeFixture:
         ),
     }
 
-    return DigitalHomeFixture(home=home, initial_states=initial_states)
+    scenes = (
+        Scene(
+            scene_id="movie-time",
+            name="Movie Time",
+            commands=(
+                DeviceCommand(
+                    "living-room-lamp", DeviceAction.SET_POWER, {"power": True}
+                ),
+                DeviceCommand(
+                    "living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 35}
+                ),
+                DeviceCommand(
+                    "kitchen-main-light", DeviceAction.SET_POWER, {"power": False}
+                ),
+            ),
+        ),
+        Scene(
+            scene_id="bedtime",
+            name="Bedtime",
+            commands=(
+                DeviceCommand(
+                    "kitchen-main-light", DeviceAction.SET_POWER, {"power": False}
+                ),
+                DeviceCommand(
+                    "living-room-lamp", DeviceAction.SET_POWER, {"power": False}
+                ),
+                DeviceCommand(
+                    "bedroom-light", DeviceAction.SET_POWER, {"power": False}
+                ),
+                DeviceCommand(
+                    "kitchen-coffee-switch", DeviceAction.SET_POWER, {"power": False}
+                ),
+                DeviceCommand(
+                    "entrance-door-lock", DeviceAction.SET_LOCK_STATE, {"locked": True}
+                ),
+            ),
+        ),
+    )
+
+    return DigitalHomeFixture(home=home, initial_states=initial_states, scenes=scenes)

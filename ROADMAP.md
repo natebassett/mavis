@@ -116,7 +116,7 @@ The initial sequence is deliberate: it creates the shared contracts and quality 
 - [x] **2a.3** — Add an in-memory simulator for querying and changing simulated state.
 - [x] **2a.4** — Add device action rules and typed validation failures.
 - [x] **2a.5** — Expose the simulator through the MAVIS capability framework.
-- [ ] **2a.6** — Add validated, multi-device simulated scenes.
+- [x] **2a.6** — Add validated, multi-device simulated scenes.
 - [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
 - [ ] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
 

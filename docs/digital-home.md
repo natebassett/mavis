@@ -17,6 +17,7 @@ The model is intentionally static. It describes a home's rooms, household member
 | `DeviceState` | Immutable, generic snapshot of one device's values. |
 | `DeviceType` | Initial categories: light, switch, lock, and sensor. |
 | `DeviceAction` | Initial declarations: read state, set power, set brightness, and set lock state. |
+| `Scene` | Named, immutable, ordered collection of desired device changes. |
 
 ## Contract rules
 
@@ -171,6 +172,8 @@ Expected failures are translated into terminal results:
 | Device does not declare the requested action | `unsupported` | `unsupported_device_action` |
 | Missing/malformed target or action parameters | `rejected` | `invalid_action_parameters` |
 | Valid identifier for an unknown device | `rejected` | `unknown_device` |
+| Valid identifier for an unknown scene | `rejected` | `unknown_scene` |
+| Invalid scene definition or outcome | `rejected` | `invalid_scene` |
 | Other typed simulator failure | `failed` | `home_simulation_failed` |
 | Capability disabled in the registry | `rejected` | `capability_disabled` |
 
@@ -186,8 +189,79 @@ Run the focused adapter and registry checks with:
 python -m unittest tests.unit.test_home_capability tests.integration.test_home_capability_registry
 ```
 
+## Simulated scenes (2a.6)
+
+A scene groups several desired device changes into one named operation. It is not a routine, schedule, delay, or arbitrary script. `Scene(scene_id, name, commands)` normalises its identifier and name and copies its commands into an immutable tuple.
+
+Scene definitions must:
+
+- Contain at least one typed `DeviceCommand`, all state-changing rather than `read-state`.
+- Have at most one command per `(device_id, action)` pair. Power and brightness may target the same light, but a scene cannot repeatedly toggle it.
+- Target known devices with supported actions and valid parameters. `DigitalHomeFixture` validates these rules for every scene before accepting its catalog.
+- Have unique scene identifiers within a fixture. Fixtures without scenes remain valid.
+
+The default fixture includes two deterministic examples:
+
+| Scene ID | Ordered desired changes |
+| --- | --- |
+| `movie-time` | Living Room Lamp on; its brightness `35`; Kitchen Main Light off. |
+| `bedtime` | Kitchen Main Light off; Living Room Lamp off; Bedroom Light off; Kitchen Coffee Switch off; Entrance Door Lock locked. |
+
+Power and brightness remain independent state fields. Turning a light off does not reset its brightness. Sensors are not changed by these scenes.
+
+### Direct execution and atomicity
+
+```python
+from app.home import HomeSimulator
+
+simulator = HomeSimulator.with_default_fixture()
+scene = simulator.scene_for("movie-time")
+result = simulator.perform_scene(scene)
+
+assert result.changed
+assert result.changed_device_ids == ("living-room-lamp",)
+assert not simulator.perform_scene(scene).changed
+```
+
+`scene_for()` raises `UnknownSceneError` for an absent or malformed identifier. `perform_scene()` also accepts a directly constructed `Scene` and revalidates commands at execution time; it does not trust fixture-time validation alone.
+
+Execution prepares each command against a private copy of runtime state, in scene order. A later command sees the staged changes from earlier commands, including changes to the same device. Only after every command, resulting state, and `SceneResult` passes validation is the complete staged state committed. Any preparation exception leaves all live device states unchanged; this includes a failure after an earlier command has successfully prepared.
+
+`SceneResult` contains the original scene and an immutable tuple of `DeviceActionResult` values in exact command order. `changed` indicates any observable change, and `changed_device_ids` lists unique changed targets in the order of their first change. Each per-command result describes that step's before/after state, **not necessarily the device's final state after later steps**. Fixture baselines, other simulator instances, and earlier snapshots remain unchanged. Repeating a scene with all its desired values already present returns a no-op result.
+
+This atomicity guarantee applies only to the synchronous in-memory simulator. Physical device operations cannot generally be rolled back as one transaction; a real adapter will need explicit partial-failure and recovery handling. Scenes here do not provide persistence, scheduling, concurrency control, or safety-policy decisions.
+
+### Capability request and result
+
+The `home` capability adds `apply-scene` alongside the four device actions:
+
+```python
+from app.capabilities import CapabilityRegistry, CapabilityRequest
+from app.home import HomeCapability, HomeSimulator
+
+registry = CapabilityRegistry([HomeCapability(HomeSimulator.with_default_fixture())])
+result = registry.execute(
+    CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"})
+)
+
+assert result.was_successful
+assert result.data["scene_id"] == "movie-time"
+```
+
+The request requires exactly `{"scene_id": <identifier>}`. The value is normalised; the parameter key is exact, as with `device_id`. Missing, malformed, or extra parameters produce `invalid_action_parameters`. The adapter looks up the fixture scene, so callers cannot inject commands or override its targets. Context neither supplies parameters nor grants authority. A disabled `home` capability never invokes scene execution.
+
+Successful scene payloads contain `simulated=True`, canonical `scene_id`, aggregate `changed`, `changed_device_ids`, and an ordered `results` tuple. Each item has `action` plus all the device-result fields documented above. Payloads contain copied JSON-friendly values; editing nested result mappings cannot affect simulator state or another step's snapshots. Correlation, expected failure translation, and propagation of unexpected programming errors follow the existing capability contract. A no-op scene is a success, not a rejection.
+
+Future action-lifecycle and safety-policy work must inspect and authorise **every expanded scene command before any execution**. A scene name alone must not hide a lock action or bypass approval requirements.
+
+Run the scene checks with:
+
+```powershell
+python -m unittest tests.unit.test_home_scenes tests.integration.test_home_scene_capability tests.acceptance.test_home_scene_scenario
+```
+
 ## Next sections
 
-The next digital-home sections will add multi-device scenes, complete integration and acceptance scenarios, and consolidate the simulation documentation. They will use this contract, fixture baseline, simulator, and capability adapter rather than redefining rooms or devices.
+The remaining digital-home sections (2a.7 and 2a.8) will complete the broader integration and acceptance scenarios, then consolidate the simulation documentation and progress record. They will use the existing models, fixture baseline, simulator, capability adapter, and scenes rather than redefining rooms or devices.
 
 Real integrations are explicitly out of scope for this feature. A future Home Assistant or Matter adapter must translate real devices into these same domain concepts rather than alter MAVIS core logic.

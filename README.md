@@ -21,7 +21,7 @@ Implemented today:
 - Semantic memory embeddings and similarity search.
 - An in-process message bus and agent-message type.
 - A capability registry with validated requests and correlated execution results.
-- A deterministic digital home with device rules and a `home` capability adapter.
+- A deterministic digital home with device rules, atomic simulated scenes, and a `home` capability adapter.
 - Automated unit, integration, and acceptance tests with CI.
 
 Not yet implemented:
@@ -77,7 +77,7 @@ The central rule is simple: MAVIS core code talks to capability interfaces, not 
 
 The concrete Phase 2 contract is documented in [docs/capability-framework.md](docs/capability-framework.md).
 
-The household models, simulator, device rules, and home capability adapter are documented in [docs/digital-home.md](docs/digital-home.md).
+The household models, simulator, device rules, scenes, and home capability adapter are documented in [docs/digital-home.md](docs/digital-home.md).
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ app/
   config/       Environment-based configuration
   core/         Runtime, orchestration, messaging
   capabilities/ Shared action contracts and capability registry
-  home/         Household models, simulator, rules, and capability adapter
+  home/         Household models, simulator, rules, scenes, and capability adapter
   intent/       Intent types and routing
   memory/       SQLite storage and semantic memory utilities
   utils/        Shared utilities, including logging

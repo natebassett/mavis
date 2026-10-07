@@ -9,9 +9,11 @@ from app.home.errors import (
     InvalidDeviceDefinitionError,
     InvalidDeviceStateError,
     InvalidHomeModelError,
+    InvalidSceneError,
     InvalidStateChangeError,
     UnknownDeviceError,
     UnknownRoomError,
+    UnknownSceneError,
     UnsupportedDeviceActionError,
 )
 from app.home.fixtures import DigitalHomeFixture, create_default_fixture
@@ -25,8 +27,14 @@ from app.home.models import (
     HouseholdRole,
     Room,
 )
-from app.home.simulator import DeviceActionResult, HomeSimulator, StateTransition
 from app.home.rules import DeviceActionRules, DeviceCommand
+from app.home.scenes import Scene
+from app.home.simulator import (
+    DeviceActionResult,
+    HomeSimulator,
+    SceneResult,
+    StateTransition,
+)
 
 __all__ = [
     "Device",
@@ -46,14 +54,18 @@ __all__ = [
     "HouseholdMember",
     "HouseholdRole",
     "InvalidHomeModelError",
+    "InvalidSceneError",
     "InvalidActionParametersError",
     "InvalidDeviceDefinitionError",
     "InvalidDeviceStateError",
     "InvalidStateChangeError",
     "Room",
+    "Scene",
+    "SceneResult",
     "StateTransition",
     "UnknownDeviceError",
     "UnknownRoomError",
+    "UnknownSceneError",
     "UnsupportedDeviceActionError",
     "create_default_fixture",
 ]

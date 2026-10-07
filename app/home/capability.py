@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.capabilities import (
     Capability,
     CapabilityContractError,
@@ -11,12 +13,15 @@ from app.capabilities import (
 from app.home.errors import (
     HomeSimulationError,
     InvalidActionParametersError,
+    InvalidHomeModelError,
+    InvalidSceneError,
     UnknownDeviceError,
+    UnknownSceneError,
     UnsupportedDeviceActionError,
 )
-from app.home.models import DeviceAction
+from app.home.models import DeviceAction, _normalise_identifier
 from app.home.rules import DeviceCommand
-from app.home.simulator import HomeSimulator
+from app.home.simulator import DeviceActionResult, HomeSimulator
 
 
 class HomeCapability(Capability):
@@ -41,7 +46,7 @@ class HomeCapability(Capability):
         return "home"
 
     def execute(self, request: CapabilityRequest) -> CapabilityResult:
-        """Execute one device action and preserve its request correlation."""
+        """Execute a device action or named scene, preserving correlation."""
         if not isinstance(request, CapabilityRequest):
             raise CapabilityContractError(
                 "Home capability execution requires a CapabilityRequest."
@@ -53,17 +58,19 @@ class HomeCapability(Capability):
             )
 
         try:
-            action = DeviceAction(request.action)
-        except ValueError:
-            return CapabilityResult.unsupported(
-                request,
-                f"Simulated home does not support action '{request.action}'.",
-            )
+            if request.action == "apply-scene":
+                return self._execute_scene(request)
 
-        parameters = dict(request.parameters)
-        device_id = parameters.pop("device_id", None)
+            try:
+                action = DeviceAction(request.action)
+            except ValueError:
+                return CapabilityResult.unsupported(
+                    request,
+                    f"Simulated home does not support action '{request.action}'.",
+                )
 
-        try:
+            parameters = dict(request.parameters)
+            device_id = parameters.pop("device_id", None)
             command = DeviceCommand(device_id, action, parameters)
             outcome = self._simulator.perform_action(command)
         except UnsupportedDeviceActionError as error:
@@ -78,14 +85,21 @@ class HomeCapability(Capability):
             return CapabilityResult.rejected(
                 request, str(error), error_code="unknown_device"
             )
+        except UnknownSceneError as error:
+            return CapabilityResult.rejected(
+                request, str(error), error_code="unknown_scene"
+            )
+        except InvalidSceneError as error:
+            return CapabilityResult.rejected(
+                request, str(error), error_code="invalid_scene"
+            )
         except HomeSimulationError:
             return CapabilityResult.failed(
                 request,
-                "Simulated home could not complete the device action.",
+                "Simulated home could not complete the requested action.",
                 error_code="home_simulation_failed",
             )
 
-        transition = outcome.transition
         if action is DeviceAction.READ_STATE:
             message = f"Read simulated state for device '{command.device_id}'."
         elif outcome.changed:
@@ -102,16 +116,61 @@ class HomeCapability(Capability):
         return CapabilityResult.succeeded(
             request,
             message,
+            data=self._device_result_data(outcome),
+        )
+
+    def _execute_scene(self, request: CapabilityRequest) -> CapabilityResult:
+        """Apply a named fixture scene; callers cannot override its commands."""
+        if set(request.parameters) != {"scene_id"}:
+            raise InvalidActionParametersError(
+                "apply-scene expects exactly one parameter: scene_id."
+            )
+
+        try:
+            scene_id = _normalise_identifier(
+                request.parameters["scene_id"], "scene_id"
+            )
+        except InvalidHomeModelError as error:
+            raise InvalidActionParametersError(str(error)) from error
+
+        scene = self._simulator.scene_for(scene_id)
+        outcome = self._simulator.perform_scene(scene)
+        message = (
+            f"Applied simulated scene '{scene.scene_id}'."
+            if outcome.changed
+            else f"Simulated scene '{scene.scene_id}' is already in the requested state."
+        )
+        return CapabilityResult.succeeded(
+            request,
+            message,
             data={
                 "simulated": True,
-                "device_id": command.device_id,
-                "state": dict(outcome.state.values),
+                "scene_id": scene.scene_id,
                 "changed": outcome.changed,
-                "changed_fields": (
-                    () if transition is None else transition.changed_fields
-                ),
-                "previous_state": (
-                    None if transition is None else dict(transition.previous_state.values)
+                "changed_device_ids": outcome.changed_device_ids,
+                "results": tuple(
+                    {
+                        "action": result.command.action.value,
+                        **self._device_result_data(result),
+                    }
+                    for result in outcome.results
                 ),
             },
         )
+
+    @staticmethod
+    def _device_result_data(outcome: DeviceActionResult) -> dict[str, Any]:
+        """Copy one device outcome into a serialisable capability payload."""
+        transition = outcome.transition
+        return {
+            "simulated": True,
+            "device_id": outcome.command.device_id,
+            "state": dict(outcome.state.values),
+            "changed": outcome.changed,
+            "changed_fields": (
+                () if transition is None else transition.changed_fields
+            ),
+            "previous_state": (
+                None if transition is None else dict(transition.previous_state.values)
+            ),
+        }
