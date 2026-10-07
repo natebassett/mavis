@@ -8,7 +8,9 @@ It is a living plan, not a promise to build every idea at once. Every phase must
 
 ## Design commitments
 
-- **Privacy and local control:** keep personal data and core operations local where possible.
+- **Offline core:** normal conversation, memory access, and local actions must work without cloud AI, API keys, or an internet connection once required software and model files are installed. Never silently fall back to cloud inference.
+- **Optional internet tools:** internet search and page reading are explicit, separately enabled capabilities. They need a connection; the local language model itself does not. Define what query data may leave the machine.
+- **Privacy and local control:** keep personal data, inference, and core operations under the owner's local control.
 - **Safe action boundaries:** the language model or planner proposes actions; permissioned, deterministic code validates and performs them.
 - **Hardware independence:** write against interfaces and test against simulations before connecting real hardware.
 - **Replaceable intelligence:** model providers, prompts, retrieval, and future adapters are versioned components, not the MAVIS core.
@@ -76,19 +78,20 @@ Feature branches are created from the current phase integration branch and merge
 
 ### Scope
 
-- [x] Define capability interfaces for action execution, model responses, device state, and structured execution results.
+- [x] Define capability interfaces for action execution, device state, and structured execution results. The model-response contract is a separate unfinished stream below.
 - [x] Implement a capability registry, shared error types, and configuration validation.
 - [ ] Implement a simulated household: rooms, users, lights, locks, scenes, and routine device states.
 - [ ] Add an action lifecycle: plan, validate, request approval, execute, and record a result.
 - [ ] Add risk classification, permission rules, confirmation flows, dry-run mode, and an emergency stop.
 - [ ] Add a timestamped audit/event trail with human-readable explanations and correlation identifiers.
 - [ ] Add resettable simulation state, deterministic time, scenario fixtures, and simulated failure modes.
-- [ ] Define a `ModelProvider` boundary with a fake scripted implementation; do not add a real LLM runtime yet.
+- [ ] Define a `ModelProvider` boundary with a fake scripted implementation for deterministic development and CI. A real local runtime is optional only after the safe assistant loop is complete.
 - [ ] Define the memory-context boundary needed by actions; richer personal memory remains Phase 3 work.
-- [ ] Connect the orchestrator to intent, memory, and simulated capabilities.
+- [ ] Build an end-to-end assistant loop connecting conversation, intent/model proposals, memory context, clarification, permission decisions, simulated capabilities, and result explanations.
 - [x] Create a formal automated unit, integration, and acceptance test suite.
 - [x] Add continuous integration for deterministic automated tests.
-- [ ] Establish a text-command interaction loop with useful help, status, and diagnostic output.
+- [ ] Extend the existing console input loop with useful help, status, pending-approval, cancellation, and diagnostic output.
+- [ ] Optionally evaluate a lightweight local model on existing hardware; keep this outside the required Phase 2 exit gate.
 
 ### Planned delivery streams
 
@@ -105,9 +108,17 @@ Phase 2 is intentionally split into focused feature branches. Each stream includ
 | 7 | `p2/simulation-tools` | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Planned |
 | 8 | `p2/model-provider-contract` | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Planned |
 | 9 | `p2/memory-contract` | Explicit action-to-memory context and storage boundary. | Capability framework | Planned |
-| 10 | `p2/diagnostics` | Health/status output, configuration checks, and developer diagnostics. | Action lifecycle, audit events | Planned |
+| 10 | `p2/assistant-loop` | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Planned |
+| 11 | `p2/diagnostics` | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Planned |
+| 12 | `p2/local-model-pilot` | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Optional; not an exit requirement |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
+
+The fake provider proves safe orchestration, not natural-language understanding. The optional pilot measures whether a real local model can interpret varied phrases reliably. Choose its model and runtime using the available machine's memory and measured performance; no specific model, cloud account, or always-on server is a Phase 2 prerequisite.
+
+The model-provider contract must distinguish a conversational reply, a clarification request, and a structured action proposal. Proposals are untrusted input: validate schemas, targets, and parameters, then apply permissions before execution. Invalid output, timeouts, or an unavailable model must never trigger an action. The provider does not execute devices or approve its own proposals.
+
+For the optional pilot, record model/runtime versions, hardware, memory use, first-response and total-response latency, and results on a fixed set of paraphrases and ambiguous requests. Compare intended actions with validated proposals and resulting state. Keep model evaluations opt-in and separate from deterministic CI; do not treat a model's fluent reply as proof that an action succeeded. Model installation is deliberate setup, not an implicit network download during offline operation.
 
 ### Digital home section log
 
@@ -120,13 +131,24 @@ The initial sequence is deliberate: it creates the shared contracts and quality 
 - [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
 - [ ] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
 
+### Phase 2 trajectory review — 2026-10-07
+
+The software-first trajectory remains appropriate. Digital home sections 2a.1–2a.6 are implemented, including named scenes that commit simulated state only after every step succeeds. The automated suite currently passes 90 tests. This is evidence for the current contracts and simulator, not completion of the whole sandbox or of language understanding.
+
+Next, finish 2a.7's broader digital-home integration/acceptance scenarios and 2a.8's consolidated documentation, then review and merge the feature through the existing branch quality gate. Continue with the action lifecycle, safety, and audit streams before adding model-driven execution. The roadmap now explicitly names the assistant-loop composition work and permits an earlier optional local-model trial without making hardware or model downloads a blocker.
+
 ### Exit criteria
 
 - MAVIS safely completes at least 20 documented text-command scenarios against simulated devices.
 - Every state-changing action has a recorded decision, approval state, result, and simulated target.
+- Scenes are expanded before permission decisions: every constituent command must be authorised before any scene execution. A scene label cannot hide a higher-risk device action.
 - The scenario suite covers success, refusal, cancellation, invalid input, and simulated-device failure paths.
+- Ambiguous requests require clarification; invalid model proposals, unavailable models, and timeouts leave state unchanged.
 - Simulation state can be reset and scenarios can be replayed deterministically.
+- The assistant loop is tested with outbound networking disabled and a scripted provider. Help, memory-context access, and simulated local actions do not require cloud services. Missing local artifacts fail clearly rather than downloading silently.
 - The phase integration branch passes all automated checks without microphones, speakers, local models, or smart-home hardware.
+
+Document the 20 text scenarios independently of the test count: they must exercise the composed assistant loop, not merely direct capability calls. Optional local-model results are reported separately and do not replace deterministic safety checks.
 
 ---
 
@@ -158,9 +180,9 @@ The initial sequence is deliberate: it creates the shared contracts and quality 
 
 - [ ] Define adapters for text, voice input, speech output, displays, and notifications.
 - [ ] Model listening, muted, deafened, and manual-override states.
-- [ ] Define a household model: users, rooms, device capabilities, and permission levels.
+- [ ] Extend the existing household model for interface identity and permission requirements rather than redefine rooms and devices.
 - [ ] Build Home Assistant/Matter integration boundaries and simulated implementations.
-- [ ] Define online-provider interfaces and offline/fallback behaviour.
+- [ ] Add optional internet-search/page-reading interfaces, query privacy rules, and explicit offline/unavailable results, without a cloud-inference dependency.
 - [ ] Test wake and voice flows with synthetic events and recorded fixtures only where consented.
 
 ### Exit criteria
@@ -197,7 +219,7 @@ The initial sequence is deliberate: it creates the shared contracts and quality 
 ### Scope
 
 - [ ] Provision the home server and secure its local network access.
-- [ ] Run a suitable local model through Ollama or another supported runtime.
+- [ ] Deploy and tune a suitable local model through a supported runtime, building on any earlier local-model evaluation. No cloud inference is required.
 - [ ] Connect approved microphones, speakers, and real device adapters.
 - [ ] Integrate selected smart-home services and device protocols.
 - [ ] Tune latency, reliability, energy use, privacy controls, and recovery behaviour.

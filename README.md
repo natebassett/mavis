@@ -37,18 +37,19 @@ The detailed, living plan is in [ROADMAP.md](ROADMAP.md).
 
 MAVIS is intended to become:
 
-- **Local-first:** personal data, memory, and core operations stay under the owner's control wherever possible.
+- **Offline core:** conversation, memory, and local actions are intended to work without cloud AI or API keys once required software/model files are installed. Internet search is a separate optional tool, not a requirement for inference.
+- **Local control:** personal data, memory, and model inference stay under the owner's control.
 - **Safe by design:** high-impact actions require explicit approval and leave an auditable record.
 - **Modular:** capabilities such as models, voice, device control, and integrations are replaceable adapters rather than hard-coded dependencies.
 - **Software-first:** simulated interfaces and automated checks are built before physical hardware is required.
 - **Evolvable:** code, prompts, tools, model configurations, and future fine-tuning adapters can be versioned, evaluated, upgraded, and rolled back.
 
-The eventual home deployment may use a local model runtime such as Ollama. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch.
+The eventual home deployment will use a replaceable local model runtime. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch. Phase 2 first builds a safe assistant loop using a scripted model substitute, with an optional lightweight local-model trial after those boundaries are tested. Deterministic CI does not require a downloaded model.
 
 ## Development milestones
 
 1. **MAVIS Kernel** — dependable architecture, storage, routing, and boundaries.
-2. **MAVIS Sandbox** — a typed, fully simulated assistant with safe action planning and tests.
+2. **MAVIS Sandbox** — a safe conversation-to-action loop using simulated devices and a scripted provider, with an optional local-model trial.
 3. **MAVIS Mind** — editable memory, routines, preferences, planning data, and personal context.
 4. **MAVIS Interfaces** — simulated contracts for voice, rooms, devices, displays, and integrations.
 5. **MAVIS Product** — dashboard/API, operations, backups, monitoring, update, and rollback workflows.
