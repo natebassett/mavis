@@ -1,5 +1,6 @@
 """Domain contracts for MAVIS's simulated and future physical home."""
 
+from app.home.capability import HomeCapability
 from app.home.errors import (
     DeviceActionValidationError,
     DigitalHomeError,
@@ -39,6 +40,7 @@ __all__ = [
     "DigitalHomeFixture",
     "DigitalHomeError",
     "Home",
+    "HomeCapability",
     "HomeSimulationError",
     "HomeSimulator",
     "HouseholdMember",

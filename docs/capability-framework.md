@@ -4,7 +4,7 @@
 
 The capability framework is MAVIS's stable boundary between the assistant core and anything it may eventually use: simulated devices, smart-home adapters, voice services, model providers, or developer tools.
 
-Phase 2 intentionally provides contracts and registration only. It does not connect MAVIS to physical hardware, a cloud provider, or a local language model.
+The framework provides shared contracts and registration. Phase 2 now includes a simulated-home adapter built on that framework; it does not connect MAVIS to physical hardware, a cloud provider, or a local language model.
 
 ## Core concepts
 
@@ -71,6 +71,6 @@ The framework raises domain-specific exceptions for malformed requests, registra
 
 ## Non-goals
 
-- No device implementation or model runtime is included.
+- The framework itself contains no device implementation or model runtime. The in-memory `HomeCapability` adapter is implemented in `app/home/` and documented in [digital-home.md](digital-home.md#home-capability-adapter-2a5).
 - No policy engine, approval UI, audit store, or planner is included yet.
 - No capability can execute a real-world action until later features introduce it behind explicit safety controls.

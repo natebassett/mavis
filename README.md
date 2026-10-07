@@ -20,11 +20,14 @@ Implemented today:
 - SQLite-backed memories and preferences.
 - Semantic memory embeddings and similarity search.
 - An in-process message bus and agent-message type.
+- A capability registry with validated requests and correlated execution results.
+- A deterministic digital home with device rules and a `home` capability adapter.
+- Automated unit, integration, and acceptance tests with CI.
 
 Not yet implemented:
 
 - An LLM integration or local Ollama deployment.
-- Tool execution, permission policies, or simulated devices.
+- End-to-end assistant action handling, user permission policies, and approvals.
 - Voice input/output, wake-word detection, and speaker recognition.
 - A web/dashboard interface, real smart-home integration, or an always-on server deployment.
 
@@ -74,7 +77,7 @@ The central rule is simple: MAVIS core code talks to capability interfaces, not 
 
 The concrete Phase 2 contract is documented in [docs/capability-framework.md](docs/capability-framework.md).
 
-The static household, room, and device model is documented in [docs/digital-home.md](docs/digital-home.md).
+The household models, simulator, device rules, and home capability adapter are documented in [docs/digital-home.md](docs/digital-home.md).
 
 ## Repository layout
 
@@ -82,6 +85,8 @@ The static household, room, and device model is documented in [docs/digital-home
 app/
   config/       Environment-based configuration
   core/         Runtime, orchestration, messaging
+  capabilities/ Shared action contracts and capability registry
+  home/         Household models, simulator, rules, and capability adapter
   intent/       Intent types and routing
   memory/       SQLite storage and semantic memory utilities
   utils/        Shared utilities, including logging
@@ -105,7 +110,7 @@ python main.py
 
 The current runtime accepts text in the terminal. Enter `exit`, `quit`, or `shutdown` to stop it.
 
-The files in `tests/` are currently development checks and examples. A formal automated test suite is a required outcome of the MAVIS Sandbox phase.
+Run the deterministic automated suite with `python scripts/run_tests.py`. It needs no hardware, model runtime, or external services. Exploratory scripts are kept separately in `tests/manual/`; see [tests/README.md](tests/README.md).
 
 ## Configuration and privacy
 

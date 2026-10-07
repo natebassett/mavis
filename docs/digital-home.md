@@ -53,8 +53,6 @@ home = Home(
 )
 ```
 
-## Next sections
-
 ## Deterministic fixture baseline
 
 `create_default_fixture()` returns a fresh fictional household for automated tests and future simulator development. It contains four rooms, two generic household records, and six devices:
@@ -113,8 +111,83 @@ Current parameter contracts are:
 
 Fixtures now validate every device declaration and initial state against these rules. Sensors remain read-only, every device must declare `read-state`, and state values must be simple scalar values that can later be logged or serialised predictably.
 
+## Home capability adapter (2a.5)
+
+`HomeCapability` exposes one supplied `HomeSimulator` through the standard capability framework. It is registered as `home` by the caller; it does not register itself or start a runtime.
+
+```python
+from app.capabilities import CapabilityRegistry, CapabilityRequest
+from app.home import HomeCapability, HomeSimulator
+
+simulator = HomeSimulator.with_default_fixture()
+registry = CapabilityRegistry([HomeCapability(simulator)])
+
+result = registry.execute(
+    CapabilityRequest(
+        capability="home",
+        action="set-power",
+        parameters={"device_id": "kitchen-main-light", "power": True},
+    )
+)
+
+assert result.was_successful
+assert result.data["simulated"] is True
+assert result.data["state"]["power"] is True
+```
+
+### Request contract
+
+All four device actions use the existing `DeviceAction` names. Every request requires a `device_id` in `parameters`, alongside exactly the action-specific parameters from the device-rules table above:
+
+| Action | Complete request parameters |
+| --- | --- |
+| `read-state` | `device_id` |
+| `set-power` | `device_id`, `power` |
+| `set-brightness` | `device_id`, `brightness` |
+| `set-lock-state` | `device_id`, `locked` |
+
+The adapter copies the parameters, extracts `device_id`, constructs a `DeviceCommand`, and calls `HomeSimulator.perform_action()`. Device identifiers and action parameter keys use the command's existing normalisation rules. Unexpected parameters, duplicate normalised keys, invalid types, and out-of-range values are rejected by the same device rules as direct simulator calls. Request `context` is metadata; it does not supply parameters or grant permission.
+
+### Result contract
+
+Every result preserves the originating request's identifier, capability, and action. Successful results have these `data` fields:
+
+| Field | Meaning |
+| --- | --- |
+| `simulated` | Always `True`; no physical device was operated. |
+| `device_id` | Canonical identifier of the simulated target. |
+| `state` | Copied current state values. |
+| `changed` | Whether this action changed any state values. |
+| `changed_fields` | Sorted tuple of the state keys that changed. |
+| `previous_state` | Copied values before a state-changing action; `None` for a read. |
+
+A read succeeds without a transition. Setting an existing value also succeeds, with `changed=False`, an empty `changed_fields` tuple, and equal previous/current state values. Result state mappings are independent copies: later actions or edits to the nested result values cannot change earlier simulator snapshots or runtime state. The standard capability contract freezes only the top-level `data` mapping. `json.dumps(dict(result.data))` serialises a successful result's payload without domain objects.
+
+Expected failures are translated into terminal results:
+
+| Condition | Status | Error code |
+| --- | --- | --- |
+| Action outside the adapter vocabulary | `unsupported` | `action_unsupported` |
+| Device does not declare the requested action | `unsupported` | `unsupported_device_action` |
+| Missing/malformed target or action parameters | `rejected` | `invalid_action_parameters` |
+| Valid identifier for an unknown device | `rejected` | `unknown_device` |
+| Other typed simulator failure | `failed` | `home_simulation_failed` |
+| Capability disabled in the registry | `rejected` | `capability_disabled` |
+
+Invalid and unsupported commands leave simulator state unchanged. A disabled registry entry never calls the simulator. Programmer misuse (wrong constructor/request type or a request targeting another capability) raises `CapabilityContractError`; unexpected programming exceptions are not hidden as routine action failures.
+
+### Execution boundary
+
+This adapter operates only on fictional in-memory state. It does not interpret natural language, connect the orchestrator, evaluate user roles, request approval, or write an audit history. Those are later Phase 2 components. In particular, simulated lock actions demonstrate the device contract, not a completed permission or confirmation flow.
+
+Run the focused adapter and registry checks with:
+
+```powershell
+python -m unittest tests.unit.test_home_capability tests.integration.test_home_capability_registry
+```
+
 ## Next sections
 
-The next digital-home sections will add action validation, a capability adapter, and scenes. They will use this contract, fixture baseline, and simulator rather than redefining rooms or devices.
+The next digital-home sections will add multi-device scenes, complete integration and acceptance scenarios, and consolidate the simulation documentation. They will use this contract, fixture baseline, simulator, and capability adapter rather than redefining rooms or devices.
 
 Real integrations are explicitly out of scope for this feature. A future Home Assistant or Matter adapter must translate real devices into these same domain concepts rather than alter MAVIS core logic.
