@@ -2,10 +2,24 @@
 
 from __future__ import annotations
 
-from mavis.capabilities import Capability, CapabilityRequest, CapabilityResult
+from mavis.capabilities import (
+    Capability,
+    CapabilityPreview,
+    CapabilityRequest,
+    CapabilityResult,
+    PlannedStep,
+)
 
 
-class EchoCapability(Capability):
+class SimulatedCapability(Capability):
+    """Shared preview for the fakes below: one step that changes nothing real."""
+
+    def preview(self, request: CapabilityRequest) -> CapabilityPreview:
+        step = PlannedStep(request.action, self.name, f"run {request.action}", read_only=False)
+        return CapabilityPreview(request.request_id, (step,))
+
+
+class EchoCapability(SimulatedCapability):
     """In-memory capability that returns one supplied value."""
 
     @property
@@ -20,7 +34,7 @@ class EchoCapability(Capability):
         )
 
 
-class RecordingCapability(Capability):
+class RecordingCapability(SimulatedCapability):
     """In-memory adapter that records requests without external side effects."""
 
     @property

@@ -3,9 +3,11 @@
 from mavis.capabilities.base import Capability
 from mavis.capabilities.contracts import (
     CapabilityConfiguration,
+    CapabilityPreview,
     CapabilityRequest,
     CapabilityResult,
     CapabilityStatus,
+    PlannedStep,
 )
 from mavis.capabilities.errors import (
     CapabilityContractError,
@@ -23,6 +25,7 @@ __all__ = [
     "CapabilityContractError",
     "CapabilityError",
     "CapabilityNotFoundError",
+    "CapabilityPreview",
     "CapabilityRegistrationError",
     "CapabilityRegistry",
     "CapabilityRequest",
@@ -30,5 +33,6 @@ __all__ = [
     "CapabilityStatus",
     "IdentificationMethod",
     "InvalidCapabilityRequestError",
+    "PlannedStep",
     "Requester",
 ]

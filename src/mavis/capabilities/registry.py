@@ -8,6 +8,7 @@ from dataclasses import replace
 from mavis.capabilities.base import Capability
 from mavis.capabilities.contracts import (
     CapabilityConfiguration,
+    CapabilityPreview,
     CapabilityRequest,
     CapabilityResult,
 )
@@ -112,24 +113,43 @@ class CapabilityRegistry:
         """Return stable capability names in deterministic order."""
         return tuple(sorted(self._capabilities))
 
+    def preview(self, request: CapabilityRequest) -> CapabilityPreview:
+        """List what a request would do, without changing anything."""
+        capability, refusal = self._find(request)
+        if refusal is not None:
+            return CapabilityPreview(request.request_id, refusal=refusal)
+
+        preview = capability.preview(request)
+        if not isinstance(preview, CapabilityPreview) or preview.request_id != request.request_id:
+            raise CapabilityContractError(
+                f"Capability '{request.capability}' returned an invalid preview."
+            )
+        if preview.refusal is None:
+            return preview
+        return replace(preview, refusal=self._checked(preview.refusal, request))
+
     def execute(self, request: CapabilityRequest) -> CapabilityResult:
         """Execute a request through its enabled capability and validate output."""
+        capability, refusal = self._find(request)
+        return refusal or self._checked(capability.execute(request), request)
+
+    def _find(self, request: CapabilityRequest) -> tuple[Capability, CapabilityResult | None]:
+        """Return the capability a request needs, with a refusal if it is disabled."""
         if not isinstance(request, CapabilityRequest):
-            raise CapabilityContractError("Registry execution requires a CapabilityRequest.")
+            raise CapabilityContractError("The registry requires a CapabilityRequest.")
 
         capability = self.get(request.capability)
-        configuration = self.configuration_for(request.capability)
+        if self.configuration_for(request.capability).enabled:
+            return capability, None
+        refusal = CapabilityResult.rejected(
+            request,
+            f"Capability '{request.capability}' is disabled.",
+            error_code="capability_disabled",
+        )
+        return capability, replace(refusal, completed_at=self._clock())
 
-        if not configuration.enabled:
-            result = CapabilityResult.rejected(
-                request,
-                f"Capability '{request.capability}' is disabled.",
-                error_code="capability_disabled",
-            )
-            return replace(result, completed_at=self._clock())
-
-        result = capability.execute(request)
-
+    def _checked(self, result: CapabilityResult, request: CapabilityRequest) -> CapabilityResult:
+        """Refuse a result for a different request, and stamp the time on a valid one."""
         if not isinstance(result, CapabilityResult):
             raise CapabilityContractError(
                 f"Capability '{request.capability}' returned an invalid result."
