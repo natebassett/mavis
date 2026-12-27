@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from functools import partial
 from typing import Any
-from uuid import uuid4
 
 from mavis.capabilities.errors import InvalidCapabilityRequestError
+from mavis.clock import random_id, system_clock
 from mavis.validation import (
     copy_result_data,
     freeze_mapping,
@@ -63,8 +63,8 @@ class CapabilityRequest:
     action: str
     parameters: Mapping[str, Any] = field(default_factory=dict)
     context: Mapping[str, Any] = field(default_factory=dict)
-    request_id: str = field(default_factory=lambda: str(uuid4()))
-    requested_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    request_id: str = field(default_factory=random_id)
+    requested_at: datetime = field(default_factory=system_clock)
 
     def __post_init__(self) -> None:
         set_fields(
@@ -89,7 +89,7 @@ class CapabilityResult:
     message: str
     data: Mapping[str, Any] = field(default_factory=dict)
     error_code: str | None = None
-    completed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    completed_at: datetime = field(default_factory=system_clock)
 
     def __post_init__(self) -> None:
         request_id = normalise_name(self.request_id, "request_id", InvalidCapabilityRequestError)
