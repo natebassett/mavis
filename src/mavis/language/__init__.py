@@ -13,6 +13,7 @@ from mavis.language.contracts import (
     consult,
     parse_output,
 )
+from mavis.language.ollama import OllamaProvider
 from mavis.language.phrases import PhraseProvider, agrees, clean
 from mavis.language.scripted import ScriptedProvider
 
@@ -23,6 +24,7 @@ __all__ = [
     "ModelError",
     "ModelProvider",
     "ModelUnavailableError",
+    "OllamaProvider",
     "Output",
     "PhraseProvider",
     "Prompt",
