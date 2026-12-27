@@ -92,7 +92,7 @@ src/mavis/
   errors.py        The error that stops Mavis from starting
   validation.py    Checks shared by the packages below
   actions/         Safety rules, approval and the audit trail
-  database/        The SQLite file, its lock and moving it
+  database/        The SQLite file, its upgrades, backup and lock
   capabilities/    The interface for anything Mavis can operate
   home/            The simulated house
   language/        Typed phrases, the local language model and its limits

@@ -102,7 +102,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 
 ### `diagnostics.py`
 
-`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, warns if private files are in a synced folder, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
+`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, warns if private files are in a synced folder or an old backup is still there, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
 
 A new part that can fail should add a `Check` here.
 
@@ -133,10 +133,19 @@ This sits outside `memory/` because the record of actions uses the same file.
 
 | File | What it does |
 | --- | --- |
-| `connection.py` | `Database` creates the file and its tables. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows |
+| `connection.py` | `Database` opens the file, creating or upgrading it first. `connect()` saves every change in the block together, or none of them if it fails, and always closes the connection |
+| `schema.py` | The tables, as a list of upgrades from one version to the next |
+| `upgrades.py` | Runs the upgrades a database still needs |
+| `backup.py` | The copy made before an upgrade |
 | `lock.py` | `only_user_of(path)` holds the database for one Mavis. It locks an empty file beside it, and the operating system releases the lock even after a crash |
 | `moving.py` | `move_private_data()` is behind `--move-data` |
 | `synced.py` | `syncing_service(path)` names the service that probably copies a folder to the internet |
+
+**Upgrades are all or nothing.** SQLite keeps a version number in the file (`PRAGMA user_version`). If it is behind, Mavis makes a backup, checks it, then runs every missing upgrade and changes the number in one transaction. A failure at any point leaves the old version working. The number is part of that transaction, so it is always true.
+
+- Python's `sqlite3` normally starts transactions by itself, but only before some statements, so half of a failed upgrade would be kept. `autocommit=True` turns that off, and the code says `BEGIN` and `COMMIT` itself.
+- A database made by a newer Mavis is refused before anything is written.
+- The backup holds old private data, so it is deleted after seven days. `status` says if that fails.
 
 **Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
 
@@ -487,6 +496,10 @@ Add a `Scene` to `create_default_fixture()`. The fixture checks that every devic
 **Add a capability**
 
 Create a class that inherits from `Capability`, with a `name`, `preview` and `execute`, and register it where Mavis is put together. A capability never registers itself.
+
+**Change a table**
+
+Add an upgrade to the end of `UPGRADES` in `database/schema.py`. Never edit one that has been released, because it will not run again on a database that already has it. `tests/support/version_0_2_0.sql` is a real database from version 0.2.0 with invented data, for checking that nothing is lost.
 
 **Add a setting**
 
