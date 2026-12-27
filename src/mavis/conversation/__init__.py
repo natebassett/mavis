@@ -7,6 +7,7 @@ from mavis.conversation.orchestrator import Orchestrator
 from mavis.conversation.preferences import PreferenceTalk
 from mavis.conversation.records import RecordTalk
 from mavis.conversation.reminders import ReminderTalk
+from mavis.conversation.routines import RoutineTalk
 from mavis.conversation.saving import SaveGate
 from mavis.conversation.waiting import Question, WaitingPlace
 
@@ -19,6 +20,7 @@ __all__ = [
     "Question",
     "RecordTalk",
     "ReminderTalk",
+    "RoutineTalk",
     "SaveGate",
     "Turns",
     "WaitingPlace",

@@ -21,6 +21,7 @@ from mavis.home import (
     Scene,
     UnknownDeviceError,
     UnknownSceneError,
+    describe_command,
 )
 
 # More are hard to check before saying yes to them.
@@ -69,10 +70,10 @@ class RoutineStore:
         Raises:
             DigitalHomeError: The message says why not, in words for the person teaching.
         """
-        if not 1 <= len(commands) <= MOST_STEPS:
-            raise InvalidSceneError(f"A routine can have one to {MOST_STEPS} steps.")
+        if len(commands) > MOST_STEPS:
+            raise InvalidSceneError(f"A routine can have at most {MOST_STEPS} steps.")
         # The name goes into the record of actions, so it does not give the phrase away.
-        scene = Scene("routine", "That routine", tuple(commands))
+        scene = Scene("routine", "The routine", tuple(commands))
         if RiskLevel.HIGH in {self._step(command)["risk"] for command in scene.commands}:
             raise InvalidSceneError(
                 "I cannot put unlocking in a routine, because a short phrase should not hide it."
@@ -87,7 +88,17 @@ class RoutineStore:
 
     def find(self, phrase: str) -> Routine | None:
         """Return the routine with exactly this phrase, if there is one."""
-        return next((routine for routine in self.all() if routine.phrase == phrase), None)
+        with self._database.connect() as connection:
+            query = "SELECT * FROM routines WHERE phrase = ?"
+            row = connection.execute(query, (phrase,)).fetchone()
+        return _to_routine(row) if row else None
+
+    def describe(self, commands: Sequence[DeviceCommand]) -> tuple[str, ...]:
+        """Return checked commands in words, such as "turn off the Kitchen Main Light"."""
+        return tuple(
+            describe_command(self._home.device_by_id(command.device_id), command)
+            for command in commands
+        )
 
     def remove(self, routine: Routine) -> bool:
         """Delete a routine. Returns False if it was taught again or removed meanwhile."""

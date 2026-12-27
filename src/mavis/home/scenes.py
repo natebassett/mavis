@@ -31,7 +31,7 @@ class Scene:
 
         targets = [(command.device_id, command.action) for command in commands]
         if len(targets) != len(set(targets)):
-            raise InvalidSceneError("A scene must not repeat an action for the same device.")
+            raise InvalidSceneError("The same thing cannot be changed twice in one go.")
 
         set_fields(self, scene_id=scene_id, name=name, commands=commands)
 

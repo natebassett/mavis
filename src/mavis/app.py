@@ -16,6 +16,7 @@ from mavis.conversation import (
     PreferenceTalk,
     RecordTalk,
     ReminderTalk,
+    RoutineTalk,
     SaveGate,
     Turns,
     WaitingPlace,
@@ -66,7 +67,8 @@ def create_orchestrator(
         policy.may_keep_personal_data,
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
-    provider = provider or _choose_provider(settings, simulator, model_timeout_seconds)
+    phrases = PhraseProvider(simulator.home, simulator.scenes)
+    provider = provider or _choose_provider(settings, simulator, phrases, model_timeout_seconds)
     waiting = WaitingPlace(clock, policy.may_see_records)
     turns = Turns(clock)
     gate = SaveGate(policy, actions, database.has_traces)
@@ -93,6 +95,7 @@ def create_orchestrator(
         preference_talk.dim_level_of,
         model_timeout_seconds=model_timeout_seconds,
     )
+    routine_talk = RoutineTalk(routines, phrases, policy, gate, waiting, home.propose)
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
     return Orchestrator(
         actions,
@@ -101,21 +104,24 @@ def create_orchestrator(
         home,
         records,
         reminders,
-        [memory_talk, preference_talk],
+        routine_talk,
+        # "When I say dim, use 30" is a preference, and "forget routine film night" is no memory.
+        [preference_talk, routine_talk, memory_talk],
         name_of=preference_talk.name_of,
         upkeep=upkeep,
     )
 
 
 def _choose_provider(
-    settings: Settings, simulator: HomeSimulator, timeout_seconds: float
+    settings: Settings, simulator: HomeSimulator, phrases: PhraseProvider, timeout_seconds: float
 ) -> ModelProvider:
-    home, scenes = simulator.home, simulator.scenes
-    phrases = PhraseProvider(home, scenes)
     if not settings.language_model:
         return phrases
     # Giving up slightly earlier than the orchestrator leaves time to fall back on the phrases.
     model = OllamaProvider(
-        settings.language_model, home, scenes, timeout_seconds=0.9 * timeout_seconds
+        settings.language_model,
+        simulator.home,
+        simulator.scenes,
+        timeout_seconds=0.9 * timeout_seconds,
     )
     return LayeredProvider(phrases, model)

@@ -43,6 +43,8 @@ _GONE = "That memory has changed or gone since I showed it to you, so I left eve
 class MemoryTalk(Topic):
     """Everything someone can say about their memories."""
 
+    about = re.compile(r"\b(?:forget|correct|know about|(?:change|update|edit) \d+)\b")
+
     def __init__(
         self,
         memories: MemoryGate,

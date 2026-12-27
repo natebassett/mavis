@@ -335,3 +335,13 @@ def test_only_dim_uses_the_usual_level(provider: PhraseProvider, message: str) -
 
 def test_a_question_about_dimming_does_not_dim(provider: PhraseProvider) -> None:
     assert isinstance(provider.respond(Prompt("dim the lamp?", dim_to=30)), Reply)
+
+
+@pytest.mark.parametrize("message", ["kitchen", "the one in the bedroom", "lamp 2", "20", ""])
+def test_devices_rooms_and_numbers_alone_could_answer_a_question(provider, message):
+    assert provider.is_answer(message)
+
+
+@pytest.mark.parametrize("message", ["kitchen party", "film night", "turn on the lamp"])
+def test_other_messages_could_not(provider, message):
+    assert not provider.is_answer(message)

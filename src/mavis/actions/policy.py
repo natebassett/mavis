@@ -81,3 +81,7 @@ class SafetyPolicy:
         """Whether this person may end an emergency stop or a dry run."""
         is_owner = self._home.role_of(requester) is HouseholdRole.OWNER
         return is_owner and requester.method is not IdentificationMethod.VOICE
+
+    def may_teach(self, requester: Requester) -> bool:
+        """Whether this person may teach or remove routines, which work for everyone here."""
+        return self.may_lift_limits(requester)

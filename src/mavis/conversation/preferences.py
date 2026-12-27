@@ -44,6 +44,8 @@ _NOT_IN_A_NAME = frozenset(
 class PreferenceTalk(Topic):
     """Everything someone can say about their preferences."""
 
+    about = re.compile(r"\b(?:call(?:ing)? me|preferences?|dim level)\b")
+
     def __init__(self, preferences: PreferenceStore, gate: SaveGate) -> None:
         self._preferences = preferences
         self._gate = gate

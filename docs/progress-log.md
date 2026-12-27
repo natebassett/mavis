@@ -37,6 +37,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#36](https://github.com/natebassett/mavis/issues/36), [#39](https://github.com/natebassett/mavis/issues/39) | Reminders, once and repeating, which appear by themselves but never between a question and its answer |
 | [#40](https://github.com/natebassett/mavis/issues/40) | What to call you, and your usual dim level, for each person |
 | [#34](https://github.com/natebassett/mavis/issues/34) | Scenes saved in the database, which run only while the home is as it was when they were saved |
+| [#35](https://github.com/natebassett/mavis/issues/35) | "When I say film night, ..." teaches a routine, after reading it back |
 
 ## Phase 2: Sandbox
 
