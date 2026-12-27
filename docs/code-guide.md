@@ -276,6 +276,8 @@ A successful device action returns `simulated`, `device_id`, `state`, `changed`,
 
 Unexpected errors are not turned into results, so real bugs stay visible.
 
+**Practising failures.** `break_device(id)` makes a device stop responding until `repair_device(id)` or `reset()`, which returns the whole house to its starting state. A request to a broken device fails with `device_unavailable`. A preview still works, as it would in a real house, where Mavis finds out only by trying.
+
 **A friendly scene name cannot hide a door being unlocked.** The safety rules judge every command inside a scene before any of them runs.
 
 ## 7. Taking action safely

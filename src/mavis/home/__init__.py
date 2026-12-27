@@ -3,6 +3,7 @@
 from mavis.home.capability import HomeCapability
 from mavis.home.errors import (
     DeviceActionValidationError,
+    DeviceUnavailableError,
     DigitalHomeError,
     HomeSimulationError,
     InvalidActionParametersError,
@@ -46,6 +47,7 @@ __all__ = [
     "DeviceCommand",
     "DeviceState",
     "DeviceType",
+    "DeviceUnavailableError",
     "DigitalHomeFixture",
     "DigitalHomeError",
     "Home",

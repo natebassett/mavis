@@ -9,6 +9,7 @@ from typing import Any
 
 from mavis.home.errors import (
     DeviceActionValidationError,
+    DeviceUnavailableError,
     InvalidHomeModelError,
     InvalidSceneError,
     InvalidStateChangeError,
@@ -139,12 +140,25 @@ class HomeSimulator:
             raise InvalidHomeModelError("HomeSimulator requires a DigitalHomeFixture.")
 
         self._fixture = fixture
-        self._states = dict(fixture.initial_states)
+        self.reset()
 
     @classmethod
     def with_default_fixture(cls) -> HomeSimulator:
         """Create an isolated simulator using the standard sandbox fixture."""
         return cls(create_default_fixture())
+
+    def reset(self) -> None:
+        """Return every device to its starting state, in working order."""
+        self._states = dict(self._fixture.initial_states)
+        self._broken: set[str] = set()
+
+    def break_device(self, device_id: str) -> None:
+        """Make a device stop responding, to practise handling failures."""
+        self._broken.add(self.device_for(device_id).device_id)
+
+    def repair_device(self, device_id: str) -> None:
+        """Make a device respond again."""
+        self._broken.discard(self.device_for(device_id).device_id)
 
     @property
     def home(self) -> Home:
@@ -220,7 +234,7 @@ class HomeSimulator:
         return SceneResult(scene, tuple(results))
 
     def perform_scene(self, scene: Scene) -> SceneResult:
-        """Apply a whole scene, or none of it if any step is invalid."""
+        """Apply a whole scene, or none of it if any step is invalid or a device is broken."""
         result = self.preview_scene(scene)
         self._save(result.results)
         return result
@@ -236,7 +250,15 @@ class HomeSimulator:
         return outcome
 
     def _save(self, outcomes: tuple[DeviceActionResult, ...]) -> None:
-        """Store the state each outcome ends with; the last one wins for a repeated device."""
+        """Store the state each outcome ends with; the last one wins for a repeated device.
+
+        Raises:
+            DeviceUnavailableError: A device is broken, so nothing is stored.
+        """
+        for outcome in outcomes:
+            if outcome.command.device_id in self._broken:
+                name = self.device_for(outcome.command.device_id).name
+                raise DeviceUnavailableError(f"The {name} is not responding. Nothing was changed.")
         self._states.update({outcome.command.device_id: outcome.state for outcome in outcomes})
 
     def _prepare_action(
