@@ -102,8 +102,8 @@ class RoutineStore:
         )
 
     def remove(self, routine: Routine) -> bool:
-        """Delete a routine. Returns False if it was taught again or removed meanwhile."""
-        with self._database.connect() as connection:
+        """Erase a routine. Returns False if it was taught again or removed meanwhile."""
+        with self._database.erasing() as connection:
             cursor = connection.execute("DELETE FROM routines WHERE id = ?", (routine.id,))
             return cursor.rowcount > 0
 

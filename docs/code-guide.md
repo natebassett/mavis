@@ -178,7 +178,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 - A database made by a newer Mavis is refused before anything is written.
 - The backup holds old private data, so it is deleted after seven days. `status` says if that fails.
 
-**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Forgetting, correcting and end dates therefore use `erasing()` in place of `connect()`:
+**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Whatever someone forgets, corrects, resets, cancels or removes, and whatever reaches its end date, therefore goes through `erasing()` in place of `connect()`:
 
 1. The change and a note that traces are left are saved in one transaction.
 2. The backup is deleted, and `VACUUM` writes the file again without its unused parts. Its working copy stays in memory, not on the disk.

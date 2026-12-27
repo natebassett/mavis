@@ -61,7 +61,7 @@ def test_a_bad_value_is_refused_without_repeating_it(store, key, value):
 
 
 @pytest.mark.parametrize("key", ["risk", "approval", "dry run", "emergency stop", "voice", "Name"])
-@pytest.mark.parametrize("method", ["get", "set", "delete"])
+@pytest.mark.parametrize("method", ["get", "set", "erase"])
 def test_there_is_no_way_to_add_a_key(store, method, key):
     arguments = ("olive", key, "1") if method == "set" else ("olive", key)
 

@@ -125,8 +125,7 @@ class PreferenceTalk(Topic):
         what = "preferences" if len(keys) > 1 else keys[0]
 
         def reset() -> str:
-            for key in keys:
-                self._preferences.delete(requester.known_member_id, key)
+            self._preferences.erase(requester.known_member_id, *keys)
             return f"I have reset your {what}."
 
         return self._gate.save(requester, f"reset your {what}", reset, verb="reset")

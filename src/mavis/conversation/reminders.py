@@ -127,7 +127,7 @@ class ReminderTalk(Topic):
             return
         member = requester.known_member_id
         if item.repeat is None:
-            self._store.remove(member, item)
+            self._store.remove(member, item, was_shown=True)
             return
         now = self._clock()
         local_day = now.astimezone(self._zone).date()

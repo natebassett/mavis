@@ -57,7 +57,7 @@ def test_each_person_has_their_own_preferences(database):
     preferences.set("max", "name", "Max")
 
     assert preferences.get(ME, "name") == "Olive May"
-    preferences.delete(ME, "name")
+    preferences.erase(ME, "name")
     assert preferences.get(ME, "name") is None
     assert preferences.get("max", "name") == "Max"
 
