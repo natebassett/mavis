@@ -40,8 +40,16 @@ class JustNow[T]:
 
     def get(self, requester: Requester) -> T | None:
         """Return what this person did with their last message, if it is recent."""
+        return self._from(requester, 1)
+
+    def now(self, requester: Requester) -> T | None:
+        """Return what this person did with the message that is being answered."""
+        return self._from(requester, 0)
+
+    def _from(self, requester: Requester, messages_ago: int) -> T | None:
         if self._held is None or self._turns.clock() >= self._until:
             return None
         value, owner, number = self._held
         is_theirs = owner.known_member_id == requester.known_member_id
-        return value if is_theirs and self._turns.number(requester) == number + 1 else None
+        is_from_then = self._turns.number(requester) == number + messages_ago
+        return value if is_theirs and is_from_then else None

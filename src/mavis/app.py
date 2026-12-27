@@ -10,6 +10,7 @@ from mavis.capabilities import CapabilityRegistry
 from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.conversation import (
+    Change,
     HomeTalk,
     JustNow,
     MemoryTalk,
@@ -92,11 +93,12 @@ def create_orchestrator(
         reminders_work=lambda: reminders.is_working,
         clock=clock,
     )
+    just_changed: JustNow[Change] = JustNow(turns)
     home = HomeTalk(
         actions,
         provider,
         waiting,
-        turns,
+        just_changed,
         memory_talk.related_to,
         preference_talk.dim_level_of,
         model_timeout_seconds=model_timeout_seconds,
@@ -110,7 +112,6 @@ def create_orchestrator(
         home,
         records,
         reminders,
-        routine_talk,
         # "When I say dim, use 30" is a preference, and "forget routine film night" is no memory.
         [preference_talk, routine_talk, memory_talk],
         name_of=preference_talk.name_of,
