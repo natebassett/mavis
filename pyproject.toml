@@ -45,6 +45,9 @@ ignore = ["D105", "D107"]
 [tool.ruff.lint.per-file-ignores]
 # Test names say what is being checked.
 "tests/**" = ["D"]
+# Rewritten in issues 8 to 10; remove each line as its issue is done.
+"src/mavis/{__main__,config,console,intent,logs,orchestrator}.py" = ["D"]
+"src/mavis/memory/*.py" = ["D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

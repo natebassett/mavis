@@ -34,9 +34,7 @@ class HomeCapability(Capability):
 
     def __init__(self, simulator: HomeSimulator):
         if not isinstance(simulator, HomeSimulator):
-            raise CapabilityContractError(
-                "HomeCapability requires a HomeSimulator."
-            )
+            raise CapabilityContractError("HomeCapability requires a HomeSimulator.")
 
         self._simulator = simulator
 
@@ -48,9 +46,7 @@ class HomeCapability(Capability):
     def execute(self, request: CapabilityRequest) -> CapabilityResult:
         """Execute a device action or named scene, preserving correlation."""
         if not isinstance(request, CapabilityRequest):
-            raise CapabilityContractError(
-                "Home capability execution requires a CapabilityRequest."
-            )
+            raise CapabilityContractError("Home capability execution requires a CapabilityRequest.")
 
         if request.capability != self.name:
             raise CapabilityContractError(
@@ -82,17 +78,11 @@ class HomeCapability(Capability):
                 request, str(error), error_code="invalid_action_parameters"
             )
         except UnknownDeviceError as error:
-            return CapabilityResult.rejected(
-                request, str(error), error_code="unknown_device"
-            )
+            return CapabilityResult.rejected(request, str(error), error_code="unknown_device")
         except UnknownSceneError as error:
-            return CapabilityResult.rejected(
-                request, str(error), error_code="unknown_scene"
-            )
+            return CapabilityResult.rejected(request, str(error), error_code="unknown_scene")
         except InvalidSceneError as error:
-            return CapabilityResult.rejected(
-                request, str(error), error_code="invalid_scene"
-            )
+            return CapabilityResult.rejected(request, str(error), error_code="invalid_scene")
         except HomeSimulationError:
             return CapabilityResult.failed(
                 request,
@@ -104,14 +94,10 @@ class HomeCapability(Capability):
             message = f"Read simulated state for device '{command.device_id}'."
         elif outcome.changed:
             message = (
-                f"Simulated action '{action.value}' completed for device "
-                f"'{command.device_id}'."
+                f"Simulated action '{action.value}' completed for device '{command.device_id}'."
             )
         else:
-            message = (
-                f"Simulated device '{command.device_id}' already has the "
-                "requested state."
-            )
+            message = f"Simulated device '{command.device_id}' already has the requested state."
 
         return CapabilityResult.succeeded(
             request,
@@ -127,9 +113,7 @@ class HomeCapability(Capability):
             )
 
         try:
-            scene_id = _normalise_identifier(
-                request.parameters["scene_id"], "scene_id"
-            )
+            scene_id = _normalise_identifier(request.parameters["scene_id"], "scene_id")
         except InvalidHomeModelError as error:
             raise InvalidActionParametersError(str(error)) from error
 
@@ -167,9 +151,7 @@ class HomeCapability(Capability):
             "device_id": outcome.command.device_id,
             "state": dict(outcome.state.values),
             "changed": outcome.changed,
-            "changed_fields": (
-                () if transition is None else transition.changed_fields
-            ),
+            "changed_fields": (() if transition is None else transition.changed_fields),
             "previous_state": (
                 None if transition is None else dict(transition.previous_state.values)
             ),

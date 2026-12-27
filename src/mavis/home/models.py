@@ -7,14 +7,14 @@ behaviours belong to later Phase 2 components.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from enum import Enum
 import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from mavis.home.errors import InvalidHomeModelError
-
 
 _IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
 _EMPTY_MAPPING: Mapping[str, Any] = MappingProxyType({})
@@ -23,9 +23,7 @@ _EMPTY_MAPPING: Mapping[str, Any] = MappingProxyType({})
 def _normalise_identifier(value: str, field_name: str) -> str:
     """Return a canonical domain identifier or raise a useful model error."""
     if not isinstance(value, str):
-        raise InvalidHomeModelError(
-            f"{field_name} must be a string, not {type(value).__name__}."
-        )
+        raise InvalidHomeModelError(f"{field_name} must be a string, not {type(value).__name__}.")
 
     identifier = value.strip().lower()
 
@@ -60,9 +58,7 @@ def _freeze_mapping(value: Mapping[str, Any], field_name: str) -> Mapping[str, A
         normalised_key = _normalise_identifier(key, f"{field_name} key")
 
         if normalised_key in frozen_value:
-            raise InvalidHomeModelError(
-                f"{field_name} must not contain duplicate normalised keys."
-            )
+            raise InvalidHomeModelError(f"{field_name} must not contain duplicate normalised keys.")
 
         frozen_value[normalised_key] = item
 
@@ -77,9 +73,7 @@ def _as_tuple(value: Iterable[Any], field_name: str) -> tuple[Any, ...]:
     try:
         return tuple(value)
     except TypeError as error:
-        raise InvalidHomeModelError(
-            f"{field_name} must be an iterable of models."
-        ) from error
+        raise InvalidHomeModelError(f"{field_name} must be an iterable of models.") from error
 
 
 def _ensure_unique_identifiers(
@@ -92,7 +86,7 @@ def _ensure_unique_identifiers(
         raise InvalidHomeModelError(f"{field_name} must not contain duplicate IDs.")
 
 
-class DeviceType(str, Enum):
+class DeviceType(StrEnum):
     """The first device categories represented in the simulated home."""
 
     LIGHT = "light"
@@ -101,7 +95,7 @@ class DeviceType(str, Enum):
     SENSOR = "sensor"
 
 
-class DeviceAction(str, Enum):
+class DeviceAction(StrEnum):
     """Actions a device may declare as supported.
 
     Whether an action is permitted for a specific type is enforced by the
@@ -114,7 +108,7 @@ class DeviceAction(str, Enum):
     SET_LOCK_STATE = "set-lock-state"
 
 
-class HouseholdRole(str, Enum):
+class HouseholdRole(StrEnum):
     """A household role recorded for future policy decisions."""
 
     OWNER = "owner"
@@ -199,9 +193,7 @@ class Device:
             ) from error
 
         try:
-            supported_actions = frozenset(
-                DeviceAction(action) for action in self.supported_actions
-            )
+            supported_actions = frozenset(DeviceAction(action) for action in self.supported_actions)
         except (TypeError, ValueError) as error:
             raise InvalidHomeModelError(
                 "supported_actions must contain DeviceAction values."
@@ -253,9 +245,7 @@ class Home:
             raise InvalidHomeModelError("rooms must contain Room values.")
 
         if not all(isinstance(member, HouseholdMember) for member in members):
-            raise InvalidHomeModelError(
-                "members must contain HouseholdMember values."
-            )
+            raise InvalidHomeModelError("members must contain HouseholdMember values.")
 
         if not all(isinstance(device, Device) for device in devices):
             raise InvalidHomeModelError("devices must contain Device values.")
@@ -291,10 +281,6 @@ class Home:
         """Return a device by canonical identifier, if the household contains it."""
         normalised_device_id = _normalise_identifier(device_id, "device_id")
         return next(
-            (
-                device
-                for device in self.devices
-                if device.device_id == normalised_device_id
-            ),
+            (device for device in self.devices if device.device_id == normalised_device_id),
             None,
         )

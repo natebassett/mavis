@@ -1,5 +1,5 @@
-from mavis.orchestrator import Orchestrator
 from mavis.logs import setup_logger
+from mavis.orchestrator import Orchestrator
 
 
 class BackgroundService:

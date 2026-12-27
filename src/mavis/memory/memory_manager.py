@@ -1,24 +1,20 @@
 from mavis.memory.database import Database
 from mavis.memory.semantic_search import SemanticSearch
 
+
 class MemoryManager:
     def __init__(self):
         self.database = Database()
         self.semantic_search = SemanticSearch()
 
-    def add_memory(
-        self,
-        content,
-        memory_type="general",
-        importance=1,
-        is_permanent=False
-    ):  
+    def add_memory(self, content, memory_type="general", importance=1, is_permanent=False):
         embedding = self.semantic_search.create_embedding(content)
 
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO memories (
                     content,
                     memory_type,
@@ -27,13 +23,9 @@ class MemoryManager:
                     is_permanent
                 )
                 VALUES (?, ?, ?, ?, ?)
-            """, (
-                content,
-                memory_type,
-                importance,
-                embedding,
-                int(is_permanent)
-            ))
+            """,
+                (content, memory_type, importance, embedding, int(is_permanent)),
+            )
 
             connection.commit()
 
@@ -60,7 +52,8 @@ class MemoryManager:
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT
                     id,
                     content,
@@ -70,15 +63,18 @@ class MemoryManager:
                 FROM memories
                 WHERE content LIKE ?
                 ORDER BY created_at DESC
-            """, (f"%{search_term}%",))
+            """,
+                (f"%{search_term}%",),
+            )
 
             return cursor.fetchall()
-    
+
     def set_preference(self, key, value):
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO preferences (
                     preference_key,
                     preference_value
@@ -88,7 +84,9 @@ class MemoryManager:
                 DO UPDATE SET
                     preference_value = excluded.preference_value,
                     updated_at = CURRENT_TIMESTAMP
-            """, (key, value))
+            """,
+                (key, value),
+            )
 
             connection.commit()
 
@@ -96,11 +94,14 @@ class MemoryManager:
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT preference_value
                 FROM preferences
                 WHERE preference_key = ?
-            """, (key,))
+            """,
+                (key,),
+            )
 
             result = cursor.fetchone()
 
@@ -128,18 +129,19 @@ class MemoryManager:
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 DELETE FROM preferences
                 WHERE preference_key = ?
-            """, (key,))
+            """,
+                (key,),
+            )
 
             connection.commit()
 
     def semantic_search_memories(self, query, limit=5):
         query_embedding_text = self.semantic_search.create_embedding(query)
-        query_embedding = self.semantic_search.load_embedding(
-            query_embedding_text
-        )
+        query_embedding = self.semantic_search.load_embedding(query_embedding_text)
 
         with self.database.connect() as connection:
             cursor = connection.cursor()
@@ -168,14 +170,9 @@ class MemoryManager:
             embedding_text = memory[4]
             created_at = memory[5]
 
-            memory_embedding = self.semantic_search.load_embedding(
-                embedding_text
-            )
+            memory_embedding = self.semantic_search.load_embedding(embedding_text)
 
-            score = self.semantic_search.similarity(
-                query_embedding,
-                memory_embedding
-            )
+            score = self.semantic_search.similarity(query_embedding, memory_embedding)
 
             scored_memories.append(
                 {
@@ -188,19 +185,17 @@ class MemoryManager:
                 }
             )
 
-        scored_memories.sort(
-            key=lambda item: item["score"],
-            reverse=True
-        )
+        scored_memories.sort(key=lambda item: item["score"], reverse=True)
 
         return scored_memories[:limit]
-    
-    # long term methods     
+
+    # long term methods
     def get_important_memories(self, minimum_importance=4):
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT
                     id,
                     content,
@@ -211,7 +206,9 @@ class MemoryManager:
                 FROM memories
                 WHERE importance >= ?
                 ORDER BY importance DESC, created_at DESC
-            """, (minimum_importance,))
+            """,
+                (minimum_importance,),
+            )
 
             return cursor.fetchall()
 
@@ -240,14 +237,17 @@ class MemoryManager:
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 UPDATE memories
                 SET
                     content = ?,
                     embedding = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
-            """, (new_content, embedding, memory_id))
+            """,
+                (new_content, embedding, memory_id),
+            )
 
             connection.commit()
 
@@ -255,11 +255,14 @@ class MemoryManager:
         with self.database.connect() as connection:
             cursor = connection.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 DELETE FROM memories
                 WHERE id = ?
                 AND is_permanent = 0
-            """, (memory_id,))
+            """,
+                (memory_id,),
+            )
 
             connection.commit()
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any
 
 from mavis.home.errors import (
     DeviceActionValidationError,
@@ -32,22 +33,16 @@ class StateTransition:
 
     def __post_init__(self) -> None:
         if not isinstance(self.previous_state, DeviceState):
-            raise InvalidStateChangeError(
-                "previous_state must be a DeviceState value."
-            )
+            raise InvalidStateChangeError("previous_state must be a DeviceState value.")
 
         if not isinstance(self.current_state, DeviceState):
-            raise InvalidStateChangeError(
-                "current_state must be a DeviceState value."
-            )
+            raise InvalidStateChangeError("current_state must be a DeviceState value.")
 
         if (
             self.device_id != self.previous_state.device_id
             or self.device_id != self.current_state.device_id
         ):
-            raise InvalidStateChangeError(
-                "A state transition must refer to one matching device."
-            )
+            raise InvalidStateChangeError("A state transition must refer to one matching device.")
 
         object.__setattr__(
             self,
@@ -71,19 +66,13 @@ class DeviceActionResult:
 
     def __post_init__(self) -> None:
         if not isinstance(self.command, DeviceCommand):
-            raise DeviceActionValidationError(
-                "command must be a DeviceCommand value."
-            )
+            raise DeviceActionValidationError("command must be a DeviceCommand value.")
 
         if not isinstance(self.state, DeviceState):
-            raise DeviceActionValidationError(
-                "state must be a DeviceState value."
-            )
+            raise DeviceActionValidationError("state must be a DeviceState value.")
 
         if self.state.device_id != self.command.device_id:
-            raise DeviceActionValidationError(
-                "Action result state must match the command device."
-            )
+            raise DeviceActionValidationError("Action result state must match the command device.")
 
         is_read = self.command.action is DeviceAction.READ_STATE
 
@@ -128,14 +117,10 @@ class SceneResult:
             raise InvalidSceneError(str(error)) from error
 
         if not all(isinstance(result, DeviceActionResult) for result in results):
-            raise InvalidSceneError(
-                "Scene results must contain DeviceActionResult values."
-            )
+            raise InvalidSceneError("Scene results must contain DeviceActionResult values.")
 
         if tuple(result.command for result in results) != self.scene.commands:
-            raise InvalidSceneError(
-                "Scene results must match every command in scene order."
-            )
+            raise InvalidSceneError("Scene results must match every command in scene order.")
 
         object.__setattr__(self, "results", results)
 
@@ -148,9 +133,7 @@ class SceneResult:
     def changed_device_ids(self) -> tuple[str, ...]:
         """Unique changed targets in the order their first change occurred."""
         return tuple(
-            dict.fromkeys(
-                result.command.device_id for result in self.results if result.changed
-            )
+            dict.fromkeys(result.command.device_id for result in self.results if result.changed)
         )
 
 
@@ -164,9 +147,7 @@ class HomeSimulator:
 
     def __init__(self, fixture: DigitalHomeFixture):
         if not isinstance(fixture, DigitalHomeFixture):
-            raise InvalidHomeModelError(
-                "HomeSimulator requires a DigitalHomeFixture."
-            )
+            raise InvalidHomeModelError("HomeSimulator requires a DigitalHomeFixture.")
 
         self._fixture = fixture
         self._states = {
@@ -178,7 +159,7 @@ class HomeSimulator:
         }
 
     @classmethod
-    def with_default_fixture(cls) -> "HomeSimulator":
+    def with_default_fixture(cls) -> HomeSimulator:
         """Create an isolated simulator using the standard sandbox fixture."""
         return cls(create_default_fixture())
 
@@ -277,9 +258,7 @@ class HomeSimulator:
     ) -> DeviceActionResult:
         """Compute a validated command outcome without changing supplied state."""
         if not isinstance(command, DeviceCommand):
-            raise DeviceActionValidationError(
-                "HomeSimulator requires a DeviceCommand."
-            )
+            raise DeviceActionValidationError("HomeSimulator requires a DeviceCommand.")
 
         device = self.device_for(command.device_id)
         current_state = states[device.device_id]
@@ -311,9 +290,7 @@ class HomeSimulator:
         device_id = previous_state.device_id
 
         if not isinstance(changes, Mapping) or not changes:
-            raise InvalidStateChangeError(
-                "State changes must be a non-empty mapping."
-            )
+            raise InvalidStateChangeError("State changes must be a non-empty mapping.")
 
         try:
             validated_changes = DeviceState(
@@ -334,8 +311,7 @@ class HomeSimulator:
         changed_fields = tuple(
             key
             for key, value in validated_changes.items()
-            if key not in previous_state.values
-            or previous_state.values[key] != value
+            if key not in previous_state.values or previous_state.values[key] != value
         )
 
         return StateTransition(

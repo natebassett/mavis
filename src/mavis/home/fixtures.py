@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
 
 from mavis.home.errors import InvalidHomeModelError, InvalidSceneError
 from mavis.home.models import (
@@ -47,14 +47,10 @@ class DigitalHomeFixture:
 
         for device_id, state in self.initial_states.items():
             if not isinstance(device_id, str) or not device_id.strip():
-                raise InvalidHomeModelError(
-                    "initial_states keys must be non-empty device IDs."
-                )
+                raise InvalidHomeModelError("initial_states keys must be non-empty device IDs.")
 
             if not isinstance(state, DeviceState):
-                raise InvalidHomeModelError(
-                    "initial_states values must be DeviceState values."
-                )
+                raise InvalidHomeModelError("initial_states values must be DeviceState values.")
 
             normalised_device_id = device_id.strip().lower()
 
@@ -80,8 +76,7 @@ class DigitalHomeFixture:
                 details.append(f"unknown: {', '.join(sorted(unknown_ids))}")
 
             raise InvalidHomeModelError(
-                "Initial states must cover exactly the fixture's devices "
-                f"({'; '.join(details)})."
+                f"Initial states must cover exactly the fixture's devices ({'; '.join(details)})."
             )
 
         for device in self.home.devices:
@@ -256,36 +251,20 @@ def create_default_fixture() -> DigitalHomeFixture:
             scene_id="movie-time",
             name="Movie Time",
             commands=(
-                DeviceCommand(
-                    "living-room-lamp", DeviceAction.SET_POWER, {"power": True}
-                ),
-                DeviceCommand(
-                    "living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 35}
-                ),
-                DeviceCommand(
-                    "kitchen-main-light", DeviceAction.SET_POWER, {"power": False}
-                ),
+                DeviceCommand("living-room-lamp", DeviceAction.SET_POWER, {"power": True}),
+                DeviceCommand("living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 35}),
+                DeviceCommand("kitchen-main-light", DeviceAction.SET_POWER, {"power": False}),
             ),
         ),
         Scene(
             scene_id="bedtime",
             name="Bedtime",
             commands=(
-                DeviceCommand(
-                    "kitchen-main-light", DeviceAction.SET_POWER, {"power": False}
-                ),
-                DeviceCommand(
-                    "living-room-lamp", DeviceAction.SET_POWER, {"power": False}
-                ),
-                DeviceCommand(
-                    "bedroom-light", DeviceAction.SET_POWER, {"power": False}
-                ),
-                DeviceCommand(
-                    "kitchen-coffee-switch", DeviceAction.SET_POWER, {"power": False}
-                ),
-                DeviceCommand(
-                    "entrance-door-lock", DeviceAction.SET_LOCK_STATE, {"locked": True}
-                ),
+                DeviceCommand("kitchen-main-light", DeviceAction.SET_POWER, {"power": False}),
+                DeviceCommand("living-room-lamp", DeviceAction.SET_POWER, {"power": False}),
+                DeviceCommand("bedroom-light", DeviceAction.SET_POWER, {"power": False}),
+                DeviceCommand("kitchen-coffee-switch", DeviceAction.SET_POWER, {"power": False}),
+                DeviceCommand("entrance-door-lock", DeviceAction.SET_LOCK_STATE, {"locked": True}),
             ),
         ),
     )

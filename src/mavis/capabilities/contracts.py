@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any
 from uuid import uuid4
 
 from mavis.capabilities.errors import InvalidCapabilityRequestError
-
 
 _EMPTY_MAPPING: Mapping[str, Any] = MappingProxyType({})
 
@@ -28,8 +28,7 @@ def _normalise_identifier(value: str, field_name: str) -> str:
         raise InvalidCapabilityRequestError(f"{field_name} must not be empty.")
 
     if not normalised[0].isalpha() or not all(
-        character.isalnum() or character in {"_", "-"}
-        for character in normalised
+        character.isalnum() or character in {"_", "-"} for character in normalised
     ):
         raise InvalidCapabilityRequestError(
             f"{field_name} must start with a letter and contain only letters, "
@@ -56,14 +55,12 @@ def _normalise_timestamp(value: datetime, field_name: str) -> datetime:
         raise InvalidCapabilityRequestError(f"{field_name} must be a datetime.")
 
     if value.tzinfo is None or value.utcoffset() is None:
-        raise InvalidCapabilityRequestError(
-            f"{field_name} must be timezone-aware."
-        )
+        raise InvalidCapabilityRequestError(f"{field_name} must be timezone-aware.")
 
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
-class CapabilityStatus(str, Enum):
+class CapabilityStatus(StrEnum):
     """The terminal status of one capability action."""
 
     SUCCEEDED = "succeeded"
@@ -106,9 +103,7 @@ class CapabilityRequest:
     parameters: Mapping[str, Any] = field(default_factory=dict)
     context: Mapping[str, Any] = field(default_factory=dict)
     request_id: str = field(default_factory=lambda: str(uuid4()))
-    requested_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    requested_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -133,9 +128,7 @@ class CapabilityRequest:
         )
 
         if not isinstance(self.request_id, str) or not self.request_id.strip():
-            raise InvalidCapabilityRequestError(
-                "request_id must be a non-empty string."
-            )
+            raise InvalidCapabilityRequestError("request_id must be a non-empty string.")
 
         object.__setattr__(
             self,
@@ -160,15 +153,11 @@ class CapabilityResult:
     message: str
     data: Mapping[str, Any] = field(default_factory=dict)
     error_code: str | None = None
-    completed_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    completed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
         if not isinstance(self.request_id, str) or not self.request_id.strip():
-            raise InvalidCapabilityRequestError(
-                "request_id must be a non-empty string."
-            )
+            raise InvalidCapabilityRequestError("request_id must be a non-empty string.")
 
         object.__setattr__(self, "request_id", self.request_id.strip())
         object.__setattr__(
@@ -225,7 +214,7 @@ class CapabilityResult:
         request: CapabilityRequest,
         message: str,
         data: Mapping[str, Any] | None = None,
-    ) -> "CapabilityResult":
+    ) -> CapabilityResult:
         """Create a successful result linked to a request."""
         return cls(
             request_id=request.request_id,
@@ -242,7 +231,7 @@ class CapabilityResult:
         request: CapabilityRequest,
         message: str,
         error_code: str = "action_rejected",
-    ) -> "CapabilityResult":
+    ) -> CapabilityResult:
         """Create a result for an action rejected by policy or configuration."""
         return cls(
             request_id=request.request_id,
@@ -259,7 +248,7 @@ class CapabilityResult:
         request: CapabilityRequest,
         message: str,
         error_code: str = "execution_failed",
-    ) -> "CapabilityResult":
+    ) -> CapabilityResult:
         """Create a result for an attempted action that did not complete."""
         return cls(
             request_id=request.request_id,
@@ -276,7 +265,7 @@ class CapabilityResult:
         request: CapabilityRequest,
         message: str,
         error_code: str = "action_unsupported",
-    ) -> "CapabilityResult":
+    ) -> CapabilityResult:
         """Create a result for an action the selected capability does not support."""
         return cls(
             request_id=request.request_id,

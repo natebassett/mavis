@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any
 
 from mavis.home.errors import (
     DeviceActionValidationError,
@@ -23,26 +24,19 @@ from mavis.home.models import (
     _normalise_identifier,
 )
 
-
-_ACTIONS_BY_DEVICE_TYPE: Mapping[DeviceType, frozenset[DeviceAction]] = (
-    MappingProxyType(
-        {
-            DeviceType.LIGHT: frozenset(
-                {
-                    DeviceAction.READ_STATE,
-                    DeviceAction.SET_POWER,
-                    DeviceAction.SET_BRIGHTNESS,
-                }
-            ),
-            DeviceType.SWITCH: frozenset(
-                {DeviceAction.READ_STATE, DeviceAction.SET_POWER}
-            ),
-            DeviceType.LOCK: frozenset(
-                {DeviceAction.READ_STATE, DeviceAction.SET_LOCK_STATE}
-            ),
-            DeviceType.SENSOR: frozenset({DeviceAction.READ_STATE}),
-        }
-    )
+_ACTIONS_BY_DEVICE_TYPE: Mapping[DeviceType, frozenset[DeviceAction]] = MappingProxyType(
+    {
+        DeviceType.LIGHT: frozenset(
+            {
+                DeviceAction.READ_STATE,
+                DeviceAction.SET_POWER,
+                DeviceAction.SET_BRIGHTNESS,
+            }
+        ),
+        DeviceType.SWITCH: frozenset({DeviceAction.READ_STATE, DeviceAction.SET_POWER}),
+        DeviceType.LOCK: frozenset({DeviceAction.READ_STATE, DeviceAction.SET_LOCK_STATE}),
+        DeviceType.SENSOR: frozenset({DeviceAction.READ_STATE}),
+    }
 )
 
 
@@ -84,9 +78,7 @@ class DeviceActionRules:
         try:
             normalised_type = DeviceType(device_type)
         except ValueError as error:
-            raise InvalidDeviceDefinitionError(
-                f"Unknown device type: {device_type!r}."
-            ) from error
+            raise InvalidDeviceDefinitionError(f"Unknown device type: {device_type!r}.") from error
 
         return _ACTIONS_BY_DEVICE_TYPE[normalised_type]
 
@@ -100,9 +92,7 @@ class DeviceActionRules:
         unsupported_actions = device.supported_actions - allowed_actions
 
         if unsupported_actions:
-            names = ", ".join(
-                sorted(action.value for action in unsupported_actions)
-            )
+            names = ", ".join(sorted(action.value for action in unsupported_actions))
             raise InvalidDeviceDefinitionError(
                 f"Device '{device.device_id}' declares actions unsupported by "
                 f"{device.device_type.value}: {names}."
@@ -122,9 +112,7 @@ class DeviceActionRules:
             raise InvalidDeviceStateError("state must be a DeviceState value.")
 
         if state.device_id != device.device_id:
-            raise InvalidDeviceStateError(
-                "Device state must match the device being validated."
-            )
+            raise InvalidDeviceStateError("Device state must match the device being validated.")
 
         if not state.values:
             raise InvalidDeviceStateError(
@@ -133,9 +121,7 @@ class DeviceActionRules:
 
         for key, value in state.values.items():
             if not isinstance(value, (str, int, float, bool, type(None))):
-                raise InvalidDeviceStateError(
-                    f"State field '{key}' must contain a scalar value."
-                )
+                raise InvalidDeviceStateError(f"State field '{key}' must contain a scalar value.")
 
         if device.device_type in {DeviceType.LIGHT, DeviceType.SWITCH}:
             cls._require_boolean_state(device, state, "power")
@@ -158,9 +144,7 @@ class DeviceActionRules:
         cls.validate_device(device)
 
         if not isinstance(command, DeviceCommand):
-            raise DeviceActionValidationError(
-                "command must be a DeviceCommand value."
-            )
+            raise DeviceActionValidationError("command must be a DeviceCommand value.")
 
         if command.device_id != device.device_id:
             raise DeviceActionValidationError(
@@ -169,8 +153,7 @@ class DeviceActionRules:
 
         if command.action not in device.supported_actions:
             raise UnsupportedDeviceActionError(
-                f"Device '{device.device_id}' does not support "
-                f"'{command.action.value}'."
+                f"Device '{device.device_id}' does not support '{command.action.value}'."
             )
 
         if command.action is DeviceAction.READ_STATE:
@@ -205,9 +188,7 @@ class DeviceActionRules:
             cls._require_boolean_parameter(command, "locked")
             return command.parameters
 
-        raise UnsupportedDeviceActionError(
-            f"Action '{command.action.value}' has no device rule."
-        )
+        raise UnsupportedDeviceActionError(f"Action '{command.action.value}' has no device rule.")
 
     @staticmethod
     def _require_parameters(

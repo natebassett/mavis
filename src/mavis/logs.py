@@ -15,9 +15,7 @@ def setup_logger(name: str = "MAVIS"):
     log_level = ConfigManager.get("LOG_LEVEL", "INFO").upper()
     logger.setLevel(getattr(logging, log_level, logging.INFO))
 
-    formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-    )
+    formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 
     file_handler = logging.FileHandler("logs/mavis.log")
     file_handler.setFormatter(formatter)

@@ -6,15 +6,9 @@ from mavis.config import ConfigManager
 
 class Database:
     def __init__(self):
-        self.database_path = ConfigManager.get(
-            "DATABASE_PATH",
-            "data/mavis.sqlite3"
-        )
+        self.database_path = ConfigManager.get("DATABASE_PATH", "data/mavis.sqlite3")
 
-        Path(self.database_path).parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
 
         self.initialise_database()
 
@@ -58,13 +52,7 @@ class Database:
         cursor.execute(f"PRAGMA table_info({table_name})")
         return [column[1] for column in cursor.fetchall()]
 
-    def add_column_if_missing(
-        self,
-        cursor,
-        table_name,
-        column_name,
-        column_definition
-    ):
+    def add_column_if_missing(self, cursor, table_name, column_name, column_definition):
         existing_columns = self.get_columns(cursor, table_name)
 
         if column_name not in existing_columns:
@@ -76,16 +64,6 @@ class Database:
             )
 
     def run_migrations(self, cursor):
-        self.add_column_if_missing(
-            cursor,
-            "memories",
-            "embedding",
-            "TEXT"
-        )
+        self.add_column_if_missing(cursor, "memories", "embedding", "TEXT")
 
-        self.add_column_if_missing(
-            cursor,
-            "memories",
-            "is_permanent",
-            "INTEGER DEFAULT 0"
-        )
+        self.add_column_if_missing(cursor, "memories", "is_permanent", "INTEGER DEFAULT 0")

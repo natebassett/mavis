@@ -70,9 +70,7 @@ class HomeCapabilityTests(unittest.TestCase):
         for device_id, action, field, value, previous_value in cases:
             with self.subTest(device=device_id, action=action):
                 result = self.capability.execute(
-                    CapabilityRequest(
-                        "home", action, {"device_id": device_id, field: value}
-                    )
+                    CapabilityRequest("home", action, {"device_id": device_id, field: value})
                 )
 
                 self.assertEqual(CapabilityStatus.SUCCEEDED, result.status)
@@ -101,9 +99,7 @@ class HomeCapabilityTests(unittest.TestCase):
 
     def test_unknown_action_returns_unsupported_without_calling_simulator(self) -> None:
         with patch.object(self.simulator, "perform_action") as perform_action:
-            result = self.capability.execute(
-                CapabilityRequest("home", "delete-home")
-            )
+            result = self.capability.execute(CapabilityRequest("home", "delete-home"))
 
         self.assertEqual(CapabilityStatus.UNSUPPORTED, result.status)
         self.assertEqual("action_unsupported", result.error_code)

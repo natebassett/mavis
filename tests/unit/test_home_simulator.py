@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from types import MappingProxyType
 import unittest
+from types import MappingProxyType
 
 from mavis.home import (
     DeviceAction,
     DeviceCommand,
     HomeSimulator,
-    InvalidHomeModelError,
     InvalidActionParametersError,
-    UnsupportedDeviceActionError,
+    InvalidHomeModelError,
     UnknownDeviceError,
     UnknownRoomError,
+    UnsupportedDeviceActionError,
     create_default_fixture,
 )
 
@@ -37,9 +37,7 @@ class HomeSimulatorTests(unittest.TestCase):
         )
         transition = result.transition
 
-        self.assertFalse(
-            self.fixture.state_for("kitchen-main-light").values["power"]
-        )
+        self.assertFalse(self.fixture.state_for("kitchen-main-light").values["power"])
         self.assertFalse(transition.previous_state.values["power"])
         self.assertTrue(transition.current_state.values["power"])
         self.assertEqual(("power",), transition.changed_fields)
@@ -134,9 +132,7 @@ class HomeSimulatorTests(unittest.TestCase):
         self.assertIsInstance(snapshot, MappingProxyType)
 
         with self.assertRaises(TypeError):
-            snapshot["bedroom-light"] = self.simulator.state_for(
-                "bedroom-light"
-            )  # type: ignore[index]
+            snapshot["bedroom-light"] = self.simulator.state_for("bedroom-light")  # type: ignore[index]
 
         self.simulator.perform_action(
             DeviceCommand(
@@ -159,12 +155,8 @@ class HomeSimulatorTests(unittest.TestCase):
             )
         )
 
-        self.assertTrue(
-            self.simulator.state_for("kitchen-main-light").values["power"]
-        )
-        self.assertFalse(
-            other_simulator.state_for("kitchen-main-light").values["power"]
-        )
+        self.assertTrue(self.simulator.state_for("kitchen-main-light").values["power"])
+        self.assertFalse(other_simulator.state_for("kitchen-main-light").values["power"])
 
 
 if __name__ == "__main__":

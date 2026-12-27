@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from types import MappingProxyType
 import unittest
+from types import MappingProxyType
 
 from mavis.home import (
     Device,

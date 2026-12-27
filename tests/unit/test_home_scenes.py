@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 import unittest
+from dataclasses import FrozenInstanceError
 from unittest.mock import patch
 
 from mavis.home import (
@@ -68,7 +68,9 @@ class SceneDefinitionTests(unittest.TestCase):
             Scene("conflict", "Conflict", (lamp_power(), lamp_power(False)))
 
         scene = Scene(
-            "dim", "Dim", (
+            "dim",
+            "Dim",
+            (
                 lamp_power(),
                 DeviceCommand("living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 35}),
             ),
@@ -87,9 +89,7 @@ class SceneDefinitionTests(unittest.TestCase):
             with self.subTest(command=command):
                 scene = Scene("invalid", "Invalid", (lamp_power(), command))
                 with self.assertRaises(InvalidSceneError):
-                    DigitalHomeFixture(
-                        self.fixture.home, self.fixture.initial_states, (scene,)
-                    )
+                    DigitalHomeFixture(self.fixture.home, self.fixture.initial_states, (scene,))
 
     def test_fixture_rejects_invalid_catalogs_and_duplicate_scene_ids(self) -> None:
         scene = Scene("sample", "Sample", (lamp_power(),))
@@ -169,8 +169,14 @@ class SceneSimulatorTests(unittest.TestCase):
     def test_invalid_later_commands_leave_all_live_state_unchanged(self) -> None:
         cases = (
             (DeviceCommand("missing", DeviceAction.SET_POWER, {"power": True}), UnknownDeviceError),
-            (DeviceCommand("living-room-sensor", DeviceAction.SET_POWER, {"power": True}), UnsupportedDeviceActionError),
-            (DeviceCommand("living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 101}), InvalidActionParametersError),
+            (
+                DeviceCommand("living-room-sensor", DeviceAction.SET_POWER, {"power": True}),
+                UnsupportedDeviceActionError,
+            ),
+            (
+                DeviceCommand("living-room-lamp", DeviceAction.SET_BRIGHTNESS, {"brightness": 101}),
+                InvalidActionParametersError,
+            ),
         )
         before = self.simulator.snapshot()
         for command, error_type in cases:
@@ -203,7 +209,8 @@ class SceneSimulatorTests(unittest.TestCase):
         before = self.simulator.snapshot()
         scene = self.simulator.scene_for("movie-time")
         with patch.object(
-            DeviceActionRules, "state_changes_for",
+            DeviceActionRules,
+            "state_changes_for",
             side_effect=[{"power": True}, {"brightness": 101}],
         ):
             with self.assertRaises(InvalidDeviceStateError):
@@ -214,7 +221,8 @@ class SceneSimulatorTests(unittest.TestCase):
         before = self.simulator.snapshot()
         scene = self.simulator.scene_for("movie-time")
         with patch.object(
-            DeviceActionRules, "state_changes_for",
+            DeviceActionRules,
+            "state_changes_for",
             side_effect=[{"power": True}, RuntimeError("programming error")],
         ):
             with self.assertRaises(RuntimeError):
@@ -239,7 +247,13 @@ class SceneSimulatorTests(unittest.TestCase):
 
     def test_scene_results_require_all_outcomes_in_order_and_are_immutable(self) -> None:
         result = self.simulator.perform_scene(self.simulator.scene_for("movie-time"))
-        for outcomes in (None, (object(),), (), result.results[:-1], tuple(reversed(result.results))):
+        for outcomes in (
+            None,
+            (object(),),
+            (),
+            result.results[:-1],
+            tuple(reversed(result.results)),
+        ):
             with self.subTest(outcomes=outcomes):
                 with self.assertRaises(InvalidSceneError):
                     SceneResult(result.scene, outcomes)

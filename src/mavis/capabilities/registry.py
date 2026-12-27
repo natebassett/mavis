@@ -54,14 +54,10 @@ class CapabilityRegistry:
         try:
             name = CapabilityConfiguration(capability=capability.name).capability
         except InvalidCapabilityRequestError as error:
-            raise CapabilityRegistrationError(
-                "A capability must expose a valid name."
-            ) from error
+            raise CapabilityRegistrationError("A capability must expose a valid name.") from error
 
         if name in self._capabilities and not replace:
-            raise CapabilityRegistrationError(
-                f"Capability '{name}' is already registered."
-            )
+            raise CapabilityRegistrationError(f"Capability '{name}' is already registered.")
 
         configuration = configuration or CapabilityConfiguration(capability=name)
 
@@ -118,9 +114,7 @@ class CapabilityRegistry:
     def execute(self, request: CapabilityRequest) -> CapabilityResult:
         """Execute a request through its enabled capability and validate output."""
         if not isinstance(request, CapabilityRequest):
-            raise CapabilityContractError(
-                "Registry execution requires a CapabilityRequest."
-            )
+            raise CapabilityContractError("Registry execution requires a CapabilityRequest.")
 
         capability = self.get(request.capability)
         configuration = self.configuration_for(request.capability)
@@ -145,8 +139,7 @@ class CapabilityRegistry:
             or result.action != request.action
         ):
             raise CapabilityContractError(
-                f"Capability '{request.capability}' returned a result for a "
-                "different request."
+                f"Capability '{request.capability}' returned a result for a different request."
             )
 
         return result

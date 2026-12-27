@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import unittest
 from datetime import datetime
 from types import MappingProxyType
-import unittest
 
 from mavis.capabilities import (
     Capability,
@@ -151,9 +151,7 @@ class CapabilityFrameworkTests(unittest.TestCase):
         registry = CapabilityRegistry([IncorrectResultCapability()])
 
         with self.assertRaises(CapabilityContractError):
-            registry.execute(
-                CapabilityRequest(capability="incorrect-result", action="run")
-            )
+            registry.execute(CapabilityRequest(capability="incorrect-result", action="run"))
 
 
 if __name__ == "__main__":
