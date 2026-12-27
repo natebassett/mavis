@@ -157,15 +157,17 @@ def test_matching_reminders_are_numbered_and_only_the_chosen_one_is_cancelled(ta
     assert talk("list my reminders").endswith("1. today at 19:00: take the bins out")
 
 
-def test_a_number_cannot_cancel_a_reminder_that_has_moved_or_been_removed(talk):
+def test_a_number_still_refers_to_a_repeat_after_it_fires(talk):
     talk("remind me daily at 7pm to take the bins out")
     talk("remind me at 7pm to call Rosa")
     talk("my reminders")
     talk.clock.advance(hours=7)
     talk.announce()
 
-    assert talk("cancel reminder 1") == talk("cancel reminder 2") == MISSING
-    assert talk("what reminders do I have").endswith("1. every day at 19:00: take the bins out")
+    assert talk("cancel reminder 2") == MISSING
+    assert talk("cancel reminder 1") == "Just the next one, or all of them?"
+    assert talk("all") == "Cancelled. I will not remind you: take the bins out."
+    assert talk("my reminders") == "You have no reminders."
 
 
 @pytest.mark.parametrize("skip", ["next", "just the next one"])
@@ -347,3 +349,26 @@ def test_a_failed_background_step_reports_by_type_and_retries_the_reminder(
     assert f"Reminder: {PRIVATE_TASK}." in capsys.readouterr().out
     assert talk("status").startswith("Everything is working.")
     assert talk.due() == []
+
+
+def test_a_number_answers_the_choices_shown_in_the_open_question(talk):
+    talk("remind me to pay rent at 7pm")
+    talk("remind me to call Mum at 8pm")
+    talk("remind me to call Mum at 9pm")
+    talk("cancel reminder call Mum")
+    talk("reminders")
+    assert "1. today at 20:00: call Mum" in talk("waiting")
+
+    assert talk("1") == "Cancelled. I will not remind you: call Mum."
+    assert "1. today at 19:00: pay rent" in talk("reminders")
+
+
+@pytest.mark.parametrize("date", ["31/03", "31/03/2026", "31-03-2026", "3/31/26"])
+def test_numeric_dates_save_neither_a_reminder_nor_a_memory(talk, date):
+    reply = "Please write the date in words, like 31 March."
+    assert talk(f"remind me to pay rent on {date} at 8pm") == reply
+    assert talk(f"remember that the house is empty until {date}") == reply
+    assert talk("reminders") == "You have no reminders."
+    assert talk("forget everything") == "I do not remember anything yet."
+    assert talk("remind me to add 1/2 a cup at 8pm").endswith("add 1/2 a cup.")
+    assert talk("remember that the shop is open 24/7").endswith("open 24/7")

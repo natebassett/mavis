@@ -99,11 +99,11 @@ class MemoryTalk(Topic):
         # "Remember when we met?" is a question, not something to save.
         if content.endswith("?"):
             return self._list(content, requester)
-        if not content:
-            return "What should I remember? For example: remember that I like spicy food."
         if content.lower().startswith("to "):
             return f"I can remind you if you say when, for example: remind me {content} at 7pm."
         ends_on, content = find_end_date(content, self._today()) or (None, content)
+        if not content:
+            return "What should I remember? For example: remember that I like spicy food."
         until = f" {self._until(ends_on)}" if ends_on else ""
         promise = f"remember that{until}: {content}"
 
@@ -134,6 +134,8 @@ class MemoryTalk(Topic):
         if isinstance(memory, str):
             return memory
         ends_on, content = find_end_date(content, self._today()) or (memory.ends_on, content)
+        if not content:
+            return "What should I remember instead?"
         said = content.casefold()
         others = (other for other in self._memories.recall("", requester) if other != memory)
         if any(other.content.casefold() == said for other in others):

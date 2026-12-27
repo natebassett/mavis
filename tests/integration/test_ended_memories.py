@@ -1,9 +1,11 @@
 """A memory with an end date disappears from conversation, and then from every file."""
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
+from mavis.__main__ import _talk
 from mavis.database import backup_path_for
 from mavis.language import Reply
 from tests.support.old_database import make_old_database
@@ -118,3 +120,24 @@ def test_a_memory_gives_no_permission(talk, message):
 
     assert not talk.home.state_for("bedroom-light").values["power"]
     assert talk.home.state_for("entrance-door-lock").values["locked"]
+
+
+def test_the_console_warns_once_when_startup_cannot_clear_erased_text(talk, monkeypatch, capsys):
+    with closing(sqlite3.connect(talk.settings.database_path)) as connection, connection:
+        connection.execute("UPDATE memories SET ends_on = '2000-01-01'")
+    monkeypatch.setattr("mavis.database.connection.delete_backup", lambda path: False)
+    monkeypatch.setattr("mavis.__main__.configure_logging", lambda settings: None)
+    monkeypatch.setattr("builtins.input", lambda: "exit")
+
+    _talk(talk.settings)
+
+    warning = "Some erased text may still be in my files. I will try to clear it at every start."
+    assert capsys.readouterr().out.splitlines().count(warning) == 1
+    assert talk.files_with(SECRET) == ["mavis.sqlite3.backup"]
+
+
+def test_an_end_date_without_words_asks_what_to_remember(tmp_path):
+    talk = Talk(tmp_path)
+
+    assert talk("remember that until tomorrow").startswith("What should I remember?")
+    assert talk("forget everything") == "I do not remember anything yet."
