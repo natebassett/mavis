@@ -26,6 +26,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `conversation/` | Decides who answers each message, and holds what is waiting | intent, language, actions, memory, diagnostics |
 | `diagnostics.py` | Checks that every part is working | everything it checks |
 | `intent.py` | Recognises the kind of request | |
+| `manner.py` | Reads Mavis's own words from `manner.toml` | errors |
 | `clock.py` | Supplies the time and new IDs | |
 | `when.py` | Reads times and dates in plain English, and describes them | |
 | `upkeep.py` | Erases what has reached its end date, once a day | |
@@ -594,6 +595,10 @@ To use another kind of model, write one class with a `name`, `respond` and `prob
 Tests never use the internet, a real model, or your private data folder. Memory tests use a temporary database and a fake model.
 
 ## 11. Common changes
+
+**Change how Mavis talks**
+
+Edit `src/mavis/manner.toml`: the greeting, the goodbye, how it introduces itself and the help text. A mistake there stops Mavis at the start and says what to fix. Approvals, refusals, results and the emergency stop are in the code, next to what they describe, and `tests/integration/test_manner.py` checks that the file cannot change them.
 
 **Add a device action**
 

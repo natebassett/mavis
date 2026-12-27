@@ -17,32 +17,11 @@ from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
 from mavis.language import ModelError, agrees, clean
+from mavis.manner import Manner
 from mavis.reminders import Reminder
 
 logger = logging.getLogger(__name__)
 
-HELP = """You can say things like:
-  turn on the kitchen light         dim the lamp to 30
-  is the door locked?               movie time
-  remember that I like tea          what do you know about tea?
-  forget 1, correct 1 to ...        change what I remember
-  remind me at 8pm to call Rosa     call me Sam
-  when I say film night, dim the lamp to 20 and turn off the kitchen light
-  reminders, routines, preferences  what I keep for you
-  learn my habits                   notice what could be a routine
-  add my notes from ~/notes         search my notes for boiler
-When I ask first, answer 'yes' or 'no'.
-  why, history, waiting             what I did, and what needs an answer
-  status                            whether everything is working
-  dry run on, dry run off           practise without changing anything
-  emergency stop, resume            block every change, then allow them again
-Type 'exit' to close Mavis."""
-
-_REPLIES = {
-    IntentType.GREETING: "Hello{name}. What can I do for you?",
-    IntentType.GOODBYE: "Goodbye. Type 'exit' to close me.",
-    IntentType.HELP: HELP,
-}
 _NOT_UNDERSTOOD = "I did not understand that. Say 'help' to see what I can do."
 _YES_OR_NO = "I did not understand that. Please say 'yes' or 'no'."
 _NOTHING_WAITING = "Nothing is waiting for a yes. I only wait two minutes, so please ask me again."
@@ -67,6 +46,7 @@ class Orchestrator:
         reminders: ReminderTalk,
         topics: Sequence[Topic],
         *,
+        manner: Manner,
         name_of: Callable[[Requester], str | None],
         upkeep: Callable[[], None],
     ) -> None:
@@ -78,6 +58,7 @@ class Orchestrator:
         self._reminders = reminders
         self._topics = (reminders, *topics)
         self._upkeep = upkeep
+        self._manner = manner
         self._name_of = name_of
 
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
@@ -87,6 +68,7 @@ class Orchestrator:
                 "cancel|cancel it|cancel that": self._cancel_that,
                 "never mind|nevermind|forget it|forget about it": self._cancel,
                 "stop": self._stop_or_cancel,
+                "who are you|what are you|what is your name|what's your name": self._introduce,
                 "emergency stop|stop everything|stop all": self._stop,
                 "dry run|dry run on|start dry run|turn on dry run": self._start_dry_run,
             }
@@ -184,19 +166,30 @@ class Orchestrator:
             logger.warning("%s from the language model.", type(error).__name__)
             not_understood = _MODEL_FAILED
 
-        intent = route(text)
-        if intent is IntentType.STATUS:
-            return self._records.status(requester)
-        if intent in _REPLIES:
-            name = self._name_of(requester)
-            return _REPLIES[intent].replace("{name}", f", {name}" if name else "")
+        match route(text):
+            case IntentType.STATUS:
+                return self._records.status(requester)
+            case IntentType.GREETING:
+                return self._say(self._manner.greeting, requester)
+            case IntentType.GOODBYE:
+                return self._say(self._manner.goodbye, requester)
+            case IntentType.HELP:
+                return self._say(self._manner.help, requester)
         if question is None:
             return not_understood
         if question.yes:
             return _YES_OR_NO
         return f"I did not understand that. {question.text} Say 'cancel' to drop it."
 
+    def _say(self, words: str, requester: Requester) -> str:
+        """Return one of Mavis's own lines, with this person's name where the line wants it."""
+        name = self._name_of(requester)
+        return words.replace("{name}", f", {name}" if name else "")
+
     # Exact commands
+
+    def _introduce(self, requester: Requester) -> str:
+        return self._say(self._manner.introduction, requester)
 
     def _yes(self, requester: Requester) -> str:
         question = self._waiting.question_for(requester)

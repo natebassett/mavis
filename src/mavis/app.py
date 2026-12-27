@@ -31,6 +31,7 @@ from mavis.diagnostics import Diagnostics
 from mavis.documents import DocumentIndex
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
+from mavis.manner import load_manner
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore, PreferenceStore
 from mavis.reminders import ReminderStore
 from mavis.routines import Habits, RoutineStore
@@ -60,6 +61,7 @@ def create_orchestrator(
     def today() -> date:
         return to_local(clock(), zone).date()
 
+    manner = load_manner()
     simulator = simulator or HomeSimulator.with_default_fixture()
     database = Database(settings.database_path)
     store = MemoryStore(database, clock=clock, zone=zone)
@@ -128,6 +130,7 @@ def create_orchestrator(
         # What to search for can be about anything, so documents go first. "When I say dim, use
         # 30" is a preference, and "forget routine film night" is no memory.
         [document_talk, preference_talk, routine_talk, habit_talk, memory_talk],
+        manner=manner,
         name_of=preference_talk.name_of,
         upkeep=upkeep,
     )
