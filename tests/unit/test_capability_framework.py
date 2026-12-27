@@ -8,7 +8,6 @@ from datetime import datetime
 from types import MappingProxyType
 
 from mavis.capabilities import (
-    Capability,
     CapabilityConfiguration,
     CapabilityContractError,
     CapabilityNotFoundError,
@@ -20,24 +19,10 @@ from mavis.capabilities import (
     InvalidCapabilityRequestError,
 )
 from mavis.home import InvalidHomeModelError, Room
+from tests.support.capabilities import EchoCapability
 
 
-class EchoCapability(Capability):
-    """Small test-only capability that echoes a requested value."""
-
-    @property
-    def name(self) -> str:
-        return "echo"
-
-    def execute(self, request: CapabilityRequest) -> CapabilityResult:
-        return CapabilityResult.succeeded(
-            request,
-            "Echo completed.",
-            data={"value": request.parameters.get("value")},
-        )
-
-
-class IncorrectResultCapability(Capability):
+class IncorrectResultCapability(EchoCapability):
     """Test double that intentionally violates the result correlation contract."""
 
     @property

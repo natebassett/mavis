@@ -205,8 +205,8 @@ class HomeSimulator:
 
         return scene
 
-    def perform_scene(self, scene: Scene) -> SceneResult:
-        """Validate and stage each command before committing the whole scene."""
+    def preview_scene(self, scene: Scene) -> SceneResult:
+        """Work out every step of a scene on a copy of the state."""
         if not isinstance(scene, Scene):
             raise InvalidSceneError("HomeSimulator requires a Scene.")
 
@@ -217,16 +217,27 @@ class HomeSimulator:
             staged_states[command.device_id] = outcome.state
             results.append(outcome)
 
-        result = SceneResult(scene, tuple(results))
-        self._states = staged_states
+        return SceneResult(scene, tuple(results))
+
+    def perform_scene(self, scene: Scene) -> SceneResult:
+        """Apply a whole scene, or none of it if any step is invalid."""
+        result = self.preview_scene(scene)
+        self._save(result.results)
         return result
+
+    def preview_action(self, command: DeviceCommand) -> DeviceActionResult:
+        """Work out what one command would do."""
+        return self._prepare_action(command, self._states)
 
     def perform_action(self, command: DeviceCommand) -> DeviceActionResult:
         """Validate and execute one typed device command in memory."""
-        outcome = self._prepare_action(command, self._states)
-        if outcome.transition is not None:
-            self._states[command.device_id] = outcome.state
+        outcome = self.preview_action(command)
+        self._save((outcome,))
         return outcome
+
+    def _save(self, outcomes: tuple[DeviceActionResult, ...]) -> None:
+        """Store the state each outcome ends with; the last one wins for a repeated device."""
+        self._states.update({outcome.command.device_id: outcome.state for outcome in outcomes})
 
     def _prepare_action(
         self,

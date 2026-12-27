@@ -33,6 +33,10 @@ class UnsupportedDeviceActionError(DeviceActionValidationError):
     """Raised when a device does not support a requested action."""
 
 
+class UnknownHomeActionError(HomeSimulationError, LookupError):
+    """Raised when the home has no action with the requested name."""
+
+
 class InvalidActionParametersError(DeviceActionValidationError):
     """Raised when device-action parameters are missing or invalid."""
 

@@ -4,6 +4,19 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 
 ## Phase 2: Sandbox
 
+### 27 December 2026: groundwork for safe actions
+
+| Issue | Result |
+| --- | --- |
+| [#16](https://github.com/natebassett/mavis/issues/16) | The clock and request IDs can be replaced, so scenarios repeat exactly |
+| [#15](https://github.com/natebassett/mavis/issues/15) | Every request records who is asking, how they were identified and how sure Mavis is |
+| [#14](https://github.com/natebassett/mavis/issues/14) | Any request can be previewed, step by step, without changing anything |
+
+**Decisions**
+
+- **A request never states a role.** The household decides it, so a request cannot give itself more rights.
+- **Someone is known only at 0.8 confidence or above.** The number is a starting point, to be checked with real voices in Phase 4.
+
 ### 27 December 2026: project restructure
 
 Before continuing Phase 2, the project was reviewed and reorganised.

@@ -21,9 +21,10 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `console.py` | Typed conversation loop | |
 | `orchestrator.py` | Decides how to answer | |
 | `intent.py` | Recognises the kind of request | |
+| `clock.py` | Supplies the time and new IDs | |
 | `validation.py` | Checks shared by the packages below | |
 | `memory/` | Saves and searches memories and preferences | |
-| `capabilities/` | The interface for anything Mavis can operate | validation |
+| `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
@@ -141,13 +142,14 @@ Lists are ordered by importance, then newest first.
 A capability is anything Mavis can operate: the simulated house now, real devices later. The rest of Mavis only uses this interface, so one can be swapped for another.
 
 ```text
-CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityResult
+CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityPreview or CapabilityResult
 ```
 
 | File | Contents |
 | --- | --- |
-| `base.py` | `Capability`: a `name`, and `execute(request)` returning a result |
-| `contracts.py` | `CapabilityRequest`, `CapabilityResult`, `CapabilityStatus`, `CapabilityConfiguration` |
+| `base.py` | `Capability`: a `name`, `preview(request)` and `execute(request)` |
+| `contracts.py` | `CapabilityRequest`, `CapabilityPreview`, `PlannedStep`, `CapabilityResult`, `CapabilityStatus`, `CapabilityConfiguration` |
+| `requester.py` | `Requester`: who is asking, and how sure Mavis is |
 | `registry.py` | `CapabilityRegistry`: finds the right capability, runs it and checks the result |
 | `errors.py` | Error types |
 
@@ -156,6 +158,16 @@ CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityResult
 - **A disabled capability is never called.** The registry returns a rejected result instead.
 - **Registering the same name twice is refused** unless `replace=True`, so one capability cannot silently take another's place.
 - **`context` is extra information only.** It never supplies parameters or grants permission.
+
+**Preview before doing.** `preview` returns every step a request would take, or the refusal it would get, and never changes anything. Each `PlannedStep` has a readable `summary`, whether it only reads, and the values that would really change. A scene lists every device command inside it, so nothing can hide behind a friendly name. Every capability must provide a preview, because the safety rules judge the steps, not the request.
+
+**Who is asking.** A `Requester` names a household member, how they were identified (`typed`, `voice` or `phone`) and a confidence from 0 to 1.
+
+- **The default is a stranger.** Forgetting to say who is asking can never give extra rights.
+- **Below 0.8 counts as unknown,** and unknown people are guests.
+- **A requester holds no role.** `Home.role_of()` looks it up, so a request cannot promote itself.
+
+**Replaceable time and IDs.** Requests and the registry get the time and new IDs from `clock.py`. The registry stamps every result, so one `ManualClock` and `numbered_ids()` make a whole scenario repeat exactly.
 
 **Results or errors?** Something that can go wrong in normal use, such as an unknown device, gives a result with a status and an `error_code`. A mistake in the code, such as passing the wrong type, raises an error.
 
@@ -180,13 +192,14 @@ A made-up house held in memory. It lets the assistant and its safety rules be bu
 | `fixtures.py` | `create_default_fixture()`: the standard test house |
 | `simulator.py` | `HomeSimulator`: holds the current state and changes it |
 | `capability.py` | `HomeCapability`: connects the simulator to the capability interface |
+| `wording.py` | Describes commands and states in plain English |
 | `errors.py` | Error types |
 
 ### Models
 
 Every model checks itself when created and cannot be changed afterwards. A `Home` refuses duplicate IDs and devices in rooms that do not exist.
 
-What a device *is* (`Device`) is kept apart from what it is *doing* (`DeviceState`), so changing state never touches the description of the house. Household roles are recorded but not used yet.
+What a device *is* (`Device`) is kept apart from what it is *doing* (`DeviceState`), so changing state never touches the description of the house. `Home.role_of()` turns a requester into an owner, member or guest.
 
 ### Actions
 
@@ -221,7 +234,9 @@ Its members are one owner and one guest.
 
 `perform_action` checks the command, works out the new state, checks that, and only then saves it. The result includes the state before and after. Each simulator has its own state, so tests cannot affect each other.
 
-`perform_scene` applies every command to a copy of the state and saves the copy only if all of them succeed. **A scene therefore applies completely or not at all.** Real devices cannot promise this, because a light that has turned on cannot be un-turned on, so a real adapter will need its own way to handle a scene that fails half-way.
+`preview_action` and `preview_scene` return the same outcome without saving it. The `perform` methods call them first and then save, so a preview cannot disagree with what happens.
+
+`perform_scene` works out every command on a copy of the state and saves the results only if all of them succeed. **A scene therefore applies completely or not at all.** Real devices cannot promise this, because a light that has turned on cannot be un-turned on, so a real adapter will need its own way to handle a scene that fails half-way.
 
 A scene cannot contain `read-state`, or the same action twice for one device.
 
@@ -283,7 +298,7 @@ Add a `Scene` to `create_default_fixture()`. The fixture checks that every devic
 
 **Add a capability**
 
-Create a class that inherits from `Capability`, with a `name` and `execute`, and register it where Mavis is put together. A capability never registers itself.
+Create a class that inherits from `Capability`, with a `name`, `preview` and `execute`, and register it where Mavis is put together. A capability never registers itself.
 
 **Add a setting**
 

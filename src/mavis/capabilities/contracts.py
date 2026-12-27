@@ -190,3 +190,49 @@ class CapabilityResult:
             data={} if data is None else data,
             error_code=error_code,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedStep:
+    """One thing a request would do, worked out without doing it.
+
+    ``summary`` is an instruction such as "unlock the Entrance Door Lock". ``changes`` holds only
+    the values that would really be different afterwards.
+    """
+
+    action: str
+    target: str
+    summary: str
+    read_only: bool
+    parameters: Mapping[str, Any] = field(default_factory=dict)
+    changes: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        error = InvalidCapabilityRequestError
+        set_fields(
+            self,
+            action=_identifier(self.action, "action"),
+            target=_identifier(self.target, "target"),
+            summary=normalise_name(self.summary, "summary", error),
+            parameters=freeze_mapping(self.parameters, "parameters", error),
+            changes=freeze_mapping(self.changes, "changes", error),
+        )
+        if not isinstance(self.read_only, bool):
+            raise error("read_only must be a boolean.")
+        if self.read_only and self.changes:
+            raise error("A read-only step cannot change anything.")
+
+
+@dataclass(frozen=True, slots=True)
+class CapabilityPreview:
+    """Every step a request would take, or the result explaining why it cannot run."""
+
+    request_id: str
+    steps: tuple[PlannedStep, ...] = ()
+    refusal: CapabilityResult | None = None
+
+    def __post_init__(self) -> None:
+        if bool(self.steps) == (self.refusal is not None):
+            raise InvalidCapabilityRequestError("A preview needs either steps or a refusal.")
+        if self.refusal is not None and self.refusal.was_successful:
+            raise InvalidCapabilityRequestError("A refusal cannot be a successful result.")

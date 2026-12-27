@@ -57,7 +57,7 @@ class HomeCapabilityTests(unittest.TestCase):
             },
             dict(result.data),
         )
-        self.assertIn("simulated", result.message)
+        self.assertEqual("The Kitchen Main Light is off, at 0% brightness.", result.message)
         self.assertEqual(before, self.simulator.snapshot())
 
     def test_supported_actions_return_before_and_after_state(self) -> None:
