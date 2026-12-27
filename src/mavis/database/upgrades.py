@@ -33,6 +33,10 @@ def upgrade(path: Path) -> None:
                     f"{path} was made by a newer version of Mavis. Nothing was changed. "
                     "Please update Mavis."
                 )
+            if version < 0:
+                raise DatabaseUpgradeError(
+                    f"{path} has an invalid database version. Nothing was changed."
+                )
             if version == latest:
                 return
             if connection.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0]:

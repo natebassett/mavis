@@ -1,6 +1,8 @@
 """An older database is upgraded completely or not at all, after a backup."""
 
 import os
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -185,3 +187,15 @@ def test_a_backup_that_cannot_be_deleted_is_reported(monkeypatch, old, tmp_path)
     report = mavis.process("status", Requester("mavis-owner", "typed", 1.0))
     assert "Problems with: Backup." in report
     assert str(backup_path_for(old)) in report
+
+
+def test_a_negative_database_version_is_refused_untouched(old):
+    with closing(sqlite3.connect(old)) as connection, connection:
+        connection.execute("PRAGMA user_version = -1")
+    before = old.read_bytes()
+
+    with pytest.raises(DatabaseUpgradeError, match="invalid database version"):
+        Database(old)
+
+    assert old.read_bytes() == before
+    assert not backup_path_for(old).exists()

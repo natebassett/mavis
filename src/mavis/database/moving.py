@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sqlite3
 from contextlib import closing
+from filecmp import cmp
 from pathlib import Path
 
 from mavis.config import Settings
@@ -138,13 +139,17 @@ def _move_logs(settings: Settings) -> list[str]:
     problems = []
     for old in sorted(settings.old_log_folder.glob("mavis.log*")):
         new = settings.log_path.parent / old.name
-        if new.exists():
-            problems.append(f"There is already a newer log, so the old one was left at {old}.")
-            continue
         try:
-            new.parent.mkdir(parents=True, exist_ok=True)
-            # Renamed at the end, so an interrupted copy is never mistaken for a whole one.
-            shutil.copy2(old, _unfinished(new)).rename(new)
+            if new.exists():
+                if not cmp(old, new, shallow=False):
+                    problems.append(
+                        f"There is already a newer log, so the old one was left at {old}."
+                    )
+                    continue
+            else:
+                new.parent.mkdir(parents=True, exist_ok=True)
+                # Renamed at the end, so an interrupted copy is never mistaken for a whole one.
+                shutil.copy2(old, _unfinished(new)).rename(new)
             old.unlink()
         except OSError as error:
             problems.append(f"This log could not be moved: {old} ({error.strerror}).")
