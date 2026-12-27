@@ -9,28 +9,32 @@ from mavis.capabilities import (
     CapabilityContractError,
     CapabilityRequest,
     CapabilityResult,
+    CapabilityStatus,
 )
 from mavis.home.errors import (
     HomeSimulationError,
     InvalidActionParametersError,
-    InvalidHomeModelError,
     InvalidSceneError,
     UnknownDeviceError,
     UnknownSceneError,
     UnsupportedDeviceActionError,
 )
-from mavis.home.models import DeviceAction, _normalise_identifier
+from mavis.home.models import DeviceAction
 from mavis.home.rules import DeviceCommand
 from mavis.home.simulator import DeviceActionResult, HomeSimulator
+from mavis.validation import normalise_identifier
+
+_ERROR_RESULTS = {
+    UnsupportedDeviceActionError: (CapabilityStatus.UNSUPPORTED, "unsupported_device_action"),
+    InvalidActionParametersError: (CapabilityStatus.REJECTED, "invalid_action_parameters"),
+    UnknownDeviceError: (CapabilityStatus.REJECTED, "unknown_device"),
+    UnknownSceneError: (CapabilityStatus.REJECTED, "unknown_scene"),
+    InvalidSceneError: (CapabilityStatus.REJECTED, "invalid_scene"),
+}
 
 
 class HomeCapability(Capability):
-    """Translate capability requests into validated simulated device commands.
-
-    Application composition supplies the simulator and registers this adapter
-    under ``home``. It neither registers itself nor decides user permissions;
-    the action lifecycle and safety policy will wrap execution in later work.
-    """
+    """Translate capability requests into simulated home actions."""
 
     def __init__(self, simulator: HomeSimulator):
         if not isinstance(simulator, HomeSimulator):
@@ -69,21 +73,17 @@ class HomeCapability(Capability):
             device_id = parameters.pop("device_id", None)
             command = DeviceCommand(device_id, action, parameters)
             outcome = self._simulator.perform_action(command)
-        except UnsupportedDeviceActionError as error:
-            return CapabilityResult.unsupported(
-                request, str(error), error_code="unsupported_device_action"
-            )
-        except InvalidActionParametersError as error:
-            return CapabilityResult.rejected(
-                request, str(error), error_code="invalid_action_parameters"
-            )
-        except UnknownDeviceError as error:
-            return CapabilityResult.rejected(request, str(error), error_code="unknown_device")
-        except UnknownSceneError as error:
-            return CapabilityResult.rejected(request, str(error), error_code="unknown_scene")
-        except InvalidSceneError as error:
-            return CapabilityResult.rejected(request, str(error), error_code="invalid_scene")
-        except HomeSimulationError:
+        except HomeSimulationError as error:
+            for error_type, (status, code) in _ERROR_RESULTS.items():
+                if isinstance(error, error_type):
+                    return CapabilityResult(
+                        request.request_id,
+                        request.capability,
+                        request.action,
+                        status,
+                        str(error),
+                        error_code=code,
+                    )
             return CapabilityResult.failed(
                 request,
                 "Simulated home could not complete the requested action.",
@@ -112,11 +112,9 @@ class HomeCapability(Capability):
                 "apply-scene expects exactly one parameter: scene_id."
             )
 
-        try:
-            scene_id = _normalise_identifier(request.parameters["scene_id"], "scene_id")
-        except InvalidHomeModelError as error:
-            raise InvalidActionParametersError(str(error)) from error
-
+        scene_id = normalise_identifier(
+            request.parameters["scene_id"], "scene_id", InvalidActionParametersError
+        )
         scene = self._simulator.scene_for(scene_id)
         outcome = self._simulator.perform_scene(scene)
         message = (
@@ -144,15 +142,13 @@ class HomeCapability(Capability):
 
     @staticmethod
     def _device_result_data(outcome: DeviceActionResult) -> dict[str, Any]:
-        """Copy one device outcome into a serialisable capability payload."""
+        """Build the payload for one device outcome."""
         transition = outcome.transition
         return {
             "simulated": True,
             "device_id": outcome.command.device_id,
-            "state": dict(outcome.state.values),
+            "state": outcome.state.values,
             "changed": outcome.changed,
             "changed_fields": (() if transition is None else transition.changed_fields),
-            "previous_state": (
-                None if transition is None else dict(transition.previous_state.values)
-            ),
+            "previous_state": (None if transition is None else transition.previous_state.values),
         }

@@ -15,14 +15,14 @@ from mavis.home.errors import (
     InvalidHomeModelError,
     UnsupportedDeviceActionError,
 )
-from mavis.home.models import (
-    Device,
-    DeviceAction,
-    DeviceState,
-    DeviceType,
-    _freeze_mapping,
-    _normalise_identifier,
-)
+from mavis.home.models import Device, DeviceAction, DeviceState, DeviceType
+from mavis.validation import freeze_mapping, normalise_identifier, set_fields
+
+_FIELDS_BY_ACTION = {
+    DeviceAction.SET_POWER: "power",
+    DeviceAction.SET_BRIGHTNESS: "brightness",
+    DeviceAction.SET_LOCK_STATE: "locked",
+}
 
 _ACTIONS_BY_DEVICE_TYPE: Mapping[DeviceType, frozenset[DeviceAction]] = MappingProxyType(
     {
@@ -50,8 +50,10 @@ class DeviceCommand:
 
     def __post_init__(self) -> None:
         try:
-            device_id = _normalise_identifier(self.device_id, "device_id")
-            parameters = _freeze_mapping(self.parameters, "parameters")
+            device_id = normalise_identifier(self.device_id, "device_id", InvalidHomeModelError)
+            parameters = freeze_mapping(
+                self.parameters, "parameters", InvalidHomeModelError, normalise_keys=True
+            )
         except InvalidHomeModelError as error:
             raise InvalidActionParametersError(
                 "Device command identifiers and parameters must be valid."
@@ -64,9 +66,7 @@ class DeviceCommand:
                 f"action must be a DeviceAction, not {self.action!r}."
             ) from error
 
-        object.__setattr__(self, "device_id", device_id)
-        object.__setattr__(self, "action", action)
-        object.__setattr__(self, "parameters", parameters)
+        set_fields(self, device_id=device_id, action=action, parameters=parameters)
 
 
 class DeviceActionRules:
@@ -129,7 +129,10 @@ class DeviceActionRules:
         if device.device_type is DeviceType.LIGHT and (
             DeviceAction.SET_BRIGHTNESS in device.supported_actions
         ):
-            cls._require_brightness_state(device, state)
+            if not cls._valid_field("brightness", state.values.get("brightness")):
+                raise InvalidDeviceStateError(
+                    f"Light '{device.device_id}' requires brightness from 0 to 100."
+                )
 
         if device.device_type is DeviceType.LOCK:
             cls._require_boolean_state(device, state, "locked")
@@ -160,35 +163,17 @@ class DeviceActionRules:
             cls._require_parameters(command, expected_keys=frozenset())
             return MappingProxyType({})
 
-        if command.action is DeviceAction.SET_POWER:
-            cls._require_parameters(command, expected_keys=frozenset({"power"}))
-            cls._require_boolean_parameter(command, "power")
-            return command.parameters
-
-        if command.action is DeviceAction.SET_BRIGHTNESS:
-            cls._require_parameters(
-                command,
-                expected_keys=frozenset({"brightness"}),
+        key = _FIELDS_BY_ACTION.get(command.action)
+        if key is None:
+            raise UnsupportedDeviceActionError(
+                f"Action '{command.action.value}' has no device rule."
             )
-            brightness = command.parameters["brightness"]
 
-            if (
-                isinstance(brightness, bool)
-                or not isinstance(brightness, int)
-                or not 0 <= brightness <= 100
-            ):
-                raise InvalidActionParametersError(
-                    "brightness must be an integer between 0 and 100."
-                )
-
-            return command.parameters
-
-        if command.action is DeviceAction.SET_LOCK_STATE:
-            cls._require_parameters(command, expected_keys=frozenset({"locked"}))
-            cls._require_boolean_parameter(command, "locked")
-            return command.parameters
-
-        raise UnsupportedDeviceActionError(f"Action '{command.action.value}' has no device rule.")
+        cls._require_parameters(command, expected_keys=frozenset({key}))
+        if not cls._valid_field(key, command.parameters[key]):
+            expected = "an integer between 0 and 100" if key == "brightness" else "a boolean"
+            raise InvalidActionParametersError(f"{key} must be {expected}.")
+        return command.parameters
 
     @staticmethod
     def _require_parameters(
@@ -206,31 +191,15 @@ class DeviceActionRules:
             )
 
     @staticmethod
-    def _require_boolean_parameter(command: DeviceCommand, key: str) -> None:
-        if not isinstance(command.parameters[key], bool):
-            raise InvalidActionParametersError(f"{key} must be a boolean.")
+    def _valid_field(key: str, value: Any) -> bool:
+        if key == "brightness":
+            return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100
+        return isinstance(value, bool)
 
-    @staticmethod
-    def _require_boolean_state(
-        device: Device,
-        state: DeviceState,
-        key: str,
-    ) -> None:
-        if key not in state.values or not isinstance(state.values[key], bool):
+    @classmethod
+    def _require_boolean_state(cls, device: Device, state: DeviceState, key: str) -> None:
+        if not cls._valid_field(key, state.values.get(key)):
             raise InvalidDeviceStateError(
                 f"{device.device_type.value} device '{device.device_id}' requires "
                 f"a boolean '{key}' state."
-            )
-
-    @staticmethod
-    def _require_brightness_state(device: Device, state: DeviceState) -> None:
-        brightness = state.values.get("brightness")
-
-        if (
-            isinstance(brightness, bool)
-            or not isinstance(brightness, int)
-            or not 0 <= brightness <= 100
-        ):
-            raise InvalidDeviceStateError(
-                f"Light '{device.device_id}' requires brightness from 0 to 100."
             )

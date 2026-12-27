@@ -1,9 +1,4 @@
-"""Public contracts for MAVIS capabilities.
-
-A capability is a replaceable adapter that performs one bounded kind of
-action. The Phase 2 framework deliberately contains no real-world adapters;
-simulated and hardware-backed implementations will use these same contracts.
-"""
+"""Public contracts for MAVIS capabilities."""
 
 from mavis.capabilities.base import Capability
 from mavis.capabilities.contracts import (
@@ -15,7 +10,6 @@ from mavis.capabilities.contracts import (
 from mavis.capabilities.errors import (
     CapabilityContractError,
     CapabilityError,
-    CapabilityExecutionError,
     CapabilityNotFoundError,
     CapabilityRegistrationError,
     InvalidCapabilityRequestError,
@@ -27,7 +21,6 @@ __all__ = [
     "CapabilityConfiguration",
     "CapabilityContractError",
     "CapabilityError",
-    "CapabilityExecutionError",
     "CapabilityNotFoundError",
     "CapabilityRegistrationError",
     "CapabilityRegistry",
