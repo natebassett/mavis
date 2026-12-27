@@ -15,7 +15,7 @@ from mavis.language.contracts import (
 )
 from mavis.language.layered import LayeredProvider
 from mavis.language.ollama import OllamaProvider
-from mavis.language.phrases import PhraseProvider, agrees, clean
+from mavis.language.phrases import PhraseProvider, agrees, clean, split_commands
 from mavis.language.scripted import ScriptedProvider
 
 __all__ = [
@@ -36,4 +36,5 @@ __all__ = [
     "clean",
     "consult",
     "parse_output",
+    "split_commands",
 ]

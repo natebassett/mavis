@@ -168,6 +168,7 @@ class PhraseProvider:
             )
             for device in home.devices
         }
+        self._home_words = frozenset().union(*self._vocabulary.values())
         scenes = tuple(scenes)
         self._scenes = {
             _normalise(label): scene.scene_id
@@ -195,6 +196,10 @@ class PhraseProvider:
     def problem(self) -> None:
         """Fixed phrases always work."""
 
+    def is_answer(self, message: str) -> bool:
+        """Whether a message is only devices, rooms and numbers, so it could answer a question."""
+        return all(word in self._home_words or word.isdigit() for word in _words(message))
+
     def _understand(self, message: str, prompt: Prompt) -> Output | None:
         """Answer one message, checking every reason not to act before proposing anything."""
         command, scene_id = self._command_in(message, prompt.it), self._scene_in(message)
@@ -206,7 +211,7 @@ class PhraseProvider:
 
         if reason := _refused_or_later(message):
             return reason
-        parts = _JOIN.split(message)
+        parts = split_commands(message)
         if sum(_parse(part) is not None or part in self._scenes for part in parts) > 1:
             return Reply("One thing at a time, please. Nothing was changed.")
         if (command or scene_id) and _SEVERAL.search(message):
@@ -236,7 +241,6 @@ class PhraseProvider:
         command, devices = self._command_in(original, prompt.it), self._devices
         if command is None or not isinstance(self._understand(original, prompt), Clarification):
             return None
-        known = set().union(*self._vocabulary.values())
         for answer in (*answers, message):
             number = re.fullmatch(_NUMBER, answer)
             if number and command.action == "set-brightness" and command.value is None:
@@ -246,7 +250,7 @@ class PhraseProvider:
                 command = replace(command, value=int(number["number"]), is_bare_dim=False)
                 continue
             words = _words(answer)
-            if not words or not words <= known or _parse(answer):
+            if not words or not words <= self._home_words or _parse(answer):
                 return None
             if _words(command.target):
                 devices = self._matches(command, devices)
@@ -307,6 +311,11 @@ class PhraseProvider:
         ):
             return Reply("I can lock, unlock or check the lock, but not open or close the door.")
         return None
+
+
+def split_commands(message: str) -> list[str]:
+    """Return the parts of a message that "and", "then" or a comma separates."""
+    return _JOIN.split(message)
 
 
 def agrees(text: str) -> bool:
