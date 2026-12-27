@@ -69,8 +69,10 @@ class HabitTalk(Topic):
                 ),
                 "habits|my habits|list my habits|show my habits|what are my habits|"
                 "what habits have you noticed": self._list,
-                "forget my habits|erase my habits|delete my habits|clear my habits": self._erase,
             }
+        )
+        self.erasers = exact(
+            {"forget my habits|erase my habits|delete my habits|clear my habits": self._erase}
         )
 
     def offer(self, requester: Requester) -> str:

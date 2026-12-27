@@ -22,7 +22,14 @@ from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.home import DeviceCommand, DigitalHomeError
 from mavis.intent import IntentType, route
-from mavis.language import ActionProposal, PhraseProvider, agrees, clean
+from mavis.language import (
+    ONLY_ASKED,
+    ActionProposal,
+    PhraseProvider,
+    agrees,
+    clean,
+    is_question,
+)
 from mavis.routines import Routine, RoutineStore
 from mavis.when import is_only_a_time
 
@@ -111,6 +118,8 @@ class RoutineTalk(Topic):
         if match and self._lessons.is_command(match["steps"]):
             return HOW_TO_TEACH
         if match := _REMOVE.fullmatch(message):
+            if is_question(text):
+                return ONLY_ASKED
             return self._remove(match["verb"], match["a"] or match["b"], requester)
         return None
 

@@ -13,10 +13,10 @@ from mavis.conversation.home import HomeTalk
 from mavis.conversation.just_now import Turns
 from mavis.conversation.records import RecordTalk
 from mavis.conversation.reminders import ReminderTalk
-from mavis.conversation.topic import Topic, exact
+from mavis.conversation.topic import Command, Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
-from mavis.language import ModelError, agrees, clean
+from mavis.language import ONLY_ASKED, ModelError, agrees, clean, is_question
 from mavis.manner import Manner
 from mavis.reminders import Reminder
 
@@ -73,8 +73,10 @@ class Orchestrator:
                 "dry run|dry run on|start dry run|turn on dry run": self._start_dry_run,
             }
         )
+        self._erasers: dict[str, Command] = {}
         for topic in (records, *self._topics):
             self._commands.update(topic.commands)
+            self._erasers.update(topic.erasers)
         # These let Mavis do more, so a question such as "yes?" does not count.
         self._permissions = exact(
             {
@@ -85,7 +87,7 @@ class Orchestrator:
         )
 
         for topic in self._topics:
-            topic.reserve([*self._commands, *self._permissions], self._topics)
+            topic.reserve([*self._commands, *self._erasers, *self._permissions], self._topics)
 
     def process(self, text: str, requester: Requester) -> str:
         """Return the reply to one message from this person."""
@@ -138,6 +140,8 @@ class Orchestrator:
         message = clean(text)
         if command := self._commands.get(message):
             return command(requester)
+        if eraser := self._erasers.get(message):
+            return ONLY_ASKED if is_question(text) else eraser(requester)
         permission = None if _ASKS.search(text) else self._permissions.get(message)
         # A "yes" may also be an answer in words, to a question from the language provider.
         is_words = permission == self._yes and question and question.yes is None

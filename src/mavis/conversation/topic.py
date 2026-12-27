@@ -20,6 +20,8 @@ class Topic:
 
     # Whole messages, cleaned of courtesies, and what they do.
     commands: Mapping[str, Command] = {}
+    # The same, for those that erase something, so a question such as "forget my name?" does not.
+    erasers: Mapping[str, Command] = {}
     # Words that show a message is about this subject, so the phrase of a routine cannot use them.
     about: re.Pattern[str] | None = None
 

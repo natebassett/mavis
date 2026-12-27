@@ -6,7 +6,7 @@ import pytest
 
 from mavis.capabilities import Requester
 from mavis.database import backup_path_for
-from mavis.language import Reply
+from mavis.language import ONLY_ASKED, Reply
 from tests.support.old_database import make_old_database
 from tests.support.talk import OWNER, STRANGER, Talk
 
@@ -135,6 +135,28 @@ def test_other_things_people_take_back_leave_the_backup_too(tmp_path, saved, tex
         talk(message)
 
     assert talk.files_with(text) == []
+
+
+@pytest.mark.parametrize(
+    ("saved", "message", "listed"),
+    [
+        ("remind me to feed the zebra at 7pm", "cancel the zebra reminder", "reminders"),
+        ("call me Quentin", "forget my name", "preferences"),
+        ("call me Quentin", "reset my preferences", "preferences"),
+        ("when I say quiet evening, turn off the lamp", "remove routine quiet evening", "routines"),
+        ("learn my habits", "forget my habits", "habits"),
+    ],
+)
+def test_a_question_takes_nothing_back_but_a_polite_request_does(tmp_path, saved, message, listed):
+    talk = Talk(tmp_path)
+    talk(saved)
+    talk("yes")
+    before = talk(listed)
+
+    assert talk(f"{message}?") == ONLY_ASKED
+    assert talk(listed) == before
+
+    assert talk(f"can you {message}?").startswith(("Cancelled.", "I have"))
 
 
 def test_a_shown_reminder_leaves_the_backup_alone(tmp_path):

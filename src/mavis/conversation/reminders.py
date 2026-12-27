@@ -12,7 +12,7 @@ from mavis.conversation.saving import SaveGate
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
-from mavis.language import clean
+from mavis.language import ONLY_ASKED, clean, is_question
 from mavis.reminders import MAX_TEXT, Reminder, ReminderStore
 from mavis.when import (
     Repeat,
@@ -78,6 +78,8 @@ class ReminderTalk(Topic):
     def _answer(self, text: str, requester: Requester) -> str | None:
         message = clean(text)
         if match := _CANCEL.fullmatch(message):
+            if is_question(text):
+                return ONLY_ASKED
             return self._cancel_matching(requester, match[1] or match[2] or "")
         if _NEGATED.match(message):
             return "OK, I will leave your reminders as they are."

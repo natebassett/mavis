@@ -46,6 +46,10 @@ class PreferenceTalk(Topic):
         self.commands = exact(
             {
                 "preferences|my preferences|what are my preferences": self._list,
+            }
+        )
+        self.erasers = exact(
+            {
                 "reset my name|forget my name": lambda person: self._reset(person, Preference.NAME),
                 "reset my usual dim level": lambda person: self._reset(
                     person, Preference.DIM_LEVEL
