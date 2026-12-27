@@ -1,0 +1,457 @@
+# Code guide
+
+How the Mavis code is laid out, what each part does, and why it is built that way. Comments in the code stay short because the detail is here.
+
+- [1. Overview](#1-overview)
+- [2. Starting up and talking](#2-starting-up-and-talking)
+- [3. Memory](#3-memory)
+- [4. Shared validation](#4-shared-validation)
+- [5. Capabilities](#5-capabilities)
+- [6. Digital home](#6-digital-home)
+- [7. Taking action safely](#7-taking-action-safely)
+- [8. Understanding messages](#8-understanding-messages)
+- [9. Tests](#9-tests)
+- [10. Common changes](#10-common-changes)
+
+## 1. Overview
+
+| Path in `src/mavis/` | What it does | Depends on |
+| --- | --- | --- |
+| `__main__.py` | Starts Mavis | config, logs, console, app |
+| `app.py` | Puts Mavis together from its parts | everything below |
+| `config.py` | Reads settings | |
+| `logs.py` | Sets up the log file | config |
+| `console.py` | Typed conversation loop | |
+| `orchestrator.py` | Holds the conversation | intent, language, actions, memory, diagnostics |
+| `diagnostics.py` | Checks that every part is working | everything it checks |
+| `intent.py` | Recognises the kind of request | |
+| `clock.py` | Supplies the time and new IDs | |
+| `database.py` | Opens the SQLite file and creates its tables | |
+| `validation.py` | Checks shared by the packages below | |
+| `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking) |
+| `capabilities/` | The interface for anything Mavis can operate | validation, clock |
+| `home/` | The simulated house | validation, capabilities |
+| `actions/` | Judges, approves and runs every action | capabilities, home, clock, database |
+| `language/` | The language model contract, and what meets it | validation, home |
+
+Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
+
+Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes or memories.
+
+**From a message to a result.** Whatever proposes an action, including a language model, never runs it.
+
+```text
+message -> orchestrator -> language provider -> proposed action
+                                                      |
+  reply <- audit trail <- capability <- approval <- safety policy <- preview
+```
+
+[Conversations Mavis must get right](scenarios.md) shows this working, and every conversation there is a test.
+
+## 2. Starting up and talking
+
+### `__main__.py`
+
+`main()` loads the settings, sets up logging and starts the console. `mavis` and `python -m mavis` both call it. Whoever can type at the computer is treated as the owner.
+
+### `app.py`
+
+`create_orchestrator(settings)` builds every part and connects them. It is the only place that knows about all of them, so swapping one, such as the language provider, means changing one line here.
+
+### `config.py`
+
+`load_settings()` returns a `Settings` object that is already checked, so the rest of the code never reads environment variables.
+
+- **Order:** real environment variables, then `.env`, then the default. A blank value counts as not set.
+- **Paths:** relative paths start from the folder containing `.env`, so Mavis uses the same database whichever folder it is started from. Without a `.env`, they start from the current folder.
+- **Mistakes stop startup:** an unknown `LOG_LEVEL` raises an error instead of being ignored.
+
+### `logs.py`
+
+`configure_logging()` is called once. Each module then uses `logging.getLogger(__name__)`.
+
+- **One file, `logs/mavis.log`.** At 1 MB it is rolled over, and three old files are kept.
+- **Nothing is logged to the screen,** so log lines do not interrupt the conversation.
+- **Never log what the user typed.** Messages may be private, and logs are often shared when asking for help.
+
+### `console.py`
+
+`run_console(respond)` reads a line, passes it to `respond` and prints the reply. Taking a function rather than an orchestrator means a test can pass its own.
+
+- **It stops on** `exit`, `quit`, `shutdown`, Ctrl+C, or the end of the input (Ctrl+Z, or a piped file finishing).
+- **An error does not end the session.** The user sees a short apology. The log gets the error type and where it happened, but not the error message, which could repeat what the user typed.
+
+### `orchestrator.py`
+
+`Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
+
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history, waiting and status. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit.
+2. **Memories,** if the intent is remember or recall. "Remember when we met?" is a question, so it is looked up instead of saved.
+3. **The language provider,** which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
+4. **Built-in replies** for greetings, goodbyes, help and status, if the provider has no answer or fails.
+
+**Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door. After any other message, Mavis asks for the approval again, so a "yes" always answers the last thing asked.
+
+**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light". Only the person who was asked can answer, within two minutes, and nobody else sees the question.
+
+### `diagnostics.py`
+
+`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
+
+A new part that can fail should add a `Check` here.
+
+### `intent.py`
+
+`route(text)` returns an `IntentType`.
+
+- **Keywords match whole words,** so "which" does not match "hi".
+- **Order matters.** "Do you remember" is a question, so recall is checked before remember. Greetings come last, so "hi, what can you do" is a request for help.
+- **Negated instructions do not match.** "Don't remember this" gives `UNKNOWN`.
+- **Limits:** this is keyword matching, not understanding. A language model will handle varied phrasing later.
+
+## 3. Memory
+
+```python
+from mavis.database import Database
+from mavis.memory import MemoryStore, PreferenceStore
+
+database = Database(settings.database_path)
+memories = MemoryStore(database)
+memories.add("Likes spicy food", memory_type="preference", importance=3)
+memories.search_text("spicy")
+```
+
+### `database.py`
+
+This sits outside `memory/` because the record of actions uses the same file. `Database` creates the file and its tables: `memories`, `preferences` and `action_events`. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows.
+
+### `memories.py`
+
+| Method | What it does |
+| --- | --- |
+| `add` | Saves a memory and returns its ID |
+| `all` | Lists memories, optionally only important or permanent ones |
+| `search_text` | Finds memories containing a term; `%` and `_` are ordinary characters |
+| `search_meaning` | Returns the closest memories in meaning, with scores |
+| `update` | Replaces the text |
+| `delete` | Deletes a memory; permanent ones need `include_permanent=True` |
+
+Lists are ordered by importance, then newest first.
+
+**How search by meaning works.** A model turns each text into a list of numbers, called an embedding, so that similar meanings give similar numbers. `cosine_similarity` compares two of them.
+
+- **Embeddings are made when first needed.** `add` and `update` never use the model, so they are quick and always work offline. `search_meaning` fills in any that are missing.
+- **The database is not locked while the model runs.** If a memory is edited in the meantime, its outdated embedding is not saved.
+- **Every memory is compared on each search.** That is simple, and takes about a second for 5,000 memories. Far more would need a vector index.
+- **Changing the model** means clearing the `embedding` column, because numbers from different models cannot be compared.
+
+### `access.py`
+
+`MemoryGate` is how everything else reaches memories. It checks two things each time:
+
+- **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and add. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
+- **Who is asking.** Only the owner, for now, because memories do not yet say whose they are.
+
+`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. The first such search takes several seconds while the model loads. `remember` skips something it already knows.
+
+### `preferences.py`
+
+`PreferenceStore` has `set`, `get`, `all` and `delete`. Values are text.
+
+### `embeddings/`
+
+`LocalEmbedder` loads `all-MiniLM-L6-v2` from this computer the first time it is used. If the package or model is missing, `EmbeddingUnavailableError` says what to install. Only `python -m mavis.memory.embeddings` downloads anything. Any object with an `embed` method can replace it, which is how the tests avoid needing the model.
+
+## 4. Shared validation
+
+`validation.py` holds the checks used by both `capabilities` and `home`. Each function takes the error class to raise, so each package still raises its own errors.
+
+| Function | What it does |
+| --- | --- |
+| `normalise_identifier` | Trims and lower-cases an ID, then checks it: a letter first, then letters, digits, `_` or `-` |
+| `normalise_name` | Trims a display name and refuses a blank one |
+| `as_tuple` | Turns a collection into a tuple |
+| `freeze_mapping` | Copies a mapping so nothing inside it can be changed |
+| `copy_result_data` | Copies result data, making only the outer mapping read-only |
+| `set_fields` | Sets checked values while a frozen dataclass is being created |
+
+**Requests are frozen all the way down.** An action that has been approved must not be able to change before it runs.
+
+**Result data is copied, not frozen inside.** Python can turn plain dictionaries into JSON, but not read-only ones, and results will be saved in the audit trail.
+
+## 5. Capabilities
+
+A capability is anything Mavis can operate: the simulated house now, real devices later. The rest of Mavis only uses this interface, so one can be swapped for another.
+
+```text
+CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityPreview or CapabilityResult
+```
+
+| File | Contents |
+| --- | --- |
+| `base.py` | `Capability`: a `name`, `preview(request)` and `execute(request)` |
+| `contracts.py` | `CapabilityRequest`, `CapabilityPreview`, `PlannedStep`, `CapabilityResult`, `CapabilityStatus`, `CapabilityConfiguration` |
+| `requester.py` | `Requester`: who is asking, and how sure Mavis is |
+| `registry.py` | `CapabilityRegistry`: finds the right capability, runs it and checks the result |
+| `errors.py` | Error types |
+
+- **Requests and results share an ID.** The registry refuses a result that belongs to a different request.
+- **Times are in UTC,** and a time without a timezone is refused.
+- **A disabled capability is never called.** The registry returns a rejected result instead.
+- **Registering the same name twice is refused** unless `replace=True`, so one capability cannot silently take another's place.
+- **`context` is extra information only.** It never supplies parameters or grants permission.
+
+**Preview before doing.** `preview` returns every step a request would take, or the refusal it would get, and never changes anything. Each `PlannedStep` has a readable `summary`, whether it only reads, and the values that would really change. A scene lists every device command inside it, so nothing can hide behind a friendly name. Every capability must provide a preview, because the safety rules judge the steps, not the request.
+
+**Who is asking.** A `Requester` names a household member, how they were identified (`typed`, `voice` or `phone`) and a confidence from 0 to 1.
+
+- **The default is a stranger.** Forgetting to say who is asking can never give extra rights.
+- **Below 0.8 counts as unknown,** and unknown people are guests.
+- **A requester holds no role.** `Home.role_of()` looks it up, so a request cannot promote itself.
+
+**Replaceable time and IDs.** Requests and the registry get the time and new IDs from `clock.py`. The registry stamps every result, so one `ManualClock` and `numbered_ids()` make a whole scenario repeat exactly.
+
+**Results or errors?** Something that can go wrong in normal use, such as an unknown device, gives a result with a status and an `error_code`. A mistake in the code, such as passing the wrong type, raises an error.
+
+| Status | Meaning |
+| --- | --- |
+| `succeeded` | Done, including when nothing needed to change |
+| `rejected` | Refused before anything happened |
+| `unsupported` | That device or capability cannot do this |
+| `failed` | Tried, but did not finish |
+
+**Capabilities do not decide what is allowed.** A registry will do whatever it is asked, including unlocking the simulated door. Only `ActionService` may call `execute`, because it applies the safety rules first. See [Taking action safely](#7-taking-action-safely).
+
+## 6. Digital home
+
+A made-up house held in memory. It lets the assistant and its safety rules be built and tested with nothing real at risk.
+
+| File | Contents |
+| --- | --- |
+| `models.py` | `Home`, `Room`, `Device`, `HouseholdMember`, `DeviceState` |
+| `rules.py` | `DeviceCommand`, and `DeviceActionRules`: what each device type can do |
+| `scenes.py` | `Scene`: a named list of commands |
+| `fixtures.py` | `create_default_fixture()`: the standard test house |
+| `simulator.py` | `HomeSimulator`: holds the current state and changes it |
+| `capability.py` | `HomeCapability`: connects the simulator to the capability interface |
+| `wording.py` | Describes commands and states in plain English |
+| `errors.py` | Error types |
+
+### Models
+
+Every model checks itself when created and cannot be changed afterwards. A `Home` refuses duplicate IDs and devices in rooms that do not exist.
+
+What a device *is* (`Device`) is kept apart from what it is *doing* (`DeviceState`), so changing state never touches the description of the house. `Home.role_of()` turns a requester into an owner, member or guest.
+
+### Actions
+
+| Action | Devices | Parameter |
+| --- | --- | --- |
+| `read-state` | All | None |
+| `set-power` | Light, switch | `power`: true or false |
+| `set-brightness` | Light | `brightness`: whole number from 0 to 100 |
+| `set-lock-state` | Lock | `locked`: true or false |
+
+Extra or missing parameters are refused. Power and brightness are separate: setting the brightness of a light that is off does not turn it on, and turning a light off keeps its brightness.
+
+### The standard house
+
+| Device | ID | Starts as |
+| --- | --- | --- |
+| Kitchen Main Light | `kitchen-main-light` | Off, brightness 0 |
+| Kitchen Coffee Switch | `kitchen-coffee-switch` | Off |
+| Living Room Lamp | `living-room-lamp` | Off, brightness 0 |
+| Living Room Sensor | `living-room-sensor` | 20 °C, no motion |
+| Bedroom Light | `bedroom-light` | Off, brightness 0 |
+| Entrance Door Lock | `entrance-door-lock` | Locked |
+
+Its members are one owner and one guest.
+
+| Scene | What it does |
+| --- | --- |
+| `movie-time` | Living room lamp on at 35, kitchen light off |
+| `bedtime` | All lights and the coffee switch off, door locked |
+
+### Simulator
+
+`perform_action` checks the command, works out the new state, checks that, and only then saves it. The result includes the state before and after. Each simulator has its own state, so tests cannot affect each other.
+
+`preview_action` and `preview_scene` return the same outcome without saving it. The `perform` methods call them first and then save, so a preview cannot disagree with what happens.
+
+`perform_scene` works out every command on a copy of the state and saves the results only if all of them succeed. **A scene therefore applies completely or not at all.** Real devices cannot promise this, because a light that has turned on cannot be un-turned on, so a real adapter will need its own way to handle a scene that fails half-way.
+
+A scene cannot contain `read-state`, or the same action twice for one device.
+
+### Using it through the capability
+
+```python
+from mavis.capabilities import CapabilityRegistry, CapabilityRequest
+from mavis.home import HomeCapability, HomeSimulator
+
+registry = CapabilityRegistry([HomeCapability(HomeSimulator.with_default_fixture())])
+
+light = CapabilityRequest("home", "set-power", {"device_id": "kitchen-main-light", "power": True})
+scene = CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"})
+
+assert registry.execute(light).data["state"]["power"] is True
+assert registry.execute(scene).was_successful
+```
+
+A successful device action returns `simulated`, `device_id`, `state`, `changed`, `changed_fields` and `previous_state`. A scene returns `simulated`, `scene_id`, `changed`, `changed_device_ids`, and `results` with one entry per command, in order. Each entry shows the state after that step, which may not be the final state.
+
+| Problem | Status | `error_code` |
+| --- | --- | --- |
+| Not an action Mavis knows | `unsupported` | `action_unsupported` |
+| The device cannot do it | `unsupported` | `unsupported_device_action` |
+| Missing, extra or wrong parameters | `rejected` | `invalid_action_parameters` |
+| No such device | `rejected` | `unknown_device` |
+| No such scene | `rejected` | `unknown_scene` |
+| Broken scene | `rejected` | `invalid_scene` |
+| Capability turned off | `rejected` | `capability_disabled` |
+| Any other simulator error | `failed` | `home_simulation_failed` |
+
+Unexpected errors are not turned into results, so real bugs stay visible.
+
+**Practising failures.** `break_device(id)` makes a device stop responding until `repair_device(id)` or `reset()`, which returns the whole house to its starting state. A request to a broken device fails with `device_unavailable`. A preview still works, as it would in a real house, where Mavis finds out only by trying.
+
+**A friendly scene name cannot hide a door being unlocked.** The safety rules judge every command inside a scene before any of them runs.
+
+## 7. Taking action safely
+
+`actions/` is the one path from a request to something happening.
+
+```python
+from mavis.actions import ActionService, AuditTrail, SafetyPolicy
+from mavis.capabilities import CapabilityRegistry, Requester
+from mavis.database import Database
+from mavis.home import HomeCapability, HomeSimulator
+
+house = HomeSimulator.with_default_fixture()
+registry = CapabilityRegistry([HomeCapability(house)])
+audit = AuditTrail(Database(settings.database_path))
+actions = ActionService(registry, SafetyPolicy(house.home), audit)
+owner = Requester("mavis-owner", "typed", 1.0)
+
+door = {"device_id": "entrance-door-lock", "locked": False}
+action = actions.submit("home", "set-lock-state", door, owner)
+print(action.stage, action.message)  # waiting This would unlock the Entrance Door Lock. ...
+print(actions.approve(action.request.request_id, owner).message)
+print(audit.explain(action.request.request_id))
+```
+
+| File | Contents |
+| --- | --- |
+| `policy.py` | `SafetyPolicy`: who may do what, and what needs approval |
+| `contracts.py` | `Action`, and the `Stage` it has reached |
+| `service.py` | `ActionService`: plans, judges, runs and records each action |
+| `audit.py` | `AuditTrail`: the permanent record |
+
+### Risk
+
+Each capability gives every planned step a risk. The home's are in `DeviceActionRules.risk_of`.
+
+| Risk | Home actions | Owner and members | Guests and unknown people |
+| --- | --- | --- | --- |
+| Low | Anything with lights | Allowed | Allowed |
+| Medium | Switches, locking, and reading a lock or sensor | Allowed | Refused |
+| High | Unlocking | Must be approved | Refused |
+
+- **The riskiest step decides for the whole request,** so a scene is judged by its most dangerous command.
+- **Reading a lock or sensor is medium,** because it can show whether anyone is home.
+- **A voice can ask but cannot approve.** Anyone could play a recording, so approval has to be typed or given on a phone.
+
+### Stages
+
+```text
+planned -> waiting -> approved -> running -> succeeded or failed
+```
+
+Low and medium risk go straight from planned to running. An action can also end as `refused`, `cancelled` or `dry-run`.
+
+- **Approval lasts two minutes and works once.** A late "yes" could be meant for something else.
+- **What was approved is exactly what runs.** The steps are worked out again after approval, and the action is refused if they have changed.
+- **Unexpected errors are recorded as failed and then raised,** so a bug is never reported as a success.
+
+### The record
+
+Every stage of every action is added to the `action_events` table: when, who and how they were identified, the steps and their risk, and the reason. `explain(request_id)` turns that into a few plain sentences, and `recent()` lists how the latest requests ended.
+
+- **`running` is saved before the action runs.** If it cannot be saved, the action does not happen. If only the result cannot be saved, the action has happened, so Mavis reports it and says it was not recorded.
+- **Nothing in the code changes or deletes an event.**
+- **What the user typed is never saved,** only the action it led to. An impossible request is saved as "something I cannot do" with the kind of problem, because its details could be anything a model wrote.
+
+### Emergency stop and dry run
+
+| | Emergency stop | Dry run |
+| --- | --- | --- |
+| Effect | Refuses every change, saves no memories and cancels anything waiting | Says what would happen, without doing or saving it |
+| Reading | Still works | Still works |
+| Who can start it | Anyone | Anyone |
+| Who can end it | The owner, not by voice | The owner, not by voice |
+
+Anyone may make Mavis do less. Only the owner may let it do more again.
+
+## 8. Understanding messages
+
+`language/` is the only place a language model touches Mavis. A model suggests; it never acts.
+
+| File | Contents |
+| --- | --- |
+| `contracts.py` | `Prompt`, the three kinds of answer, `ModelProvider`, `parse_output` and `consult` |
+| `phrases.py` | `PhraseProvider`: understands typed home commands by fixed rules |
+| `scripted.py` | `ScriptedProvider`: follows a script, for tests |
+
+A provider's `respond(prompt)` returns one of these, or `None` to leave the message to Mavis's built-in replies:
+
+| Answer | Meaning |
+| --- | --- |
+| `Reply` | Something to say. It never means that an action happened |
+| `Clarification` | A question, because the request was unclear |
+| `ActionProposal` | A suggested action, checked like any other request |
+
+- **A model's answer is untrusted input.** `parse_output` accepts only JSON with exactly the expected fields. "Sure, I have unlocked the door!" is an error, not an action.
+- **Always call a provider through `consult`.** It gives up after a time limit, and a late answer is thrown away.
+- **Every failure of the model is a `ModelError`,** which means there is no answer and nothing may be done. A bug in the provider's own code is raised as it is, so that it is noticed.
+
+**Fixed phrases, until there is a model.** `PhraseProvider` understands commands such as "turn on the kitchen light", "dim the lamp to 30", "is the door locked?" and "movie time". The names come from the home it is given, so a new device works without changing the rules.
+
+- **The whole message must be a command.** Every word has to be a verb it knows, a courtesy, or a word describing a device. "She said unlock the door" and "unlock the garage door" do nothing.
+- **It never does part of a request.** "Don't", "at nine", "when I get home", "all the lights" and "do this and that" each get an explanation instead of an action.
+- **A change is never made from a question.** "Bedtime?" gets a reply. "Can you turn on the lamp?" is a polite request, so it works.
+- **If several devices fit, it asks.** The answer may only name a device or give a number, so it cannot change the command.
+
+**Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
+
+**Is the model good enough?** `uv run python trials/score.py` asks a provider the 37 messages in `trials/phrases.json` and reports how many it got right, its speed and every wrong action. The fixed phrases score 21 with no wrong actions, so a model has to understand more than that without acting when it should not. It is a measurement, so it is not one of the automatic checks.
+
+## 9. Tests
+
+| Folder | Covers |
+| --- | --- |
+| `tests/unit/` | One module on its own, including every error case |
+| `tests/integration/` | The registry, home capability and simulator together |
+| `tests/acceptance/` | Complete scenarios, including every conversation in [scenarios.md](scenarios.md) |
+| `tests/support/` | Simple fake capabilities |
+
+Tests never use the internet, a real model, or your `data/` and `logs/` folders. Memory tests use a temporary database and a fake model.
+
+## 10. Common changes
+
+**Add a device action**
+
+1. Add it to `DeviceAction` in `home/models.py`.
+2. In `home/rules.py`, add its field to `_FIELDS_BY_ACTION` and allow it in `_ACTIONS_BY_DEVICE_TYPE`. If the value is not true or false, also update `_valid_field` and the error message in `state_changes_for`.
+3. Give a device in `home/fixtures.py` the action, and a starting value.
+4. Add tests, and update the action table above.
+
+**Add a scene**
+
+Add a `Scene` to `create_default_fixture()`. The fixture checks that every device and value is valid.
+
+**Add a capability**
+
+Create a class that inherits from `Capability`, with a `name`, `preview` and `execute`, and register it where Mavis is put together. A capability never registers itself.
+
+**Add a setting**
+
+Add a field to `Settings`, read it in `load_settings()`, then add it to `.env.example` and the README table.

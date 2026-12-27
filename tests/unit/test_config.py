@@ -1,0 +1,61 @@
+"""Settings come from the environment first, then .env, then the defaults."""
+
+from pathlib import Path
+
+import pytest
+
+from mavis.config import load_settings
+
+
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch, tmp_path):
+    for key in ("LOG_LEVEL", "DATABASE_PATH"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+
+def test_defaults_apply_without_an_env_file(tmp_path):
+    settings = load_settings()
+
+    assert settings.log_level == "INFO"
+    assert settings.log_path == tmp_path / "logs" / "mavis.log"
+    assert settings.database_path == tmp_path / "data" / "mavis.sqlite3"
+
+
+def test_environment_wins_over_the_env_file(monkeypatch, tmp_path):
+    (tmp_path / ".env").write_text("LOG_LEVEL=debug\nDATABASE_PATH=from-file.sqlite3\n")
+    monkeypatch.setenv("DATABASE_PATH", "from-environment.sqlite3")
+
+    settings = load_settings()
+
+    assert settings.log_level == "DEBUG"
+    assert settings.database_path == tmp_path / "from-environment.sqlite3"
+
+
+def test_relative_paths_start_beside_the_env_file(monkeypatch, tmp_path):
+    (tmp_path / ".env").write_text("DATABASE_PATH=data/home.sqlite3\n")
+    subfolder = tmp_path / "docs"
+    subfolder.mkdir()
+    monkeypatch.chdir(subfolder)
+
+    assert load_settings().database_path == tmp_path / "data" / "home.sqlite3"
+
+
+def test_absolute_paths_are_kept(monkeypatch, tmp_path):
+    path = tmp_path / "elsewhere" / "home.sqlite3"
+    monkeypatch.setenv("DATABASE_PATH", str(path))
+
+    assert load_settings().database_path == Path(path)
+
+
+def test_blank_values_use_the_default(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "   ")
+
+    assert load_settings().log_level == "INFO"
+
+
+def test_unknown_log_level_is_refused(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "LOUD")
+
+    with pytest.raises(ValueError, match="LOG_LEVEL"):
+        load_settings()

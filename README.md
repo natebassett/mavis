@@ -8,51 +8,53 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-MAVIS is in its foundation stage. The current repository contains a working Python baseline, not a finished assistant.
+Phases 1 and 2 of 7 are complete, apart from an optional trial of a local language model. You can type to Mavis, and it controls a simulated house safely:
 
-Implemented today:
+```text
+You: turn on the light
+MAVIS: Which one do you mean: Kitchen Main Light, Living Room Lamp or Bedroom Light?
+You: the kitchen one
+MAVIS: Turned on the Kitchen Main Light.
+You: unlock the front door
+MAVIS: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+You: no
+MAVIS: Cancelled. I will not unlock the Entrance Door Lock.
+You: remember that my sister is called Rosa
+MAVIS: I will remember that: my sister is called Rosa
+```
 
-- Configuration loading from environment variables.
-- Structured application logging.
-- A console-based background runtime.
-- A basic orchestrator shell.
-- Keyword intent routing with confidence and fallback results.
-- SQLite-backed memories and preferences.
-- Semantic memory embeddings and similarity search.
-- An in-process message bus and agent-message type.
+- **Understanding:** fixed phrases for the home, memories and controls. It asks when a request is unclear. A language model can replace the phrases later without changing the rest.
+- **Safety:** every action is previewed, judged by risk and by who is asking, approved if needed, and recorded. There is a dry run and an emergency stop.
+- **Explanations:** `why` and `history` say what was done, for whom and why.
+- **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
+- **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-Not yet implemented:
-
-- An LLM integration or local Ollama deployment.
-- Tool execution, permission policies, or simulated devices.
-- Voice input/output, wake-word detection, and speaker recognition.
-- A web/dashboard interface, real smart-home integration, or an always-on server deployment.
-
-The detailed, living plan is in [ROADMAP.md](ROADMAP.md).
+[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: personal routines, a local language model, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
 MAVIS is intended to become:
 
-- **Local-first:** personal data, memory, and core operations stay under the owner's control wherever possible.
+- **Offline core:** conversation, memory, and local actions are intended to work without cloud AI or API keys once required software/model files are installed. Internet search is a separate optional tool, not a requirement for inference.
+- **Local control:** personal data, memory, and model inference stay under the owner's control.
 - **Safe by design:** high-impact actions require explicit approval and leave an auditable record.
 - **Modular:** capabilities such as models, voice, device control, and integrations are replaceable adapters rather than hard-coded dependencies.
 - **Software-first:** simulated interfaces and automated checks are built before physical hardware is required.
 - **Evolvable:** code, prompts, tools, model configurations, and future fine-tuning adapters can be versioned, evaluated, upgraded, and rolled back.
 
-The eventual home deployment may use a local model runtime such as Ollama. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch.
+The eventual home deployment will use a replaceable local model runtime. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch. The safe assistant loop came first, tested with a scripted model substitute, so a real model can be added without trusting it.
 
 ## Development milestones
 
 1. **MAVIS Kernel** — dependable architecture, storage, routing, and boundaries.
-2. **MAVIS Sandbox** — a typed, fully simulated assistant with safe action planning and tests.
+2. **MAVIS Sandbox** — a safe conversation-to-action loop using simulated devices and a scripted provider, with an optional local-model trial.
 3. **MAVIS Mind** — editable memory, routines, preferences, planning data, and personal context.
 4. **MAVIS Interfaces** — simulated contracts for voice, rooms, devices, displays, and integrations.
 5. **MAVIS Product** — dashboard/API, operations, backups, monitoring, update, and rollback workflows.
 6. **MAVIS Home** — deployment to real always-on hardware, local models, and home devices.
 7. **MAVIS Developer** — a later coding-assistant capability, added once suitable model hardware is available.
 
-Each milestone has a defined outcome and remains useful after later hardware is added. See [ROADMAP.md](ROADMAP.md) for scope and acceptance criteria.
+Each milestone has a defined outcome and remains useful after later hardware is added. The [roadmap](docs/roadmap.md) has the scope and exit criteria.
 
 ## Architecture
 
@@ -61,13 +63,15 @@ Input adapters (typed now; voice later)
                 |
           MAVIS runtime
                 |
-   Orchestration and intent routing
-          |                 |
-     Memory layer      Capability adapters
-     (SQLite +         (simulated now; real
-      semantic search)  devices/models later)
-                |
-       Logs, settings, and audit records
+      Conversation (orchestrator)
+       |            |            |
+  Memory gate   Language     Action service
+  (SQLite,      provider     (preview, safety rules,
+   search)      (phrases      approval, audit trail)
+                now; model        |
+                later)       Capability adapters
+                             (simulated now; real
+                              devices later)
 ```
 
 The central rule is simple: MAVIS core code talks to capability interfaces, not directly to a microphone, model, light, lock, or cloud service. A simulated implementation can therefore be used during development and replaced by a real adapter later.
@@ -75,46 +79,60 @@ The central rule is simple: MAVIS core code talks to capability interfaces, not 
 ## Repository layout
 
 ```text
-app/
-  config/       Environment-based configuration
-  core/         Runtime, orchestration, messaging
-  intent/       Intent types and routing
-  memory/       SQLite storage and semantic memory utilities
-  utils/        Shared utilities, including logging
-tests/          Current development checks and examples
-main.py         Console entry point
-ROADMAP.md      Product roadmap and scope controls
+src/mavis/
+  __main__.py      Starts Mavis
+  app.py           Puts the parts together
+  config.py        Settings
+  logs.py          Logging setup
+  console.py       Typed conversation loop
+  orchestrator.py  Holds the conversation
+  diagnostics.py   Checks that every part is working
+  intent.py        Recognises the kind of request
+  clock.py         The time and new IDs, replaceable in tests
+  database.py      The SQLite file
+  validation.py    Checks shared by the packages below
+  actions/         Safety rules, approval and the audit trail
+  capabilities/    The interface for anything Mavis can operate
+  home/            The simulated house
+  language/        The language model contract and typed phrases
+  memory/          Memories, preferences and search
+tests/             Unit, integration and acceptance tests
+trials/            Measures how well a language model understands commands
+docs/              Code guide, scenarios, roadmap, ways of working, progress log
 ```
+
+The [code guide](docs/code-guide.md) explains how each part works and why.
 
 ## Getting started
 
-Prerequisites: Python 3.11 or later is recommended.
+You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python main.py
+uv sync
+uv run mavis
 ```
 
-The current runtime accepts text in the terminal. Enter `exit`, `quit`, or `shutdown` to stop it.
+Type `help` to see what you can say, and `exit` to stop.
 
-The files in `tests/` are currently development checks and examples. A formal automated test suite is a required outcome of the MAVIS Sandbox phase.
+Search by meaning is optional because it installs PyTorch, which is very large. The second command downloads the model once; after that it works offline.
+
+```powershell
+uv sync --extra semantic
+uv run python -m mavis.memory.embeddings
+```
+
+Run the tests with `uv run pytest`. They need no hardware, model or internet. [Ways of working](docs/ways-of-working.md) covers branches, checks and issues.
 
 ## Configuration and privacy
 
-Copy `.env.example` to `.env` and keep `.env` private. Do not commit API keys, local databases, recordings, voice profiles, personal logs, or credentials.
+The defaults work without any setup. To change them, copy `.env.example` to `.env`:
 
-Current configuration values include:
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `LOG_LEVEL` | How much detail goes in the log | `INFO` |
+| `DATABASE_PATH` | Where memories and the record of actions are saved | `data/mavis.sqlite3` |
 
-| Variable | Purpose |
-| --- | --- |
-| `MAVIS_ENV` | Selects the runtime environment. |
-| `LOG_LEVEL` | Sets application log verbosity. |
-| `DATABASE_PATH` | Sets the local SQLite memory database path. |
-| `WAKE_WORD` | Reserves the wake phrase setting for future voice support. |
-| `OPENAI_API_KEY` | Reserved for an optional future provider; it is not required by the current runtime. |
+Relative paths start from the folder containing `.env`. Your memories and the record of actions stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
 
 ## Scope discipline
 

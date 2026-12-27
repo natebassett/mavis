@@ -1,0 +1,78 @@
+# Progress log
+
+What was finished, when, and the decisions behind it. Planned work is in [GitHub issues](https://github.com/natebassett/mavis/issues).
+
+## Phase 2: Sandbox
+
+**Released as version 0.2.0 on 27 December 2026.**
+
+### 27 December 2026: groundwork for safe actions
+
+| Issue | Result |
+| --- | --- |
+| [#16](https://github.com/natebassett/mavis/issues/16) | The clock and request IDs can be replaced, so scenarios repeat exactly |
+| [#15](https://github.com/natebassett/mavis/issues/15) | Every request records who is asking, how they were identified and how sure Mavis is |
+| [#14](https://github.com/natebassett/mavis/issues/14) | Any request can be previewed, step by step, without changing anything |
+| [#22](https://github.com/natebassett/mavis/issues/22) | A strict contract for language models, and a scripted stand-in for tests |
+| [#19](https://github.com/natebassett/mavis/issues/19) | Safety rules based on risk and household role |
+| [#18](https://github.com/natebassett/mavis/issues/18) | One service plans, judges, approves and runs every action |
+| [#20](https://github.com/natebassett/mavis/issues/20) | A permanent record of every action, which Mavis can explain in plain English |
+| [#21](https://github.com/natebassett/mavis/issues/21) | The simulated home can be reset, and its devices can be broken on purpose |
+| [#23](https://github.com/natebassett/mavis/issues/23) | Memories are reached only through a gate that checks what is asking and who |
+| [#17](https://github.com/natebassett/mavis/issues/17) | Typing to Mavis gives real answers, and saves and finds memories |
+| [#24](https://github.com/natebassett/mavis/issues/24) | Typed requests are understood, checked, approved, run and explained. [30 conversations](scenarios.md) prove it, offline |
+| [#25](https://github.com/natebassett/mavis/issues/25) | `status` checks every part, and `help`, `waiting` and `history` show the rest |
+
+**Decisions**
+
+- **A request never states a role.** The household decides it, so a request cannot give itself more rights.
+- **Unlocking always needs approval, and a voice cannot give it.** A recording could copy a voice.
+- **Reading locks and sensors is for the household only.** They can show whether anyone is home.
+- **Approval lasts two minutes, works once, and covers only the steps that were shown.**
+- **Fixed phrases come before a language model.** Mavis is useful now, and the safety rules are tested without a model's guesses.
+- **Only one thing waits for an answer at a time,** so a "yes" cannot be meant for something else.
+- **Memories are private to the owner** until each memory records whose it is, in Phase 3.
+- **Anyone can stop Mavis; only the owner can start it again.**
+- **A question never counts as permission.** Not "yes?" for an approval, and not "bedtime?" for a scene.
+- **A question from Mavis belongs to the person it asked,** for two minutes. Nobody else can answer or see it.
+- **Emergency stop and dry run cover memories as well as devices.**
+- **Someone is known only at 0.8 confidence or above.** The number is a starting point, to be checked with real voices in Phase 4.
+
+**Review.** The finished phase was reviewed separately, with about 200,000 random messages. Nothing unlocked the door without the owner's approval. The review found the problems behind the three decisions on questions and memories above, some phrases that were read too loosely, and unusual model answers that caused errors. All of them were fixed and given tests.
+
+### 27 December 2026: project restructure
+
+Before continuing Phase 2, the project was reviewed and reorganised.
+
+| Issue | Result |
+| --- | --- |
+| [#7](https://github.com/natebassett/mavis/issues/7) | Code moved into the `src/mavis` package, with a lock file, linting and one `mavis` command |
+| [#8](https://github.com/natebassett/mavis/issues/8) | The console stops cleanly when input ends, and typed text stays out of the log |
+| [#9](https://github.com/natebassett/mavis/issues/9) | Intents match whole words and ignore negated instructions |
+| [#10](https://github.com/natebassett/mavis/issues/10) | Memory works offline and closes every database connection |
+| [#11](https://github.com/natebassett/mavis/issues/11) | Shared validation, and less repeated code in the capability and home packages |
+| [#12](https://github.com/natebassett/mavis/issues/12) | One code guide, and shorter comments in the code |
+| [#13](https://github.com/natebassett/mavis/issues/13) | Issues, milestones, ways of working and this log |
+
+**Decisions**
+
+- **One `development` branch replaces `p2/sandbox`.** Every feature passed through two long-lived branches before reaching `main`, which left them out of step.
+- **Unused code was removed:** the message bus and agent message, the intent confidence score (it was only ever 0 or 1), capability settings, the database migration code, unused settings such as `WAKE_WORD`, and the manual check scripts. Git history keeps them if they are needed later.
+- **Search by meaning is an optional install.** It needs PyTorch, which is very large, and nothing else in Mavis depends on it.
+- **The model is downloaded only on purpose,** never while Mavis is running.
+- **Recognising who is speaking moved from long-term research to Phase 4.** It personalises replies but does not prove identity, because a recording or copied voice could fool it. High-risk actions will always need a second check.
+- **Mavis will have its own gender-neutral voice,** chosen in Phase 4.
+- **Mavis learns by saving memories and rules, not by retraining the model.** What it learns can be read, corrected and deleted, and it is kept when the model changes. Teaching and habit suggestions are planned for Phase 3.
+
+### 10 September to 7 October 2026: digital home
+
+Household models, fixtures, simulator, device rules, capability adapter and scenes (2a.1 to 2a.6), tracked in [#6](https://github.com/natebassett/mavis/issues/6). The acceptance scenarios (2a.7) and final documentation (2a.8) followed on 27 December 2026.
+
+### September 2026: foundations for the sandbox
+
+- Capability framework ([#4](https://github.com/natebassett/mavis/issues/4)).
+- Layered tests and the CI workflow ([#5](https://github.com/natebassett/mavis/issues/5)). CI first ran on GitHub on 27 December 2026.
+
+## Phase 1: Kernel
+
+Finished in June 2026: configuration, logging and console ([#1](https://github.com/natebassett/mavis/issues/1)), intent routing ([#2](https://github.com/natebassett/mavis/issues/2)), and memory ([#3](https://github.com/natebassett/mavis/issues/3)).

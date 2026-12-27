@@ -1,0 +1,91 @@
+"""Checks that every part of Mavis is working, for the ``status`` command."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from importlib.util import find_spec
+
+from mavis.actions import ActionService
+from mavis.capabilities import CapabilityRegistry
+from mavis.config import Settings
+from mavis.database import Database
+from mavis.language import ModelProvider
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    """The health of one part of Mavis."""
+
+    name: str
+    working: bool
+    detail: str
+
+
+class Diagnostics:
+    """Reports what is working, what is not, and whether changes are allowed."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        database: Database,
+        registry: CapabilityRegistry,
+        actions: ActionService,
+        provider: ModelProvider,
+    ) -> None:
+        self._settings = settings
+        self._database = database
+        self._registry = registry
+        self._actions = actions
+        self._provider = provider
+
+    def checks(self) -> tuple[Check, ...]:
+        """Check every part. Nothing here changes anything or uses the network."""
+        log_path = self._settings.log_path
+        log_exists = log_path.is_file()
+        enabled = {name: self._registry.configuration_for(name) for name in self._registry.names()}
+        return (
+            self._check_database(),
+            Check("Log", log_exists, str(log_path) if log_exists else f"missing: {log_path}"),
+            *(
+                Check(name.capitalize(), item.enabled, "on" if item.enabled else "turned off")
+                for name, item in enabled.items()
+            ),
+            Check("Understanding", True, self._provider.name),
+            # Optional, so its absence is not a problem.
+            Check(
+                "Search by meaning",
+                True,
+                "installed" if find_spec("sentence_transformers") else "not installed (optional)",
+            ),
+        )
+
+    def report(self) -> str:
+        """Describe the checks, any limits on changes and how many actions are waiting."""
+        checks = self.checks()
+        problems = [check.name for check in checks if not check.working]
+        if self._actions.stopped:
+            changes = "blocked by an emergency stop"
+        else:
+            changes = "practice only (dry run)" if self._actions.dry_run else "allowed"
+        return "\n".join(
+            [
+                f"Problems with: {', '.join(problems)}." if problems else "Everything is working.",
+                *(f"  {check.name}: {check.detail}" for check in checks),
+                f"  Changes: {changes}",
+                f"  Waiting for approval: {len(self._actions.waiting())}",
+            ]
+        )
+
+    def _check_database(self) -> Check:
+        try:
+            with self._database.connect() as connection:
+                health = connection.execute("PRAGMA quick_check").fetchone()[0]
+                memories = connection.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+                actions = connection.execute(
+                    "SELECT COUNT(DISTINCT request_id) FROM action_events"
+                ).fetchone()[0]
+        except sqlite3.Error as error:
+            return Check("Database", False, f"{error}: {self._database.path}")
+        detail = f"{memories} memories, {actions} recorded actions"
+        return Check("Database", health == "ok", detail if health == "ok" else "damaged")
