@@ -93,6 +93,7 @@ src/mavis/
   console.py       Typed conversation loop
   diagnostics.py   Checks that every part is working
   intent.py        Recognises the kind of request
+  manner.toml      The greeting, help text and other words of its own
   clock.py         The time and new IDs, replaceable in tests
   errors.py        The error that stops Mavis from starting
   validation.py    Checks shared by the packages below
