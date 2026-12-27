@@ -5,6 +5,7 @@ from mavis.conversation.just_now import JustNow, Turns
 from mavis.conversation.memories import MemoryTalk
 from mavis.conversation.orchestrator import Orchestrator
 from mavis.conversation.records import RecordTalk
+from mavis.conversation.reminders import ReminderTalk
 from mavis.conversation.saving import SaveGate
 from mavis.conversation.waiting import Question, WaitingPlace
 
@@ -15,6 +16,7 @@ __all__ = [
     "Orchestrator",
     "Question",
     "RecordTalk",
+    "ReminderTalk",
     "SaveGate",
     "Turns",
     "WaitingPlace",

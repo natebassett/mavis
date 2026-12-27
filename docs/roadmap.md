@@ -156,10 +156,10 @@ Each stream is one issue with its own tests and documentation, and is merged bef
 | 7 | See, correct and forget memories by typing ([#33](https://github.com/natebassett/mavis/issues/33)) | List, correct and erase memories in conversation. | 3, 6 | Must | Complete |
 | 8 | Save scenes in the database ([#34](https://github.com/natebassett/mavis/issues/34)) | Scenes that can be added while Mavis runs. | 2, 5 | Must | Planned |
 | 9 | Teach a routine by typing ([#35](https://github.com/natebassett/mavis/issues/35)) | "Next time I say ..." saves an exact phrase and its steps. | 3, 8 | Must | Planned |
-| 10 | Remind me once ([#36](https://github.com/natebassett/mavis/issues/36)) | One-off reminders, on time or marked late. | 2, 3 | Must | Planned |
+| 10 | Remind me once ([#36](https://github.com/natebassett/mavis/issues/36)) | One-off reminders, on time or marked late. | 2, 3 | Must | Complete |
 | 11 | Suggest routines from habits ([#37](https://github.com/natebassett/mavis/issues/37)) | Offers a routine for changes often made together. | 5, 9 | Must | Planned |
 | 12 | Turn what the model worked out into an instant phrase ([#38](https://github.com/natebassett/mavis/issues/38)) | Saves a message the model understood, so it is instant next time. | 5, 9 | Should | Planned |
-| 13 | Remind me again and again ([#39](https://github.com/natebassett/mavis/issues/39)) | Daily, weekday and weekly reminders. | 10 | Should | Planned |
+| 13 | Remind me again and again ([#39](https://github.com/natebassett/mavis/issues/39)) | Daily, weekday and weekly reminders. | 10 | Should | Complete |
 | 14 | Preferences that change what Mavis does ([#40](https://github.com/natebassett/mavis/issues/40)) | A fixed list of settings, changed by typing. | 2, 3 | Should | Planned |
 | 15 | Tell the model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) | Fixes requests that depend on what is already on. | - | Should | Planned |
 | 16 | Keep Mavis's manner in one file ([#42](https://github.com/natebassett/mavis/issues/42)) | Greetings and tone in one version-controlled file. | - | Could | Planned |

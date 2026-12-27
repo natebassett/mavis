@@ -68,7 +68,7 @@ def test_asking_about_me_lists_what_is_known(say):
     ("message", "reply"),
     [
         ("remember", "What should I remember?"),
-        ("remember to buy milk", "I cannot remind you"),
+        ("also remember to buy milk", "I can remind you if you say when"),
         ("remember when we met?", "I do not remember anything"),
         ("what do you know about cars", "I do not remember anything"),
         ("don't remember this", "I did not understand that."),

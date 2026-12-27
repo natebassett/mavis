@@ -7,6 +7,7 @@ Every conversation below is a test. `tests/acceptance/test_assistant_scenarios.p
 | `you:` | The owner, typing. `you (voice):` is the owner speaking, and `stranger:` is someone Mavis cannot identify |
 | `mavis:` | The exact reply. Indented lines continue it, and `...` stands for any text |
 | `state:` | How a device must be at this point |
+| `shown:` | A line that Mavis shows by itself |
 | `*` | Something that happens, such as a device breaking or time passing |
 
 Each conversation starts at noon on Thursday 1 January 2026, with the simulated home in its starting state: the door locked and everything off.
@@ -452,9 +453,62 @@ you: what do you know about the spare key?
 mavis: I do not remember anything about that.
 ```
 
+## Reminders
+
+### 33. Remind me once
+
+```text
+you: remind me in 20 minutes to check the oven
+mavis: I will remind you today at 12:20: check the oven.
+you: cancel that
+mavis: Cancelled. I will not remind you: check the oven.
+you: remind me to take the bins out
+mavis: When should I remind you?
+you: 7
+mavis: Do you mean 7am or 7pm?
+you: 7pm
+mavis: I will remind you today at 19:00: take the bins out.
+you: my reminders
+mavis: Your reminders:
+    1. today at 19:00: take the bins out
+* 420 minutes pass
+shown: Reminder: take the bins out.
+you: my reminders
+mavis: You have no reminders.
+```
+
+### 34. A reminder waits for an answer, and does nothing itself
+
+```text
+you: remind me in 1 minute to unlock the front door
+mavis: I will remind you today at 12:01: unlock the front door.
+you: unlock the front door
+mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+* 1 minutes pass
+shown: nothing
+you: no
+mavis: Cancelled. I will not unlock the Entrance Door Lock.
+shown: Reminder: unlock the front door.
+state: The Entrance Door Lock is locked.
+```
+
+### 35. Repeating reminders that were missed become one line
+
+```text
+you: remind me every weekday at 8am to take my tablets
+mavis: I will remind you every weekday at 08:00, starting tomorrow: take my tablets.
+* 6 days pass
+* Mavis restarts
+shown: Reminder from Friday 2 January at 08:00: take my tablets.
+you: cancel the tablets reminder
+mavis: Just the next one, or all of them?
+you: all of them
+mavis: Cancelled. I will not remind you: take my tablets.
+```
+
 ## Following what was said
 
-### 33. "It" is the device that was just changed
+### 36. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light

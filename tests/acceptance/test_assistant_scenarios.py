@@ -86,11 +86,20 @@ class Stage:
                 replies.append(self.mavis.process(text, SPEAKERS[kind]))
             elif kind == "mavis":
                 assert_matches(replies[-1], text.replace("\n  ", "\n"))
+            elif kind == "shown":
+                assert self.shown() == ([] if text == "nothing" else [text])
             elif kind == "state":
                 assert text in self.device_states()
             else:
                 raise ValueError(f"Unknown line in {DOCUMENT.name}: {line}")
         return replies
+
+    def shown(self) -> list[str]:
+        """Return what the owner would see appear now, as if it had been printed."""
+        due = self.mavis.announcements(SPEAKERS["you"])
+        for _, confirm in due:
+            confirm()
+        return [text for text, _ in due]
 
     def make_happen(self, event: str) -> None:
         if match := re.fullmatch(r"(\d+) (minutes|days) pass", event):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.util import find_spec
 
@@ -34,6 +35,7 @@ class Diagnostics:
         actions: ActionService,
         provider: ModelProvider,
         *,
+        reminders_work: Callable[[], bool],
         clock: Clock = system_clock,
     ) -> None:
         self._settings = settings
@@ -42,6 +44,7 @@ class Diagnostics:
         self._actions = actions
         self._provider = provider
         self._clock = clock
+        self._reminders_work = reminders_work
 
     def checks(self) -> tuple[Check, ...]:
         """Check every part. Nothing here changes anything or leaves this computer."""
@@ -60,6 +63,7 @@ class Diagnostics:
                 for name, item in enabled.items()
             ),
             Check("Understanding", problem is None, problem or self._provider.name),
+            *self._check_reminders(),
             # Optional, so its absence is not a problem.
             Check(
                 "Search by meaning",
@@ -114,6 +118,12 @@ class Diagnostics:
             return ()
         detail = "some erased text may still be in Mavis's files. I try again at every start"
         return (Check("Erasing", False, detail),)
+
+    def _check_reminders(self) -> tuple[Check, ...]:
+        """Warn if reminders that are due could not be shown."""
+        if self._reminders_work():
+            return ()
+        return (Check("Reminders", False, "could not be shown. I am still trying"),)
 
     def _check_database(self) -> Check:
         try:

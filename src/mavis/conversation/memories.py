@@ -100,7 +100,7 @@ class MemoryTalk(Topic):
         if not content:
             return "What should I remember? For example: remember that I like spicy food."
         if content.lower().startswith("to "):
-            return "I cannot remind you to do things yet, but I can remember facts."
+            return f"I can remind you if you say when, for example: remind me {content} at 7pm."
         ends_on, content = find_end_date(content, self._today()) or (None, content)
         until = f" {self._until(ends_on)}" if ends_on else ""
         promise = f"remember that{until}: {content}"

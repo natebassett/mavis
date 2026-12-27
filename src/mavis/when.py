@@ -2,6 +2,7 @@
 
 import re
 from calendar import monthrange
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import StrEnum
@@ -23,6 +24,7 @@ class When:
     at: datetime
     rest: str
     repeat: Repeat | None = None
+    wall: datetime | None = None
 
 
 class UnclearTimeError(ValueError):
@@ -179,7 +181,13 @@ def _blocks(text: str) -> list[list[re.Match[str]]]:
     return edges or (blocks if len(blocks) == 1 else [])
 
 
-def _scheduled(phrases: dict[str, str], now: datetime) -> tuple[datetime, Repeat | None]:
+def _scheduled(
+    phrases: dict[str, str],
+    wall_now: datetime,
+    now: datetime,
+    instant: Callable[[datetime], datetime],
+) -> tuple[datetime, Repeat | None]:
+    today = wall_now.date()
     day, clock, schedule = (phrases.get(kind, "") for kind in ("day", "clock", "schedule"))
     part = day.rsplit(" ", 1)[-1]
     if part in _PART.split("|"):
@@ -195,18 +203,20 @@ def _scheduled(phrases: dict[str, str], now: datetime) -> tuple[datetime, Repeat
         if day:
             raise UnclearTimeError(_ONE_TIME)
         if schedule in ("daily", "every day", "every morning"):
-            repeat, first = Repeat.DAILY, now.date()
+            repeat, first = Repeat.DAILY, today
         elif "weekday" in schedule:
-            repeat, first = Repeat.WEEKDAYS, now.date()
+            repeat, first = Repeat.WEEKDAYS, today
         else:
             repeat = Repeat.WEEKLY
-            first = _read_date(schedule.split()[-1].removesuffix("s"), now.date())
-        return next_time(datetime.combine(first, wall), repeat, now), repeat
+            first = _read_date(schedule.split()[-1].removesuffix("s"), today)
+        start = datetime.combine(today, time.min) - timedelta(microseconds=1)
+        at = next_time(datetime.combine(first, wall), repeat, start)
+        return (at if instant(at) > now else next_time(at, repeat, at)), repeat
 
-    first = _read_date(day, now.date()) if day else now.date()
+    first = _read_date(day, today) if day else today
     midnight = timedelta(days=clock == "midnight")
     at = datetime.combine(first + midnight, wall)
-    if at > now and first >= now.date():
+    if instant(at) > now and first >= today:
         return at, None
     if not day:
         return at + timedelta(days=1), None
@@ -218,35 +228,49 @@ def _scheduled(phrases: dict[str, str], now: datetime) -> tuple[datetime, Repeat
     raise UnclearTimeError(_PASSED)
 
 
-def find_when(text: str, now: datetime) -> When | None:
-    """Return the next time and remaining text, or raise for an unclear time."""
+def split_when(text: str) -> tuple[str, tuple[tuple[str, str], ...]]:
+    """Separate the remaining words from the recognised parts of a time phrase."""
     text = _clean(text)
     blocks = _blocks(text)
-    if not blocks:
-        return None
-    phrases = {}
-    for match in (match for block in blocks for match in block):
-        kind, phrase = match.lastgroup, match[0].lower().removeprefix("at ")
-        if kind in phrases and phrases[kind] != phrase:
-            raise UnclearTimeError(_ONE_TIME)
-        phrases[kind] = phrase
-    if "relative" in phrases:
-        if len(phrases) > 1:
-            raise UnclearTimeError(_ONE_TIME)
-        phrase = phrases["relative"].removeprefix("in ")
-        at = _advance(now, phrase)
-        if re.search(rf"(?:{_UNITS})$", phrase):
-            at = at.replace(second=0, microsecond=0)
-        repeat = None
-    else:
-        at, repeat = _scheduled(phrases, now)
+    parts = tuple((match.lastgroup, match[0]) for block in blocks for match in block)
     for block in reversed(blocks):
         left = text[: block[0].start()].rstrip()
         right = text[block[-1].end() :].lstrip()
         if left.endswith(",") and right.startswith(","):
             right = right[1:].lstrip()
         text = left + ("" if right.startswith((",", ".", ";", ":", "!", "?")) else " ") + right
-    return When(at, _clean(text), repeat)
+    return _clean(text), parts
+
+
+def find_when(text: str, now: datetime, *, zone: tzinfo | None = None) -> When | None:
+    """Return the next time and remaining text, or raise for an unclear time.
+
+    An aware clock yields a UTC time and keeps the nominal wall time for repeats.
+    """
+    rest, parts = split_when(text)
+    if not parts:
+        return None
+    phrases = {}
+    for kind, words in parts:
+        phrase = words.lower().removeprefix("at ")
+        if kind in phrases and phrases[kind] != phrase:
+            raise UnclearTimeError(_ONE_TIME)
+        phrases[kind] = phrase
+    wall_now = to_local(now, zone) if now.tzinfo is not None else now
+
+    def instant(wall: datetime) -> datetime:
+        return to_utc(wall, zone) if now.tzinfo is not None else wall
+
+    if "relative" in phrases:
+        if len(phrases) > 1:
+            raise UnclearTimeError(_ONE_TIME)
+        phrase = phrases["relative"].removeprefix("in ")
+        if re.search(rf"(?:{_UNITS})$", phrase):
+            wall = _advance(wall_now, phrase).replace(second=0, microsecond=0)
+            return When(instant(wall), rest)
+        return When(_advance(now, phrase), rest)
+    wall, repeat = _scheduled(phrases, wall_now, now, instant)
+    return When(instant(wall), rest, repeat, wall if repeat and now.tzinfo else None)
 
 
 def find_end_date(text: str, today: date) -> tuple[date, str] | None:
@@ -306,7 +330,7 @@ def to_utc(wall: datetime, zone: tzinfo | None = None) -> datetime:
 def describe_day(day: date, today: date) -> str:
     """Describe a day in UK English, including its year when it differs."""
     offset = (day - today).days
-    if offset in (0, 1):
-        return ("today", "tomorrow")[offset]
+    if near := {-1: "yesterday", 0: "today", 1: "tomorrow"}.get(offset):
+        return near
     result = f"on {_WEEKDAYS[day.weekday()]} {day.day} {_MONTHS[day.month - 1]}"
     return result if day.year == today.year else f"{result} {day.year}"

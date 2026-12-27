@@ -47,7 +47,7 @@ def test_correcting_asks_and_then_keeps_only_the_new_words(talk, message):
     assert question == "This would change: I like tea\n  to: I like green tea\nShall I go ahead?"
     assert "I like tea " in talk(LIST)
     assert talk("yes") == "I have changed that to: I like green tea"
-    line = "I like green tea (you told me on Friday 2 January, changed today)"
+    line = "I like green tea (you told me yesterday, changed today)"
     assert line in talk(LIST)
     assert talk.files_with(b"I like tea") == []
 

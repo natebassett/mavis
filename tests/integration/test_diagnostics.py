@@ -25,7 +25,12 @@ class Parts:
         self.registry = CapabilityRegistry([HomeCapability(home)])
         self.actions = ActionService(self.registry, SafetyPolicy(home.home), AuditTrail(database))
         self.diagnostics = Diagnostics(
-            self.settings, database, self.registry, self.actions, ScriptedProvider([])
+            self.settings,
+            database,
+            self.registry,
+            self.actions,
+            ScriptedProvider([]),
+            reminders_work=lambda: True,
         )
 
     def report(self):
