@@ -8,8 +8,9 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 - [4. Shared validation](#4-shared-validation)
 - [5. Capabilities](#5-capabilities)
 - [6. Digital home](#6-digital-home)
-- [7. Tests](#7-tests)
-- [8. Common changes](#8-common-changes)
+- [7. Understanding messages](#7-understanding-messages)
+- [8. Tests](#8-tests)
+- [9. Common changes](#9-common-changes)
 
 ## 1. Overview
 
@@ -26,6 +27,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `memory/` | Saves and searches memories and preferences | |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
+| `language/` | The language model contract, and what meets it | validation |
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
 
@@ -272,7 +274,30 @@ Unexpected errors are not turned into results, so real bugs stay visible.
 
 **For the safety policy:** every command inside a scene must be checked before any of them runs. A friendly scene name must not hide a door being unlocked.
 
-## 7. Tests
+## 7. Understanding messages
+
+`language/` is the only place a language model touches Mavis. A model suggests; it never acts.
+
+| File | Contents |
+| --- | --- |
+| `contracts.py` | `Prompt`, the three kinds of answer, `ModelProvider`, `parse_output` and `consult` |
+| `scripted.py` | `ScriptedProvider`: follows a script, for tests |
+
+A provider's `respond(prompt)` returns one of these, or `None` to leave the message to Mavis's built-in replies:
+
+| Answer | Meaning |
+| --- | --- |
+| `Reply` | Something to say. It never means that an action happened |
+| `Clarification` | A question, because the request was unclear |
+| `ActionProposal` | A suggested action, checked like any other request |
+
+- **A model's answer is untrusted input.** `parse_output` accepts only JSON with exactly the expected fields. "Sure, I have unlocked the door!" is an error, not an action.
+- **Always call a provider through `consult`.** It gives up after a time limit, and a late answer is thrown away.
+- **Every failure is a `ModelError`,** which means there is no answer and nothing may be done.
+
+**Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
+
+## 8. Tests
 
 | Folder | Covers |
 | --- | --- |
@@ -283,7 +308,7 @@ Unexpected errors are not turned into results, so real bugs stay visible.
 
 Tests never use the internet, a real model, or your `data/` and `logs/` folders. Memory tests use a temporary database and a fake model.
 
-## 8. Common changes
+## 9. Common changes
 
 **Add a device action**
 
