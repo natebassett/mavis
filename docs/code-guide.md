@@ -26,6 +26,8 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `capabilities/` | The interface for anything Mavis can operate | validation |
 | `home/` | The simulated house | validation, capabilities |
 
+Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
+
 Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes, and `memory` knows nothing about either.
 
 **What runs today.** `mavis` starts the console, and the orchestrator repeats each message back. Intents, memory and the digital home work and are tested, but nothing calls them yet. Joining them starts with [#17](https://github.com/natebassett/mavis/issues/17).
