@@ -139,7 +139,14 @@ state: The Entrance Door Lock is locked.
 you: unlock the front door
 mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 you: ok
-mavis: I did not understand that. Say 'yes' or 'no': This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+mavis: I did not understand that. Please say 'yes' or 'no'.
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+you: yes?
+mavis: I did not understand that. Please say 'yes' or 'no'.
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+you: hello
+mavis: Hello. What can I do for you?
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 state: The Entrance Door Lock is locked.
 you: yes please
 mavis: Unlocked the Entrance Door Lock.
@@ -154,7 +161,7 @@ you: turn on the light
 mavis: Cancelled. I will not unlock the Entrance Door Lock.
   Which one do you mean: Kitchen Main Light, Living Room Lamp or Bedroom Light?
 you: yes
-mavis: I need a little more. Which one do you mean: Kitchen Main Light, Living Room Lamp or Bedroom Light?
+mavis: I did not understand that. Which one do you mean: Kitchen Main Light, Living Room Lamp or Bedroom Light? Say 'cancel' to drop it.
 state: The Entrance Door Lock is locked.
 ```
 
@@ -165,6 +172,7 @@ you (voice): unlock the front door
 mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 you (voice): yes
 mavis: A voice alone cannot approve this. Please type it or use your phone.
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 state: The Entrance Door Lock is locked.
 you: yes
 mavis: Unlocked the Entrance Door Lock.
@@ -348,6 +356,7 @@ mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go 
 you: waiting
 mavis: Waiting for a yes or no:
     unlock the Entrance Door Lock
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 you: stop
 mavis: Cancelled. I will not unlock the Entrance Door Lock.
 you: history
@@ -370,6 +379,7 @@ mavis: Everything is working.
     Search by meaning: ...
     Changes: allowed
     Waiting for approval: 1
+  This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
 stranger: status
 mavis: I am running.
 ```

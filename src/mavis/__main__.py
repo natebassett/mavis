@@ -6,13 +6,13 @@ import sys
 from functools import partial
 
 from mavis.app import create_orchestrator
-from mavis.capabilities import Requester
+from mavis.capabilities import IdentificationMethod, Requester
 from mavis.config import load_settings
 from mavis.console import run_console
 from mavis.logs import configure_logging
 
 # Whoever can type at this computer is treated as the owner.
-CONSOLE_USER = Requester("mavis-owner", "typed", 1.0)
+CONSOLE_USER = Requester("mavis-owner", IdentificationMethod.TYPED, 1.0)
 
 
 def main() -> None:

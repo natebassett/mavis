@@ -47,5 +47,6 @@ def create_orchestrator(
         memories,
         provider,
         Diagnostics(settings, database, registry, actions, provider),
+        clock=clock,
         model_timeout_seconds=model_timeout_seconds,
     )
