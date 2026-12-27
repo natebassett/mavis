@@ -1,0 +1,27 @@
+# How Mavis talks. Change these lines, then start Mavis again.
+#
+# What it says about safety is not here on purpose: approvals, refusals, results and the emergency
+# stop always sound the same, so nobody has to wonder what a "yes" will do.
+
+# "{name}" becomes ", Sam" once Mavis knows what to call someone, and nothing until then.
+greeting = "Hello{name}. What can I do for you?"
+goodbye = "Goodbye. Type 'exit' to close me."
+introduction = "I am Mavis, the assistant for this home. Say 'help' to see what I can do."
+
+help = """
+You can say things like:
+  turn on the kitchen light         dim the lamp to 30
+  is the door locked?               movie time
+  remember that I like tea          what do you know about tea?
+  forget 1, correct 1 to ...        change what I remember
+  remind me at 8pm to call Rosa     call me Sam
+  when I say film night, dim the lamp to 20 and turn off the kitchen light
+  reminders, routines, preferences  what I keep for you
+  learn my habits                   notice what could be a routine
+  add my notes from ~/notes         search my notes for boiler
+When I ask first, answer 'yes' or 'no'.
+  why, history, waiting             what I did, and what needs an answer
+  status                            whether everything is working
+  dry run on, dry run off           practise without changing anything
+  emergency stop, resume            block every change, then allow them again
+Type 'exit' to close Mavis."""
