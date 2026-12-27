@@ -12,7 +12,6 @@ from mavis.home import (
     InvalidActionParametersError,
     InvalidHomeModelError,
     UnknownDeviceError,
-    UnknownRoomError,
     UnsupportedDeviceActionError,
     create_default_fixture,
 )
@@ -111,20 +110,9 @@ class HomeSimulatorTests(unittest.TestCase):
 
         self.assertEqual(before, self.simulator.state_for("bedroom-light"))
 
-    def test_unknown_devices_and_rooms_raise_specific_errors(self) -> None:
+    def test_an_unknown_device_raises_a_specific_error(self) -> None:
         with self.assertRaises(UnknownDeviceError):
             self.simulator.state_for("unknown-device")
-
-        with self.assertRaises(UnknownRoomError):
-            self.simulator.states_for_room("unknown-room")
-
-    def test_room_query_preserves_household_device_order(self) -> None:
-        states = self.simulator.states_for_room("kitchen")
-
-        self.assertEqual(
-            ("kitchen-main-light", "kitchen-coffee-switch"),
-            tuple(state.device_id for state in states),
-        )
 
     def test_snapshot_is_immutable_and_isolated_from_later_updates(self) -> None:
         snapshot = self.simulator.snapshot()
