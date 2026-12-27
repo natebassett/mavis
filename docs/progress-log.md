@@ -36,6 +36,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#33](https://github.com/natebassett/mavis/issues/33) | "What do you know about me?", "correct 2 to ..." and "forget 2", with the old text cleared from every file |
 | [#36](https://github.com/natebassett/mavis/issues/36), [#39](https://github.com/natebassett/mavis/issues/39) | Reminders, once and repeating, which appear by themselves but never between a question and its answer |
 | [#40](https://github.com/natebassett/mavis/issues/40) | What to call you, and your usual dim level, for each person |
+| [#34](https://github.com/natebassett/mavis/issues/34) | Scenes saved in the database, which run only while the home is as it was when they were saved |
 
 ## Phase 2: Sandbox
 

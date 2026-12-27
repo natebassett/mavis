@@ -114,4 +114,16 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         "DROP TABLE preferences",
         "ALTER TABLE new_preferences RENAME TO preferences",
     ),
+    # 6: routines. Each step also keeps what its device was like, so that a change is noticed.
+    (
+        """
+        CREATE TABLE routines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            phrase TEXT NOT NULL UNIQUE,
+            steps TEXT NOT NULL,
+            taught_by TEXT NOT NULL,
+            taught_at TEXT NOT NULL
+        )
+        """,
+    ),
 )

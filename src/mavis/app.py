@@ -26,6 +26,7 @@ from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore, PreferenceStore
 from mavis.reminders import ReminderStore
+from mavis.routines import RoutineStore
 from mavis.upkeep import DailyUpkeep
 from mavis.when import to_local
 
@@ -57,7 +58,8 @@ def create_orchestrator(
     upkeep()
     policy = SafetyPolicy(simulator.home)
     audit = AuditTrail(database)
-    registry = CapabilityRegistry([HomeCapability(simulator)], clock=clock)
+    routines = RoutineStore(database, simulator.home, clock=clock)
+    registry = CapabilityRegistry([HomeCapability(simulator, routines.scene_for)], clock=clock)
     memories = MemoryGate(
         store,
         MemoryGrant(read=ALL_TYPES, write=ALL_TYPES),
