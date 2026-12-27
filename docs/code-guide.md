@@ -19,15 +19,16 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | --- | --- | --- |
 | `__main__.py` | Starts Mavis | config, logs, console, app |
 | `app.py` | Puts Mavis together from its parts | everything below |
-| `config.py` | Reads settings | |
+| `config.py` | Reads settings and finds the private data folder | errors |
 | `logs.py` | Sets up the log file | config |
 | `console.py` | Typed conversation loop | |
 | `orchestrator.py` | Holds the conversation | intent, language, actions, memory, diagnostics |
 | `diagnostics.py` | Checks that every part is working | everything it checks |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
-| `database.py` | Opens the SQLite file and creates its tables | |
+| `errors.py` | The error that stops Mavis from starting | |
 | `validation.py` | Checks shared by the packages below | |
+| `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
 | `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking) |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
@@ -52,7 +53,11 @@ message -> orchestrator -> language provider -> proposed action
 
 ### `__main__.py`
 
-`main()` loads the settings, sets up logging and starts the console. `mavis` and `python -m mavis` both call it. Whoever can type at the computer is treated as the owner.
+`main()` loads the settings, takes the database for itself, sets up logging and starts the console. `mavis` and `python -m mavis` both call it. Whoever can type at the computer is treated as the owner.
+
+`--move-data` moves the files of version 0.2.0 instead of starting a conversation.
+
+A `StartupError` ends Mavis with a sentence that says what to do, not a list of code lines. Raise it for anything the user can put right.
 
 ### `app.py`
 
@@ -63,7 +68,8 @@ message -> orchestrator -> language provider -> proposed action
 `load_settings()` returns a `Settings` object that is already checked, so the rest of the code never reads environment variables.
 
 - **Order:** real environment variables, then `.env`, then the default. A blank value counts as not set.
-- **Paths:** relative paths start from the folder containing `.env`, so Mavis uses the same database whichever folder it is started from. Without a `.env`, they start from the current folder.
+- **Private data:** the database and log go in `private_folder()`, the computer's own data folder. A project can sit in a folder that OneDrive copies to the internet, so the default is never inside it.
+- **Paths:** a relative `DATABASE_PATH` starts from the folder containing `.env`, so Mavis uses the same database whichever folder it is started from. Without a `.env`, it starts from the current folder.
 - **Mistakes stop startup:** an unknown `LOG_LEVEL`, or a `LANGUAGE_MODEL` that would run on someone else's servers, raises an error instead of being ignored.
 
 ### `logs.py`
@@ -96,7 +102,7 @@ message -> orchestrator -> language provider -> proposed action
 
 ### `diagnostics.py`
 
-`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
+`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, warns if private files are in a synced folder, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
 
 A new part that can fail should add a `Check` here.
 
@@ -121,9 +127,20 @@ memories.add("Likes spicy food", memory_type="preference", importance=3)
 memories.search_text("spicy")
 ```
 
-### `database.py`
+### `database/`
 
-This sits outside `memory/` because the record of actions uses the same file. `Database` creates the file and its tables: `memories`, `preferences` and `action_events`. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows.
+This sits outside `memory/` because the record of actions uses the same file.
+
+| File | What it does |
+| --- | --- |
+| `connection.py` | `Database` creates the file and its tables. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows |
+| `lock.py` | `only_user_of(path)` holds the database for one Mavis. It locks an empty file beside it, and the operating system releases the lock even after a crash |
+| `moving.py` | `move_private_data()` is behind `--move-data` |
+| `synced.py` | `syncing_service(path)` names the service that probably copies a folder to the internet |
+
+**Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
+
+**Mavis will not start empty by mistake.** If the private folder has no database but the project still does, starting stops and says how to move it.
 
 ### `memories.py`
 
@@ -452,7 +469,7 @@ To use another kind of model, write one class with a `name`, `respond` and `prob
 | `tests/acceptance/` | Complete scenarios, including every conversation in [scenarios.md](scenarios.md) |
 | `tests/support/` | Simple fake capabilities |
 
-Tests never use the internet, a real model, or your `data/` and `logs/` folders. Memory tests use a temporary database and a fake model.
+Tests never use the internet, a real model, or your private data folder. Memory tests use a temporary database and a fake model.
 
 ## 10. Common changes
 

@@ -4,7 +4,7 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 
 ## Phase 3: Mind
 
-**Planned on 27 December 2026.** Work has not started. The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
+**Started on 27 December 2026.** The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
 
 Two plans were written separately, compared and merged, and then reviewed for safety before any code was written.
 
@@ -22,6 +22,12 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 - Memories get no confidence score. Only confirmed facts are saved, so every score would be the same.
 - Changing devices on a timer moved to Phase 6. Nobody may be home, and Mavis is not always running yet.
 - Plans and to-do lists were dropped until something needs them.
+
+### Finished
+
+| Issue | Result |
+| --- | --- |
+| [#27](https://github.com/natebassett/mavis/issues/27) | The database and log live in the computer's own data folder. `--move-data` moves old ones safely, and only one Mavis can use a database |
 
 ## Phase 2: Sandbox
 
