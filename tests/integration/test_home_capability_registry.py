@@ -5,13 +5,13 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from app.capabilities import (
+from mavis.capabilities import (
     CapabilityConfiguration,
     CapabilityRegistry,
     CapabilityRequest,
     CapabilityStatus,
 )
-from app.home import HomeCapability, HomeSimulator
+from mavis.home import HomeCapability, HomeSimulator
 
 
 class HomeCapabilityRegistryIntegrationTests(unittest.TestCase):

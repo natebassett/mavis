@@ -6,12 +6,12 @@ import json
 import unittest
 from unittest.mock import patch
 
-from app.capabilities import (
+from mavis.capabilities import (
     CapabilityContractError,
     CapabilityRequest,
     CapabilityStatus,
 )
-from app.home import HomeCapability, HomeSimulationError, HomeSimulator
+from mavis.home import HomeCapability, HomeSimulationError, HomeSimulator
 
 
 class HomeCapabilityTests(unittest.TestCase):

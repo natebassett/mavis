@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.capabilities import CapabilityConfiguration, CapabilityRegistry, CapabilityRequest
+from mavis.capabilities import CapabilityConfiguration, CapabilityRegistry, CapabilityRequest
 from tests.support.capabilities import RecordingCapability
 
 

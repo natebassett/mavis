@@ -6,7 +6,7 @@ from datetime import datetime
 from types import MappingProxyType
 import unittest
 
-from app.capabilities import (
+from mavis.capabilities import (
     Capability,
     CapabilityConfiguration,
     CapabilityContractError,

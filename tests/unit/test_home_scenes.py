@@ -6,7 +6,7 @@ from dataclasses import FrozenInstanceError
 import unittest
 from unittest.mock import patch
 
-from app.home import (
+from mavis.home import (
     DeviceAction,
     DeviceActionRules,
     DeviceCommand,
@@ -221,7 +221,7 @@ class SceneSimulatorTests(unittest.TestCase):
                 self.simulator.perform_scene(scene)
         self.assertEqual(before, self.simulator.snapshot())
 
-        with patch("app.home.simulator.SceneResult", side_effect=InvalidSceneError("bad result")):
+        with patch("mavis.home.simulator.SceneResult", side_effect=InvalidSceneError("bad result")):
             with self.assertRaises(InvalidSceneError):
                 self.simulator.perform_scene(scene)
         self.assertEqual(before, self.simulator.snapshot())

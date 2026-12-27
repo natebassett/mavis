@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from app.capabilities import CapabilityRegistry, CapabilityRequest
-from app.home import DeviceType, HomeCapability, HomeSimulator
+from mavis.capabilities import CapabilityRegistry, CapabilityRequest
+from mavis.home import DeviceType, HomeCapability, HomeSimulator
 
 
 class HomeSceneScenarioTests(unittest.TestCase):
