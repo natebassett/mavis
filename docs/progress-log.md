@@ -43,7 +43,7 @@ Before continuing Phase 2, the project was reviewed and reorganised.
 
 ### 10 September to 7 October 2026: digital home
 
-Household models, fixtures, simulator, device rules, capability adapter and scenes (2a.1 to 2a.6), tracked in [#6](https://github.com/natebassett/mavis/issues/6). Acceptance scenarios (2a.7) and the final documentation (2a.8) are still open.
+Household models, fixtures, simulator, device rules, capability adapter and scenes (2a.1 to 2a.6), tracked in [#6](https://github.com/natebassett/mavis/issues/6). The acceptance scenarios (2a.7) and final documentation (2a.8) followed on 27 December 2026.
 
 ### September 2026: foundations for the sandbox
 
