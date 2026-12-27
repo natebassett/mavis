@@ -48,13 +48,14 @@ class WaitingPlace:
         self._may_see_shared = may_see_shared
         self._question: Question | None = None
         self._answer_by: datetime | None = None
-        self._dropped: set[str] = set()
+        self._shown_to: set[str | None] = set()
 
     def ask(self, question: Question, requester: Requester) -> str:
         """Put a question in place of any earlier one, and return what to show."""
         notice = self.move_on(requester)
         self._question = question
         self._answer_by = question.answer_by or self._clock() + APPROVAL_LIFETIME
+        self._shown_to = {requester.known_member_id}
         return notice + question.text
 
     def question_for(self, requester: Requester) -> Question | None:
@@ -76,13 +77,13 @@ class WaitingPlace:
         """Take the question away, because it is being answered."""
         self._question = None
 
-    def take_dropped(self, requester: Requester) -> bool:
-        """Clear and report whether someone else dropped this person's question."""
-        member = requester.known_member_id
-        if member not in self._dropped:
-            return False
-        self._dropped.remove(member)
-        return True
+    def note_shown(self, requester: Requester) -> None:
+        """Note that this person has just been shown the open question."""
+        self._shown_to.add(requester.known_member_id)
+
+    def was_shown(self, requester: Requester) -> bool:
+        """Whether this person has seen the open question. If not, a "yes" is about another."""
+        return requester.known_member_id in self._shown_to
 
     def move_on(self, requester: Requester) -> str:
         """Drop the question because the conversation has moved on, and return a line saying so."""
@@ -90,10 +91,7 @@ class WaitingPlace:
         self.close()
         if question is None:
             return ""
-        member = question.asked.known_member_id
-        is_theirs = member == requester.known_member_id
-        if member is not None and not is_theirs:
-            self._dropped.add(member)
+        is_theirs = question.asked.known_member_id == requester.known_member_id
         may_know = self._may_see_shared(requester) if question.is_shared else is_theirs
         message = (question.moved_on or question.no)(requester)
         # Without a "yes", nothing was about to happen, so there is nothing to report.

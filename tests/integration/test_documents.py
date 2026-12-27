@@ -164,6 +164,16 @@ def test_a_search_can_be_about_anything(talk, notes, name):
     assert f"> All about {name}." in talk(f"what do my notes say about {name}?")
 
 
+def test_a_document_that_quotes_a_question_does_not_replace_it(talk, notes):
+    question = talk("unlock the front door")
+    talk("no")
+    (notes / "copy.txt").write_text(f"boiler {question}", encoding="utf-8")
+    add(talk, notes)
+    talk("unlock the front door")
+
+    assert talk("search my notes for boiler").endswith(f"copy.txt\n{question}")
+
+
 def test_a_routine_cannot_take_these_words(talk):
     assert "already means something" in talk("when I say my notes, turn on the lamp")
 
