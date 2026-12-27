@@ -8,9 +8,10 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 - [4. Shared validation](#4-shared-validation)
 - [5. Capabilities](#5-capabilities)
 - [6. Digital home](#6-digital-home)
-- [7. Understanding messages](#7-understanding-messages)
-- [8. Tests](#8-tests)
-- [9. Common changes](#9-common-changes)
+- [7. Taking action safely](#7-taking-action-safely)
+- [8. Understanding messages](#8-understanding-messages)
+- [9. Tests](#9-tests)
+- [10. Common changes](#10-common-changes)
 
 ## 1. Overview
 
@@ -27,6 +28,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `memory/` | Saves and searches memories and preferences | |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
+| `actions/` | Judges, approves and runs every action | capabilities, home, clock |
 | `language/` | The language model contract, and what meets it | validation |
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
@@ -180,7 +182,7 @@ CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityPreview
 | `unsupported` | That device or capability cannot do this |
 | `failed` | Tried, but did not finish |
 
-**Capabilities do not decide what is allowed.** Until the safety policy exists ([#19](https://github.com/natebassett/mavis/issues/19)), anything registered will do whatever it is asked, including unlocking the simulated door. Do not connect a real device before then.
+**Capabilities do not decide what is allowed.** A registry will do whatever it is asked, including unlocking the simulated door. Only `ActionService` may call `execute`, because it applies the safety rules first. See [Taking action safely](#7-taking-action-safely).
 
 ## 6. Digital home
 
@@ -272,9 +274,63 @@ A successful device action returns `simulated`, `device_id`, `state`, `changed`,
 
 Unexpected errors are not turned into results, so real bugs stay visible.
 
-**For the safety policy:** every command inside a scene must be checked before any of them runs. A friendly scene name must not hide a door being unlocked.
+**A friendly scene name cannot hide a door being unlocked.** The safety rules judge every command inside a scene before any of them runs.
 
-## 7. Understanding messages
+## 7. Taking action safely
+
+`actions/` is the one path from a request to something happening.
+
+```python
+actions = ActionService(registry, SafetyPolicy(home))
+action = actions.submit("home", "set-lock-state", {"device_id": ..., "locked": False}, requester)
+action.stage    # Stage.WAITING
+action.message  # "This would unlock the Entrance Door Lock. ... Shall I go ahead?"
+actions.approve(action.request.request_id, requester)
+```
+
+| File | Contents |
+| --- | --- |
+| `policy.py` | `SafetyPolicy`: who may do what, and what needs approval |
+| `service.py` | `ActionService`: plans, judges and runs each `Action` |
+
+### Risk
+
+Each capability gives every planned step a risk. The home's are in `DeviceActionRules.risk_of`.
+
+| Risk | Home actions | Owner and members | Guests and unknown people |
+| --- | --- | --- | --- |
+| Low | Anything with lights | Allowed | Allowed |
+| Medium | Switches, locking, and reading a lock or sensor | Allowed | Refused |
+| High | Unlocking | Must be approved | Refused |
+
+- **The riskiest step decides for the whole request,** so a scene is judged by its most dangerous command.
+- **Reading a lock or sensor is medium,** because it can show whether anyone is home.
+- **A voice can ask but cannot approve.** Anyone could play a recording, so approval has to be typed or given on a phone.
+
+### Stages
+
+```text
+planned -> waiting -> approved -> running -> succeeded or failed
+```
+
+Low and medium risk go straight from planned to running. An action can also end as `refused`, `cancelled` or `dry-run`.
+
+- **Approval lasts two minutes and works once.** A late "yes" could be meant for something else.
+- **What was approved is exactly what runs.** The steps are worked out again after approval, and the action is refused if they have changed.
+- **Unexpected errors are recorded as failed and then raised,** so a bug is never reported as a success.
+
+### Emergency stop and dry run
+
+| | Emergency stop | Dry run |
+| --- | --- | --- |
+| Effect | Refuses every change and cancels anything waiting | Says what would happen, without doing it |
+| Reading | Still works | Still works |
+| Who can start it | Anyone | Anyone |
+| Who can end it | The owner, not by voice | The owner, not by voice |
+
+Anyone may make Mavis do less. Only the owner may let it do more again.
+
+## 8. Understanding messages
 
 `language/` is the only place a language model touches Mavis. A model suggests; it never acts.
 
@@ -297,7 +353,7 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 
 **Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
 
-## 8. Tests
+## 9. Tests
 
 | Folder | Covers |
 | --- | --- |
@@ -308,7 +364,7 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 
 Tests never use the internet, a real model, or your `data/` and `logs/` folders. Memory tests use a temporary database and a fake model.
 
-## 9. Common changes
+## 10. Common changes
 
 **Add a device action**
 
