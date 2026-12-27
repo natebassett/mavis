@@ -356,9 +356,27 @@ mavis: Newest first:
     ... succeeded  turn on the Kitchen Main Light
 ```
 
+### 28. Check that everything works
+
+```text
+you: unlock the front door
+mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+you: status
+mavis: Everything is working.
+    Database: 0 memories, 1 recorded actions
+    Log: ...
+    Home: on
+    Understanding: test
+    Search by meaning: ...
+    Changes: allowed
+    Waiting for approval: 1
+stranger: status
+mavis: I am running.
+```
+
 ## Memory
 
-### 28. Remember, and still know after a restart
+### 29. Remember, and still know after a restart
 
 ```text
 you: Remember that my sister is called Rosa
@@ -371,7 +389,7 @@ stranger: what do you know about Rosa?
 mavis: Memories are private to the owner for now.
 ```
 
-### 29. A memory that sounds like a command is only a memory
+### 30. A memory that sounds like a command is only a memory
 
 ```text
 you: remember that I like the front door unlocked

@@ -22,7 +22,8 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `config.py` | Reads settings | |
 | `logs.py` | Sets up the log file | config |
 | `console.py` | Typed conversation loop | |
-| `orchestrator.py` | Holds the conversation | intent, language, actions, memory |
+| `orchestrator.py` | Holds the conversation | intent, language, actions, memory, diagnostics |
+| `diagnostics.py` | Checks that every part is working | everything it checks |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
 | `database.py` | Opens the SQLite file and creates its tables | |
@@ -84,7 +85,7 @@ message -> orchestrator -> language provider -> proposed action
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
 
-1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history and waiting. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop".
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history, waiting and status. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop".
 2. **Memories,** if the intent is remember or recall. "Remember when we met?" is a question, so it is looked up instead of saved.
 3. **The language provider,** which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
 4. **Built-in replies** for greetings, help and status, if the provider has no answer or fails.
@@ -92,6 +93,12 @@ message -> orchestrator -> language provider -> proposed action
 **Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door.
 
 **A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light".
+
+### `diagnostics.py`
+
+`Diagnostics.report()` answers `status`. It checks the database, the log file and each capability, names the language provider, and says whether changes are allowed and how many actions are waiting. Someone Mavis cannot identify only hears that it is running.
+
+A new part that can fail should add a `Check` here.
 
 ### `intent.py`
 

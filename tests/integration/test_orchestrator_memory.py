@@ -26,7 +26,6 @@ def say(settings):
         ("hello", "Hello."),
         ("help", "You can say things like:"),
         ("bye", "Goodbye."),
-        ("status", "I am running."),
         ("purple monkey", "I did not understand that. Say 'help'"),
         ("   ", "I didn't catch that."),
     ],

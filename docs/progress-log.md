@@ -18,7 +18,8 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 | [#21](https://github.com/natebassett/mavis/issues/21) | The simulated home can be reset, and its devices can be broken on purpose |
 | [#23](https://github.com/natebassett/mavis/issues/23) | Memories are reached only through a gate that checks what is asking and who |
 | [#17](https://github.com/natebassett/mavis/issues/17) | Typing to Mavis gives real answers, and saves and finds memories |
-| [#24](https://github.com/natebassett/mavis/issues/24) | Typed requests are understood, checked, approved, run and explained. [29 conversations](scenarios.md) prove it, offline |
+| [#24](https://github.com/natebassett/mavis/issues/24) | Typed requests are understood, checked, approved, run and explained. [30 conversations](scenarios.md) prove it, offline |
+| [#25](https://github.com/natebassett/mavis/issues/25) | `status` checks every part, and `help`, `waiting` and `history` show the rest |
 
 **Decisions**
 

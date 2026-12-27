@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from mavis.actions import Action, ActionService, AuditTrail, SafetyPolicy, Stage
 from mavis.capabilities import Requester
+from mavis.diagnostics import Diagnostics
 from mavis.intent import IntentType, route
 from mavis.language import (
     ActionProposal,
@@ -29,6 +30,7 @@ HELP = """You can say things like:
   remember that I like tea          what do you know about tea?
 When I ask first, answer 'yes' or 'no'.
   why, history, waiting             what I did, and what needs an answer
+  status                            whether everything is working
   dry run on, dry run off           practise without changing anything
   emergency stop, resume            block every change, then allow them again
 Type 'exit' to close Mavis."""
@@ -37,7 +39,6 @@ _REPLIES = {
     IntentType.GREETING: "Hello. What can I do for you?",
     IntentType.GOODBYE: "Goodbye. Type 'exit' to close me.",
     IntentType.HELP: HELP,
-    IntentType.STATUS: "I am running.",
 }
 _NOT_UNDERSTOOD = "I did not understand that. Say 'help' to see what I can do."
 _MODEL_FAILED = "I could not work that out, so nothing was changed. Say 'help' for what I can do."
@@ -64,6 +65,7 @@ class Orchestrator:
         audit: AuditTrail,
         memories: MemoryGate,
         provider: ModelProvider,
+        diagnostics: Diagnostics,
         *,
         model_timeout_seconds: float = 30,
     ) -> None:
@@ -72,6 +74,7 @@ class Orchestrator:
         self._audit = audit
         self._memories = memories
         self._provider = provider
+        self._diagnostics = diagnostics
         self._model_timeout = model_timeout_seconds
         self._question: str | None = None
         self._earlier: tuple[str, ...] = ()
@@ -91,6 +94,7 @@ class Orchestrator:
             ("why|why did you do that|why not|explain|what happened|what did you do", self._why),
             ("history|show history|what have you done", self._history),
             ("waiting|pending|what is waiting|what's waiting", self._waiting),
+            ("status|system status|diagnostics|health|are you online|are you ok", self._status),
         ):
             self._commands.update(dict.fromkeys(phrases.split("|"), command))
 
@@ -126,6 +130,8 @@ class Orchestrator:
             output, not_understood = None, _MODEL_FAILED
 
         if output is None:
+            if intent is IntentType.STATUS:
+                return self._status(requester)
             if intent in _REPLIES:
                 return _REPLIES[intent]
             if self._question:
@@ -213,6 +219,11 @@ class Orchestrator:
 
     def _waiting(self, requester: Requester) -> str:
         return self._from_records(requester, self._list_waiting)
+
+    def _status(self, requester: Requester) -> str:
+        if not self._policy.may_see_records(requester):
+            return "I am running."
+        return self._diagnostics.report()
 
     # Reports
 
