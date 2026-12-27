@@ -17,6 +17,10 @@ class UnknownDeviceError(HomeSimulationError, LookupError):
     """Raised when simulator state is requested for an unknown device."""
 
 
+class DeviceUnavailableError(HomeSimulationError):
+    """Raised when a device does not respond."""
+
+
 class UnknownRoomError(HomeSimulationError, LookupError):
     """Raised when simulator state is requested for an unknown room."""
 

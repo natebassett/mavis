@@ -15,6 +15,7 @@ from mavis.capabilities import (
     PlannedStep,
 )
 from mavis.home.errors import (
+    DeviceUnavailableError,
     HomeSimulationError,
     InvalidActionParametersError,
     InvalidSceneError,
@@ -37,6 +38,7 @@ _ERROR_RESULTS = {
     UnknownDeviceError: (CapabilityStatus.REJECTED, "unknown_device"),
     UnknownSceneError: (CapabilityStatus.REJECTED, "unknown_scene"),
     InvalidSceneError: (CapabilityStatus.REJECTED, "invalid_scene"),
+    DeviceUnavailableError: (CapabilityStatus.FAILED, "device_unavailable"),
 }
 
 
