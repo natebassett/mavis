@@ -9,7 +9,7 @@ from mavis.config import load_settings
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch, tmp_path):
-    for key in ("LOG_LEVEL", "DATABASE_PATH"):
+    for key in ("LOG_LEVEL", "DATABASE_PATH", "LANGUAGE_MODEL"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
 
@@ -20,6 +20,7 @@ def test_defaults_apply_without_an_env_file(tmp_path):
     assert settings.log_level == "INFO"
     assert settings.log_path == tmp_path / "logs" / "mavis.log"
     assert settings.database_path == tmp_path / "data" / "mavis.sqlite3"
+    assert settings.language_model == ""
 
 
 def test_environment_wins_over_the_env_file(monkeypatch, tmp_path):
@@ -58,4 +59,22 @@ def test_unknown_log_level_is_refused(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "LOUD")
 
     with pytest.raises(ValueError, match="LOG_LEVEL"):
+        load_settings()
+
+
+@pytest.mark.parametrize("source", ["environment", "env-file"])
+def test_language_model_is_read(monkeypatch, tmp_path, source):
+    if source == "environment":
+        monkeypatch.setenv("LANGUAGE_MODEL", "qwen3:4b")
+    else:
+        (tmp_path / ".env").write_text("LANGUAGE_MODEL=qwen3:4b\n")
+
+    assert load_settings().language_model == "qwen3:4b"
+
+
+@pytest.mark.parametrize("model", ["test:cloud", "test-cloud", "test:CLOUD", "test:ClOuD"])
+def test_cloud_models_are_refused(monkeypatch, model):
+    monkeypatch.setenv("LANGUAGE_MODEL", model)
+
+    with pytest.raises(ValueError, match="LANGUAGE_MODEL"):
         load_settings()

@@ -13,6 +13,7 @@ from mavis.language.contracts import (
     consult,
     parse_output,
 )
+from mavis.language.layered import LayeredProvider
 from mavis.language.ollama import OllamaProvider
 from mavis.language.phrases import PhraseProvider, agrees, clean
 from mavis.language.scripted import ScriptedProvider
@@ -21,6 +22,7 @@ __all__ = [
     "ActionProposal",
     "Clarification",
     "InvalidModelOutputError",
+    "LayeredProvider",
     "ModelError",
     "ModelProvider",
     "ModelUnavailableError",
