@@ -149,7 +149,7 @@ Each stream is one issue with its own tests and documentation, and is merged bef
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Keep private data out of synced folders ([#27](https://github.com/natebassett/mavis/issues/27)) | Database, backups and log leave the project folder, away from cloud sync. | - | Must | Complete |
 | 2 | Upgrade the database without losing anything ([#28](https://github.com/natebassett/mavis/issues/28)) | Numbered, all-or-nothing upgrades with a checked backup. | 1 | Must | Complete |
-| 3 | One place for whatever waits for a yes, and one gate for every save ([#29](https://github.com/natebassett/mavis/issues/29)) | One pending question, and one check of emergency stop and dry run for every save. | - | Must | Planned |
+| 3 | One place for whatever waits for a yes, and one gate for every save ([#29](https://github.com/natebassett/mavis/issues/29)) | One pending question, and one check of emergency stop and dry run for every save. | - | Must | Complete |
 | 4 | Understand "turn it off" straight after an action ([#30](https://github.com/natebassett/mavis/issues/30)) | "Turn it off" means the device just changed. | 3 | Must | Planned |
 | 5 | Record what chose each action: a phrase, a routine or the model ([#31](https://github.com/natebassett/mavis/issues/31)) | Each action says whether a phrase, a routine or the model chose it. | 2 | Must | Planned |
 | 6 | Record whose each memory is and where it came from ([#32](https://github.com/natebassett/mavis/issues/32)) | Each memory has a person, a source and an optional end date. | 2 | Must | Planned |

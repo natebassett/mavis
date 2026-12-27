@@ -1,0 +1,91 @@
+"""Turns a message about the home into an answer, a question or a safe action."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from functools import partial
+
+from mavis.actions import Action, ActionService, Stage
+from mavis.capabilities import Requester
+from mavis.conversation.waiting import Question, WaitingPlace
+from mavis.language import ActionProposal, Clarification, ModelProvider, Prompt, consult
+
+# Enough to finish any question, without carrying an old conversation along.
+_LONGEST_EXCHANGE = 5
+
+
+class HomeTalk:
+    """Asks the language provider what a message means, and passes on what it proposes."""
+
+    def __init__(
+        self,
+        actions: ActionService,
+        provider: ModelProvider,
+        waiting: WaitingPlace,
+        memories_for: Callable[[str, Requester], tuple[str, ...]],
+        *,
+        model_timeout_seconds: float,
+    ) -> None:
+        self._actions = actions
+        self._provider = provider
+        self._waiting = waiting
+        self._memories_for = memories_for
+        self._timeout = model_timeout_seconds
+
+    def converse(
+        self, text: str, requester: Requester, *, earlier: tuple[str, ...] = (), asked: str = ""
+    ) -> str | None:
+        """Reply to a message, or return None if nothing in it was understood.
+
+        Args:
+            text: The message.
+            requester: Who sent it.
+            earlier: The messages that led to a question which this one may answer.
+            asked: That question.
+
+        Raises:
+            ModelError: The language model gave no usable answer, so nothing was done.
+        """
+        prompt = Prompt(text, earlier, self._memories_for(text, requester), asked)
+        output = consult(self._provider, prompt, self._timeout)
+        if output is None:
+            return None
+        # The conversation has moved on, so a later "yes" must not approve the earlier action.
+        notice = self._waiting.move_on(requester)
+        if isinstance(output, ActionProposal):
+            return notice + self._submit(output, requester)
+        if isinstance(output, Clarification):
+            exchange = (*earlier, text)[-_LONGEST_EXCHANGE:]
+            finish = partial(self.converse, earlier=exchange, asked=output.question)
+            question = Question(text=output.question, asked=requester, words=finish)
+            return notice + self._waiting.ask(question, requester)
+        return notice + output.text
+
+    def _submit(self, proposal: ActionProposal, requester: Requester) -> str:
+        """Pass on a proposal. Only the action service decides whether it happens."""
+        action = self._actions.submit(
+            proposal.capability, proposal.action, proposal.parameters, requester
+        )
+        if action.stage is Stage.WAITING:
+            return self._ask_to_approve(action, requester)
+        return action.message
+
+    def _ask_to_approve(self, action: Action, requester: Requester) -> str:
+        request_id = action.request.request_id
+
+        def approve(approver: Requester) -> str:
+            answered = self._actions.approve(request_id, approver)
+            if answered.stage is Stage.WAITING:
+                # This person may not approve it, so it keeps waiting for someone who may.
+                self._waiting.ask(question, approver)
+            return answered.message
+
+        question = Question(
+            text=action.message,
+            asked=requester,
+            yes=approve,
+            no=lambda person: self._actions.cancel(request_id, person).message,
+            is_shared=True,
+            answer_by=action.answer_by,
+        )
+        return self._waiting.ask(question, requester)

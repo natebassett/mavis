@@ -7,6 +7,7 @@ import pytest
 
 from mavis.actions import AuditTrail
 from mavis.app import create_orchestrator
+from mavis.capabilities import Requester
 from mavis.config import Settings
 from mavis.database import (
     Database,
@@ -174,6 +175,6 @@ def test_a_backup_that_cannot_be_deleted_is_reported(monkeypatch, old, tmp_path)
 
     mavis = create_orchestrator(Settings("INFO", log, old))
 
-    report = mavis._diagnostics.report()
+    report = mavis.process("status", Requester("mavis-owner", "typed", 1.0))
     assert "Problems with: Backup." in report
     assert str(backup_path_for(old)) in report

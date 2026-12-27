@@ -37,9 +37,8 @@ def main() -> None:
         if options.move_data is None:
             _talk(settings)
         else:
-            print(
-                move_private_data(settings, Path(options.move_data or settings.old_database_path))
-            )
+            named = Path(options.move_data) if options.move_data else None
+            print(move_private_data(settings, named))
     except StartupError as error:
         sys.exit(str(error))
 

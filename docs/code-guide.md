@@ -22,7 +22,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `config.py` | Reads settings and finds the private data folder | errors |
 | `logs.py` | Sets up the log file | config |
 | `console.py` | Typed conversation loop | |
-| `orchestrator.py` | Holds the conversation | intent, language, actions, memory, diagnostics |
+| `conversation/` | Decides who answers each message, and holds what is waiting | intent, language, actions, memory, diagnostics |
 | `diagnostics.py` | Checks that every part is working | everything it checks |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
@@ -87,18 +87,32 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 - **It stops on** `exit`, `quit`, `shutdown`, Ctrl+C, or the end of the input (Ctrl+Z, or a piped file finishing).
 - **An error does not end the session.** The user sees a short apology. The log gets the error type and where it happened, but not the error message, which could repeat what the user typed.
 
-### `orchestrator.py`
+### `conversation/`
+
+| File | What it does |
+| --- | --- |
+| `orchestrator.py` | Decides which part of Mavis answers each message |
+| `waiting.py` | `WaitingPlace` holds the one question that is waiting for an answer |
+| `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
+| `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
+| `memories.py`, `records.py` | One subject each |
+| `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
 
-1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history, waiting and status. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit.
-2. **Memories,** if the intent is remember or recall. "Remember when we met?" is a question, so it is looked up instead of saved.
-3. **The language provider,** which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
-4. **Built-in replies** for greetings, goodbyes, help and status, if the provider has no answer or fails.
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, and those of each topic, such as `why`. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit.
+2. **Topics,** such as memories. "Remember when we met?" is a question, so it is looked up instead of saved.
+3. **An answer in words** to the question that is waiting, such as "the kitchen one".
+4. **The home,** through the language provider, which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
+5. **Built-in replies** for greetings, goodbyes, help and status, if nobody else has an answer.
 
-**Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door. After any other message, Mavis asks for the approval again, so a "yes" always answers the last thing asked.
+To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`.
 
-**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light". Only the person who was asked can answer, within two minutes, and nobody else sees the question.
+**Only one thing waits for an answer at a time,** for two minutes. A `Question` says who was asked, what "yes" and "no" do, and what happens if the conversation moves on instead. Asking a new one drops the old one and says so, and the new one is always shown. Otherwise a "yes" could unlock the door by accident. After any other message, Mavis asks again, so a "yes" always answers the last thing asked. Only the person who was asked can see or answer it, except that anyone who lives here may approve an action.
+
+**Every save goes through one gate.** `SaveGate.save()` checks who is asking, emergency stop and dry run at that moment, even if the question was asked earlier. A topic that asks before it saves calls `refusal()` first, so it never asks in vain.
+
+**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light".
 
 ### `diagnostics.py`
 
@@ -149,7 +163,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 
 **Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
 
-**Mavis will not start empty by mistake.** If the private folder has no database but the project still does, starting stops and says how to move it.
+**Mavis will not start without your data by mistake.** While an old database is still in the project, starting stops and says how to move it.
 
 ### `memories.py`
 
