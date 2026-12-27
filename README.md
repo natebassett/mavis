@@ -8,7 +8,7 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-Phases 1 and 2 of 7 are complete, apart from an optional trial of a local language model. You can type to Mavis, and it controls a simulated house safely:
+Phases 1 and 2 of 7 are complete. You can type to Mavis, and it controls a simulated house safely:
 
 ```text
 You: turn on the light
@@ -23,13 +23,13 @@ You: remember that my sister is called Rosa
 MAVIS: I will remember that: my sister is called Rosa
 ```
 
-- **Understanding:** fixed phrases for the home, memories and controls. It asks when a request is unclear. A language model can replace the phrases later without changing the rest.
+- **Understanding:** fixed phrases for the home, memories and controls, then an optional language model on your own computer for freer wording. It asks when a request is unclear.
 - **Safety:** every action is previewed, judged by risk and by who is asking, approved if needed, and recorded. There is a dry run and an emergency stop.
 - **Explanations:** `why` and `history` say what was done, for whom and why.
 - **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: personal routines, a local language model, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: personal routines, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
@@ -67,9 +67,9 @@ Input adapters (typed now; voice later)
        |            |            |
   Memory gate   Language     Action service
   (SQLite,      provider     (preview, safety rules,
-   search)      (phrases      approval, audit trail)
-                now; model        |
-                later)       Capability adapters
+   search)      (phrases,     approval, audit trail)
+                then a            |
+                model)       Capability adapters
                              (simulated now; real
                               devices later)
 ```
@@ -94,7 +94,7 @@ src/mavis/
   actions/         Safety rules, approval and the audit trail
   capabilities/    The interface for anything Mavis can operate
   home/            The simulated house
-  language/        The language model contract and typed phrases
+  language/        Typed phrases, the local language model and its limits
   memory/          Memories, preferences and search
 tests/             Unit, integration and acceptance tests
 trials/            Measures how well a language model understands commands
@@ -121,6 +121,14 @@ uv sync --extra semantic
 uv run python -m mavis.memory.embeddings
 ```
 
+A language model is optional too. It lets you say "it's too dark in the bedroom" instead of "turn on the bedroom light". Install [Ollama](https://ollama.com), then:
+
+```powershell
+ollama pull qwen3.5:4b
+```
+
+Add `LANGUAGE_MODEL=qwen3.5:4b` to `.env` and start Mavis again. `status` says whether the model is ready. With a 4 GB graphics card, answers take 2 to 5 seconds, or about 1.5 after [making it fit](docs/model-trial.md#making-it-fit-in-4-gb). [The trial](docs/model-trial.md) shows how well it understands.
+
 Run the tests with `uv run pytest`. They need no hardware, model or internet. [Ways of working](docs/ways-of-working.md) covers branches, checks and issues.
 
 ## Configuration and privacy
@@ -131,6 +139,7 @@ The defaults work without any setup. To change them, copy `.env.example` to `.en
 | --- | --- | --- |
 | `LOG_LEVEL` | How much detail goes in the log | `INFO` |
 | `DATABASE_PATH` | Where memories and the record of actions are saved | `data/mavis.sqlite3` |
+| `LANGUAGE_MODEL` | A model in Ollama that understands freer wording | none |
 
 Relative paths start from the folder containing `.env`. Your memories and the record of actions stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
 

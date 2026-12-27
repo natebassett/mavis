@@ -64,7 +64,7 @@ message -> orchestrator -> language provider -> proposed action
 
 - **Order:** real environment variables, then `.env`, then the default. A blank value counts as not set.
 - **Paths:** relative paths start from the folder containing `.env`, so Mavis uses the same database whichever folder it is started from. Without a `.env`, they start from the current folder.
-- **Mistakes stop startup:** an unknown `LOG_LEVEL` raises an error instead of being ignored.
+- **Mistakes stop startup:** an unknown `LOG_LEVEL`, or a `LANGUAGE_MODEL` that would run on someone else's servers, raises an error instead of being ignored.
 
 ### `logs.py`
 
@@ -107,7 +107,7 @@ A new part that can fail should add a `Check` here.
 - **Keywords match whole words,** so "which" does not match "hi".
 - **Order matters.** "Do you remember" is a question, so recall is checked before remember. Greetings come last, so "hi, what can you do" is a request for help.
 - **Negated instructions do not match.** "Don't remember this" gives `UNKNOWN`.
-- **Limits:** this is keyword matching, not understanding. A language model will handle varied phrasing later.
+- **Limits:** this is keyword matching, not understanding. Varied phrasing is left to the language model.
 
 ## 3. Memory
 
@@ -399,6 +399,9 @@ Anyone may make Mavis do less. Only the owner may let it do more again.
 | --- | --- |
 | `contracts.py` | `Prompt`, the three kinds of answer, `ModelProvider`, `parse_output` and `consult` |
 | `phrases.py` | `PhraseProvider`: understands typed home commands by fixed rules |
+| `ollama.py` | `OllamaProvider`: asks a language model running on this computer |
+| `layered.py` | `LayeredProvider`: tries the phrases first, then the model, and checks what it says |
+| `honesty.py` | `make_honest`: removes claims that a model cannot have done or cannot know |
 | `scripted.py` | `ScriptedProvider`: follows a script, for tests |
 
 A provider's `respond(prompt)` returns one of these, or `None` to leave the message to Mavis's built-in replies:
@@ -413,16 +416,32 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 - **Always call a provider through `consult`.** It gives up after a time limit, and a late answer is thrown away.
 - **Every failure of the model is a `ModelError`,** which means there is no answer and nothing may be done. A bug in the provider's own code is raised as it is, so that it is noticed.
 
-**Fixed phrases, until there is a model.** `PhraseProvider` understands commands such as "turn on the kitchen light", "dim the lamp to 30", "is the door locked?" and "movie time". The names come from the home it is given, so a new device works without changing the rules.
+**Fixed phrases first.** `PhraseProvider` understands commands such as "turn on the kitchen light", "dim the lamp to 30", "is the door locked?" and "movie time". The names come from the home it is given, so a new device works without changing the rules.
 
 - **The whole message must be a command.** Every word has to be a verb it knows, a courtesy, or a word describing a device. "She said unlock the door" and "unlock the garage door" do nothing.
 - **It never does part of a request.** "Don't", "at nine", "when I get home", "all the lights" and "do this and that" each get an explanation instead of an action.
 - **A change is never made from a question.** "Bedtime?" gets a reply. "Can you turn on the lamp?" is a polite request, so it works.
 - **If several devices fit, it asks.** The answer may only name a device or give a number, so it cannot change the command.
 
-**Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
+**Then a language model, if you have set one up.** `LANGUAGE_MODEL` names a model in [Ollama](https://ollama.com), a free program that runs models on your own computer. Without it, Mavis uses only the phrases.
 
-**Is the model good enough?** `uv run python trials/score.py` asks a provider the 37 messages in `trials/phrases.json` and reports how many it got right, its speed and every wrong action. The fixed phrases score 21 with no wrong actions, so a model has to understand more than that without acting when it should not. It is a measurement, so it is not one of the automatic checks.
+```text
+message -> phrases ------------------------> answer        (at once)
+              | not recognised
+              v
+            model -> exact rules ----------> answer        (a second or two)
+```
+
+- **Common commands stay instant and exact.** They also keep working when the model is missing, slow or wrong.
+- **The model can only name what is in the home.** `OllamaProvider` builds its instructions and a list of allowed answers from the `Home` it is given, and Ollama makes the model choose from that list. It cannot invent a device.
+- **Exact rules have the last word on changes.** `reason_not_to_act` stops a change that the model suggests after a "don't", a "later", a question, a "no" to an offer, or something another person said. The rules look for certain words, so an unusual refusal can still get past them. A light can be switched back; the door cannot be unlocked without your typed "yes".
+- **Exact rules have the last word on claims too.** "I've turned that off for you" is only words. `make_honest` replaces a claim like that, and adds a note to anything else the model says about the home.
+- **An unlock still needs your "yes".** Everything the model suggests goes through the same safety rules as any other request.
+- **Nothing leaves the computer.** Mavis talks to Ollama at `127.0.0.1`, ignores any proxy, and refuses the names of models that Ollama runs on its own servers.
+
+To use another kind of model, write one class with a `name`, `respond` and `problem`, and choose it in `app.py`.
+
+**Is the model good enough?** `uv run python trials/score.py qwen3.5:4b` asks for the meaning of two sets of messages, and reports how many were right, the speed, the memory used and every wrong action. `practice.json` was used to improve Mavis, so only `unseen.json` is a fair score. It is a measurement, so it is not one of the automatic checks. The results are in the [language model trial](model-trial.md).
 
 ## 9. Tests
 

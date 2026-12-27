@@ -40,9 +40,10 @@ class Diagnostics:
         self._provider = provider
 
     def checks(self) -> tuple[Check, ...]:
-        """Check every part. Nothing here changes anything or uses the network."""
+        """Check every part. Nothing here changes anything or leaves this computer."""
         log_path = self._settings.log_path
         log_exists = log_path.is_file()
+        problem = self._provider.problem()
         enabled = {name: self._registry.configuration_for(name) for name in self._registry.names()}
         return (
             self._check_database(),
@@ -51,7 +52,7 @@ class Diagnostics:
                 Check(name.capitalize(), item.enabled, "on" if item.enabled else "turned off")
                 for name, item in enabled.items()
             ),
-            Check("Understanding", True, self._provider.name),
+            Check("Understanding", problem is None, problem or self._provider.name),
             # Optional, so its absence is not a problem.
             Check(
                 "Search by meaning",

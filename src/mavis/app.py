@@ -9,7 +9,7 @@ from mavis.config import Settings
 from mavis.database import Database
 from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
-from mavis.language import ModelProvider, PhraseProvider
+from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
 from mavis.orchestrator import Orchestrator
 
@@ -25,8 +25,9 @@ def create_orchestrator(
 ) -> Orchestrator:
     """Build an orchestrator around the configured database.
 
-    By default it controls a new simulated home and understands typed phrases. Tests replace
-    the home, provider, clock and IDs to make a conversation repeatable.
+    By default it controls a new simulated home and understands typed phrases, then asks the
+    language model in the settings, if there is one. Tests replace the home, provider, clock and
+    IDs to make a conversation repeatable.
     """
     simulator = simulator or HomeSimulator.with_default_fixture()
     database = Database(settings.database_path)
@@ -39,7 +40,7 @@ def create_orchestrator(
         policy.may_use_memories,
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
-    provider = provider or PhraseProvider(simulator.home, simulator.scenes)
+    provider = provider or _choose_provider(settings, simulator, model_timeout_seconds)
     return Orchestrator(
         actions,
         policy,
@@ -50,3 +51,17 @@ def create_orchestrator(
         clock=clock,
         model_timeout_seconds=model_timeout_seconds,
     )
+
+
+def _choose_provider(
+    settings: Settings, simulator: HomeSimulator, timeout_seconds: float
+) -> ModelProvider:
+    home, scenes = simulator.home, simulator.scenes
+    phrases = PhraseProvider(home, scenes)
+    if not settings.language_model:
+        return phrases
+    # Giving up slightly earlier than the orchestrator leaves time to fall back on the phrases.
+    model = OllamaProvider(
+        settings.language_model, home, scenes, timeout_seconds=0.9 * timeout_seconds
+    )
+    return LayeredProvider(phrases, model)

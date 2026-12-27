@@ -1,4 +1,4 @@
-"""Understands typed home commands by fixed rules, so Mavis is useful before it has a model.
+"""Understands typed home commands by fixed rules, so Mavis is useful without a model.
 
 The whole message must be a command. One that only contains a command, such as "she said unlock
 the door" or "unlock the door at nine", never leads to a change.
@@ -29,16 +29,36 @@ _WORDS_FOR_TYPE = {
     DeviceType.SENSOR: "sensor temperature motion",
 }
 
-_NEGATION = re.compile(r"\b(?:don't|dont|do not|never|no need to)\b")
+_NEGATION = re.compile(
+    r"\b(?:don't(?! mind)|dont(?! mind)|do not|didn't|shouldn't|mustn't|wouldn't|never|"
+    r"no need to|rather not|stop \w+ing)\b"
+)
+_LEAVE = re.compile(r"\bleave\b.*\b(?:on|off|alone|locked|unlocked|it|them)\b")
+_NUMBER_WORD = (
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|"
+    r"forty|forty five|fifty)"
+)
 _UNIT = r"(?:second|minute|hour|day|week|month|sec|min|hr)s?"
 _TIME = re.compile(
-    r"\b(?:if|when|whenever|unless|until|till|after|before|later|soon|tonight|tomorrow|noon|"
+    # "Check if the door is locked" is not a condition.
+    r"\b(?:(?<!check )(?<!see )(?<!know )if(?! you don'?t mind)|"
+    r"when|whenever|once|unless|until|till|after|before|later|soon|"
+    r"tonight|tomorrow|noon|sunset|sunrise|dusk|dawn|in a (?:bit|while|moment)|"
     r"midnight|next time|every (?:\w+day|day|night|morning|afternoon|evening|week|hour)|"
-    r"in the (?:morning|afternoon|evening)|(?:in|for) \d+$|"
+    rf"in the (?:morning|afternoon|evening)|(?:in|for) (?:\d+|{_NUMBER_WORD})$|"
     r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?|"
-    rf"(?:\d+|an?|half an|a few|a couple of) {_UNIT}|\d+(?::\d+)? *(?:am|pm)|at \d+:\d+)\b|"
+    rf"(?:\d+|{_NUMBER_WORD}|an?|half an|a few|a couple of) {_UNIT}|"
+    r"\d+(?::\d+)? *(?:am|pm)|at \d+:\d+)\b|"
     # "At 9" is a time, but "at 9%" and "at 35" are a brightness.
-    r"\bat [+-]?(?:[1-9]|1\d|2[0-4])(?!\d| *%| percent)"
+    r"\bat [+-]?(?:[1-9]|1\d|2[0-4])(?!\d| *%| percent)|"
+    r"\bby (?:[1-9]|1[0-2])(?!\d| *%| percent)|"
+    rf"\bat (?:about |around )?(?:half (?:past|\d|{_NUMBER_WORD})|(?:a )?quarter (?:past|to)|"
+    rf"{_NUMBER_WORD})\b(?! per ?cent)"
+)
+# "I already said" is the person insisting, so it is not something they heard from someone else.
+_INSISTS = re.compile(r"\bi (?:\w+ )?(?:said|told|asked)\b")
+_REPORTED = re.compile(
+    r"\b(?:said|says|saying|told|tells|asked|asks|texted|messaged|shouted|wrote|reckons|thinks)\b"
 )
 _SEVERAL = re.compile(r"\b(?:all|every|both|everything|each)\b")
 _JOIN = re.compile(r",? (?:and then|and|then) |, ")
@@ -47,7 +67,16 @@ _HOME_VERB = re.compile(
     r"\b(?:turn|switch|dim|brighten|lock|unlock)\b|^(?:set|put|change|start|apply|activate)\b"
 )
 _QUESTION = re.compile(r"(?:what|when|who|why|how|is|are|do|did|does|should)\b")
-_POLITE_REQUEST = re.compile(r"\b(?:can|could|will|would) you\b", re.IGNORECASE)
+_ADVICE = r"(?:recommend|suggest|advise|say|think|tell|explain)"
+_POLITE_REQUEST = re.compile(rf"\b(?:can|could|will|would) you\b(?! {_ADVICE}\b)", re.IGNORECASE)
+# How people begin a question, even without a question mark. "How about some light?" is a request.
+_ASKS = re.compile(
+    r"(?:what|when|where|who|why|how|is|are|did|does|should|do (?:i|you|we|they))\b(?! about\b)|"
+    rf"(?:can|could|will|would) you {_ADVICE}\b"
+)
+_AGREES = re.compile(r"(?:(?:ok|okay|yes|y|yeah|yep|sure|please|go ahead|go on|do it)\b[ ,.!]*)+")
+# "No, the bedroom one" is a correction, not a refusal.
+_DECLINES = re.compile(r"(?:actually |oh )?(?:no|nah|nope|not)\b(?!.*\b(?:one|instead|other)\b)")
 _SCENE_REQUEST = re.compile(r"(?:apply|start|activate|run|set|use|do|it's|turn on) (.+)")
 _NUMBER = r"(?P<number>[+-]?\d{1,9})(?: *%| percent)?"
 _X = r"(?P<target>.+?)"
@@ -74,6 +103,7 @@ _COMMANDS = tuple(
         ("set-power", rf"(?:turn|switch|put) {_X} (?P<power>on|off)"),
         ("set-lock-state", rf"(?P<lock>lock|unlock)(?: {_X})?"),
         ("read-state", rf"(?:is|are) {_X} (?:on|off|locked|unlocked)"),
+        ("read-state", rf"(?:check|see) (?:if|whether) {_X} (?:is|are) (?:on|off|locked|unlocked)"),
         ("read-state", rf"(?:what is|what's) (?:the )?(?:state|status|brightness) of {_X}"),
         ("read-state", rf"(?:check|how bright is|status of)(?: {_X})?"),
         ("read-state", rf"(?:is there )?(?:any )?(?P<sensor>motion){_IN_X}"),
@@ -84,6 +114,12 @@ _COMMANDS = tuple(
 _OPEN_OR_CLOSE = re.compile(
     r"(?:open|close|shut) (?P<asked>.+)|(?:is|are) (?P<seen>.+) (?:open|closed|shut)"
 )
+
+
+class UnknownDevice(Reply):
+    """The reply to a clear command for something these rules cannot match to a device."""
+
+    __slots__ = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,14 +177,17 @@ class PhraseProvider:
         message = clean(prompt.message)
         alone = self._understand(message)
         changes = isinstance(alone, ActionProposal) and alone.action != "read-state"
-        if changes and "?" in prompt.message and not _POLITE_REQUEST.search(prompt.message):
-            return Reply("Was that a question? To make it happen, leave out the question mark.")
+        if changes and "?" in prompt.message and (question := _only_asks(prompt.message)):
+            return question
         if isinstance(alone, ActionProposal) or not prompt.earlier:
             return alone
         # Start from the first question, and drop the oldest messages if they do not lead here.
         earlier = [clean(text) for text in prompt.earlier]
         attempts = (self._complete(earlier[start:], message) for start in range(len(earlier)))
         return next(filter(None, attempts), alone)
+
+    def problem(self) -> None:
+        """Fixed phrases always work."""
 
     def _understand(self, message: str) -> Output | None:
         """Answer one message, checking every reason not to act before proposing anything."""
@@ -159,10 +198,8 @@ class PhraseProvider:
         if not (command or scene_id or mentions_scene or _HOME_VERB.search(message)):
             return self._explain_doors(message)
 
-        if _NEGATION.search(message):
-            return Reply("Nothing was changed.")
-        if _TIME.search(message):
-            return Reply(NOT_LATER)
+        if reason := _refused_or_later(message):
+            return reason
         parts = _JOIN.split(message)
         if sum(_parse(part) is not None or part in self._scenes for part in parts) > 1:
             return Reply("One thing at a time, please. Nothing was changed.")
@@ -211,7 +248,7 @@ class PhraseProvider:
         matches = self._matches(command, devices)
         if not matches:
             names = _join_names([device.name for device in self._devices], "and") or "none"
-            return Reply(f'I cannot find "{command.target}". The devices are: {names}.')
+            return UnknownDevice(f'I cannot find "{command.target}". The devices are: {names}.')
         if len(matches) > 1:
             names = _join_names([device.name for device in matches], "or")
             return Clarification(f"Which one do you mean: {names}?")
@@ -255,6 +292,46 @@ class PhraseProvider:
         ):
             return Reply("I can lock, unlock or check the lock, but not open or close the door.")
         return None
+
+
+def agrees(text: str) -> bool:
+    """Whether a whole message only agrees, such as "ok" or "yes, go ahead"."""
+    return _AGREES.fullmatch(_normalise(text)) is not None
+
+
+def reason_not_to_act(prompt: Prompt) -> Reply | None:
+    """Return what to say if a change that a model suggests must not happen.
+
+    That is when a message says not to or means later, or when the last one declines an offer,
+    repeats somebody else or only asks a question.
+    """
+    message = clean(prompt.message)
+    if prompt.question and agrees(prompt.message):
+        # A plain yes to a question that was just asked settles whatever was said before it.
+        return None
+    if prompt.question and _DECLINES.match(message):
+        return Reply("OK, nothing was changed.")
+    for text in (*map(clean, prompt.earlier), message):
+        if reason := _refused_or_later(text):
+            return reason
+    if _REPORTED.search(_INSISTS.sub("", message)):
+        return Reply("Is that what you want too? If so, just ask me for it. Nothing was changed.")
+    return _only_asks(prompt.message)
+
+
+def _only_asks(text: str) -> Reply | None:
+    is_question = "?" in text and not _POLITE_REQUEST.search(text)
+    if is_question or _ASKS.match(clean(text)):
+        return Reply("Was that a question? To make it happen, leave out the question mark.")
+    return None
+
+
+def _refused_or_later(message: str) -> Reply | None:
+    if _NEGATION.search(message):
+        return Reply("Nothing was changed.")
+    if _TIME.search(message):
+        return Reply(NOT_LATER)
+    return Reply("Nothing was changed.") if _LEAVE.search(message) else None
 
 
 def _normalise(text: str) -> str:

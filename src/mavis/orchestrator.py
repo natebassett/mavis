@@ -27,6 +27,7 @@ from mavis.language import (
     ModelError,
     ModelProvider,
     Prompt,
+    agrees,
     clean,
     consult,
 )
@@ -51,6 +52,7 @@ _REPLIES = {
     IntentType.HELP: HELP,
 }
 _NOT_UNDERSTOOD = "I did not understand that. Say 'help' to see what I can do."
+_YES_OR_NO = "I did not understand that. Please say 'yes' or 'no'."
 _NOTHING_WAITING = "Nothing is waiting for a yes. I only wait two minutes, so please ask me again."
 _MODEL_FAILED = "I could not work that out, so nothing was changed. Say 'help' for what I can do."
 
@@ -64,7 +66,7 @@ _TO_RECALL = re.compile(
 )
 # A question, or a polite form of one: "yes?" or "can you confirm".
 _ASKS = re.compile(r"\?|\b(?:can|could|will|would) you\b", re.IGNORECASE)
-_YES = frozenset({"yes", "y", "yeah", "yep"})
+_BEGINS_WITH_YES = re.compile(r"(?:yes|yeah|yep)\b")
 _LONGEST_MESSAGE = 2000
 _MOST_SHOWN = 10
 # Enough to finish any question, without carrying an old conversation along.
@@ -157,7 +159,8 @@ class Orchestrator:
             return command(requester)
         permission = None if _ASKS.search(text) else self._permissions.get(message)
         # Without an action to approve, a "yes" may be the answer to the provider's question.
-        answers_provider = message in _YES and not waiting and self._question_for(requester)
+        is_yes = permission == self._approve
+        answers_provider = is_yes and not waiting and self._question_for(requester)
         if permission and not answers_provider:
             return permission(requester)
 
@@ -175,9 +178,13 @@ class Orchestrator:
 
     def _converse(self, text: str, intent: IntentType, requester: Requester) -> str:
         """Ask the provider what a message means, and fall back to the built-in replies."""
+        if self._waiting_for(requester) and (agrees(text) or _BEGINS_WITH_YES.match(clean(text))):
+            # "Sure" is too loose to approve something risky, but it is not a new subject either.
+            return _YES_OR_NO
         question = self._question_for(requester)
         earlier = question.earlier if question else ()
-        prompt = Prompt(text, earlier, self._related_memories(text, requester))
+        asked = question.text if question else ""
+        prompt = Prompt(text, earlier, self._related_memories(text, requester), asked)
         not_understood = _NOT_UNDERSTOOD
         try:
             output = consult(self._provider, prompt, self._model_timeout)
@@ -194,7 +201,7 @@ class Orchestrator:
             if question:
                 return f"I did not understand that. {question.text} Say 'cancel' to drop it."
             if self._waiting_for(requester):
-                return "I did not understand that. Please say 'yes' or 'no'."
+                return _YES_OR_NO
             return not_understood
 
         # The conversation has moved on, so a later "yes" must not approve the earlier action.

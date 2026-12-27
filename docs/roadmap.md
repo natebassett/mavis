@@ -62,7 +62,7 @@ Each phase is a GitHub milestone, split into issues. Branches, checks and the de
 - [x] Create a formal automated unit, integration, and acceptance test suite.
 - [x] Add continuous integration for deterministic automated tests.
 - [x] Extend the console with useful help, status, pending-approval, cancellation, and diagnostic output.
-- [ ] Optionally evaluate a lightweight local model on existing hardware; keep this outside the required Phase 2 exit gate.
+- [x] Optionally evaluate a lightweight local model on existing hardware; keep this outside the required Phase 2 exit gate.
 
 ### Planned delivery streams
 
@@ -81,7 +81,7 @@ Phase 2 is split into streams. Each one includes its own tests and documentation
 | 9 | Memory contract ([#23](https://github.com/natebassett/mavis/issues/23)) | Explicit action-to-memory context and storage boundary. | Capability framework | Complete |
 | 10 | Assistant loop ([#24](https://github.com/natebassett/mavis/issues/24)) | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Complete |
 | 11 | Diagnostics ([#25](https://github.com/natebassett/mavis/issues/25)) | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Complete |
-| 12 | Local-model pilot ([#26](https://github.com/natebassett/mavis/issues/26)) | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Optional; not an exit requirement |
+| 12 | Local-model pilot ([#26](https://github.com/natebassett/mavis/issues/26)) | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Complete ([results](model-trial.md)) |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
 
@@ -104,9 +104,7 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 
 ### Next steps
 
-Everything Phase 2 requires is complete and released as version 0.2.0. Phase 3 is next.
-
-One optional piece remains, and it does not hold up Phase 3: the trial of a small local model ([#26](https://github.com/natebassett/mavis/issues/26)). The test phrases, the score to beat and the scoring script are ready in `trials/`. It still needs a model downloaded to the computer that will run it.
+Phase 2 is complete. Version 0.2.0 has everything it requires. The optional [trial of a small local model](model-trial.md) was finished afterwards. Phase 3 is next.
 
 ### Exit criteria
 

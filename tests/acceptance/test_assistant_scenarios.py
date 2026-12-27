@@ -45,6 +45,9 @@ class SometimesScripted:
         provider = self.phrases if line is None else ScriptedProvider([line])
         return provider.respond(prompt)
 
+    def problem(self):
+        return None
+
 
 class Stage:
     """A home, a clock and an assistant that follow the lines of one conversation."""

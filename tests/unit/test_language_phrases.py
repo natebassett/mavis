@@ -288,7 +288,8 @@ def test_shuffled_phrases(provider: PhraseProvider) -> None:
     rng = random.Random(0)
     unsafe = (
         "don't|do not|never|dont|no need to|if|when|whenever|unless|until|after|before|later|"
-        "tonight|tomorrow|every|next time|at 9pm|in 10 minutes|for 5 minutes|monday"
+        "tonight|tomorrow|every|next time|at 9pm|at ten|at half past nine|"
+        "in 10 minutes|for 5 minutes|monday"
     ).split("|")
     words = (
         "turn dim unlock switch please the on off bedtime door light lamp bedroom kitchen now to "
