@@ -30,10 +30,16 @@ class SaveGate:
 
     def refusal(self, requester: Requester, would: str, *, verb: str = "save") -> str | None:
         """Return why this cannot be saved now. Ask first, so no question is asked in vain."""
-        if not self._policy.may_use_memories(requester):
-            return "Memories are private to the owner for now."
+        if reason := self.not_for(requester):
+            return reason
         if self._actions.stopped:
             return f"Emergency stop is on, so I did not {verb} that."
         if self._actions.dry_run:
             return f"Dry run: nothing saved. I would {would}"
         return None
+
+    def not_for(self, requester: Requester) -> str | None:
+        """Return why this person cannot keep or see anything personal here, or None if they can."""
+        if self._policy.may_keep_personal_data(requester):
+            return None
+        return "I only keep personal things for people who live here."

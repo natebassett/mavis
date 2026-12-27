@@ -104,7 +104,7 @@ class MemoryGate:
         if not granted or (memory_type is not None and not _allows(granted, memory_type)):
             raise MemoryAccessError("This part of Mavis was not given access to these memories.")
         if not self._may_use(requester):
-            raise MemoryAccessError("Memories are private to the owner for now.")
+            raise MemoryAccessError("I only keep personal things for people who live here.")
 
 
 def _allows(granted: frozenset[str], memory_type: str) -> bool:

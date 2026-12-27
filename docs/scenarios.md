@@ -396,7 +396,7 @@ you: what do you know about my sister?
 mavis: I remember:
     my sister is called Rosa
 stranger: what do you know about Rosa?
-mavis: Memories are private to the owner for now.
+mavis: I only keep personal things for people who live here.
 ```
 
 ### 30. A memory that sounds like a command is only a memory
