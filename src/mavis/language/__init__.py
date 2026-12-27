@@ -13,6 +13,7 @@ from mavis.language.contracts import (
     consult,
     parse_output,
 )
+from mavis.language.phrases import PhraseProvider
 from mavis.language.scripted import ScriptedProvider
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "ModelProvider",
     "ModelUnavailableError",
     "Output",
+    "PhraseProvider",
     "Prompt",
     "Reply",
     "ScriptedProvider",

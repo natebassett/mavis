@@ -31,7 +31,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
 | `actions/` | Judges, approves and runs every action | capabilities, home, clock, database |
-| `language/` | The language model contract, and what meets it | validation |
+| `language/` | The language model contract, and what meets it | validation, home |
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
 
@@ -380,6 +380,7 @@ Anyone may make Mavis do less. Only the owner may let it do more again.
 | File | Contents |
 | --- | --- |
 | `contracts.py` | `Prompt`, the three kinds of answer, `ModelProvider`, `parse_output` and `consult` |
+| `phrases.py` | `PhraseProvider`: understands typed home commands by fixed rules |
 | `scripted.py` | `ScriptedProvider`: follows a script, for tests |
 
 A provider's `respond(prompt)` returns one of these, or `None` to leave the message to Mavis's built-in replies:
@@ -393,6 +394,12 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 - **A model's answer is untrusted input.** `parse_output` accepts only JSON with exactly the expected fields. "Sure, I have unlocked the door!" is an error, not an action.
 - **Always call a provider through `consult`.** It gives up after a time limit, and a late answer is thrown away.
 - **Every failure is a `ModelError`,** which means there is no answer and nothing may be done.
+
+**Fixed phrases, until there is a model.** `PhraseProvider` understands commands such as "turn on the kitchen light", "dim the lamp to 30", "is the door locked?" and "movie time". The names come from the home it is given, so a new device works without changing the rules.
+
+- **The whole message must be a command.** Every word has to be a verb it knows, a courtesy, or a word describing a device. "She said unlock the door" and "unlock the garage door" do nothing.
+- **It never does part of a request.** "Don't", "at nine", "when I get home", "all the lights" and "do this and that" each get an explanation instead of an action.
+- **If several devices fit, it asks.** The answer may only name a device or give a number, so it cannot change the command.
 
 **Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
 
