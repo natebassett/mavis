@@ -8,7 +8,7 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-Phases 1 and 2 of 7 are complete. You can type to Mavis, and it controls a simulated house safely:
+Phases 1 and 2 of 7 are complete, and [Phase 3](docs/phase-3-plan.md) is planned. You can type to Mavis, and it controls a simulated house safely:
 
 ```text
 You: turn on the light
@@ -29,7 +29,7 @@ MAVIS: I will remember that: my sister is called Rosa
 - **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: personal routines, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: taught routines, reminders, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
@@ -48,7 +48,7 @@ The eventual home deployment will use a replaceable local model runtime. MAVIS w
 
 1. **MAVIS Kernel** — dependable architecture, storage, routing, and boundaries.
 2. **MAVIS Sandbox** — a safe conversation-to-action loop using simulated devices and a scripted provider, with an optional local-model trial.
-3. **MAVIS Mind** — editable memory, routines, preferences, planning data, and personal context.
+3. **MAVIS Mind** — editable memory, taught routines, habits, reminders, and preferences.
 4. **MAVIS Interfaces** — simulated contracts for voice, rooms, devices, displays, and integrations.
 5. **MAVIS Product** — dashboard/API, operations, backups, monitoring, update, and rollback workflows.
 6. **MAVIS Home** — deployment to real always-on hardware, local models, and home devices.
@@ -98,7 +98,7 @@ src/mavis/
   memory/          Memories, preferences and search
 tests/             Unit, integration and acceptance tests
 trials/            Measures how well a language model understands commands
-docs/              Code guide, scenarios, roadmap, ways of working, progress log
+docs/              Code guide, scenarios, roadmap, Phase 3 plan, ways of working, progress log
 ```
 
 The [code guide](docs/code-guide.md) explains how each part works and why.

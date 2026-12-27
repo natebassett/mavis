@@ -104,7 +104,7 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 
 ### Next steps
 
-Phase 2 is complete. Version 0.2.0 has everything it requires. The optional [trial of a small local model](model-trial.md) was finished afterwards. Phase 3 is next.
+Phase 2 is complete. Version 0.2.0 has everything it requires. The optional [trial of a small local model](model-trial.md) was finished afterwards. Phase 3 is [planned](phase-3-plan.md) and comes next.
 
 ### Exit criteria
 
@@ -127,23 +127,55 @@ Document the 20 text scenarios independently of the test count: they must exerci
 
 **Goal:** give MAVIS reliable, understandable personal context without relying on a physical deployment or a local LLM.
 
+The [Phase 3 plan](phase-3-plan.md) explains the decisions behind this scope.
+
 ### Scope
 
-- [ ] Create an editable memory model with source, confidence, retention, and correction history.
-- [ ] Build explicit preference and routine data structures.
-- [ ] Teach MAVIS by talking to it, for example "next time I say movie night, dim the lamp". It repeats the instruction back and saves it as an exact rule only after confirmation. This includes creating scenes, which are currently written in the code.
+- [ ] Keep private data out of synced folders, and upgrade the database safely.
+- [ ] Create an editable memory model with an owner, a source, an end date and a date of correction. There is no confidence score, because only confirmed facts are saved.
+- [ ] Teach MAVIS by talking to it, for example "next time I say film night, dim the lamp to 20". It repeats the instruction back and saves it as an exact rule only after confirmation. This includes creating scenes, which are currently written in the code.
 - [ ] Suggest routines from habits found in the audit trail ([#20](https://github.com/natebassett/mavis/issues/20)). A habit is only ever a suggestion; nothing runs by itself until it is accepted.
-- [ ] Add reminders, schedules, and planning data structures.
-- [ ] Add local document-ingestion and retrieval interfaces with test data.
-- [ ] Define MAVIS's personality and response rules as version-controlled configuration.
+- [ ] Add reminders, once or repeating, that only ever say something.
+- [ ] Add a short, typed list of preferences.
 - [ ] Give the user visibility and control over stored personal information.
+- [ ] Optionally, define MAVIS's manner as version-controlled configuration.
+- [ ] Optionally, search local documents without giving their text to the model.
+
+### Planned delivery streams
+
+Each stream is one issue with its own tests and documentation, and is merged before any stream that depends on it.
+
+| Order | Stream | Outcome | Needs | Priority | Status |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Keep private data out of synced folders ([#27](https://github.com/natebassett/mavis/issues/27)) | Database, backups and log leave the project folder, away from cloud sync. | - | Must | Planned |
+| 2 | Upgrade the database without losing anything ([#28](https://github.com/natebassett/mavis/issues/28)) | Numbered, all-or-nothing upgrades with a checked backup. | 1 | Must | Planned |
+| 3 | One place for whatever waits for a yes, and one gate for every save ([#29](https://github.com/natebassett/mavis/issues/29)) | One pending question, and one check of emergency stop and dry run for every save. | - | Must | Planned |
+| 4 | Understand "turn it off" straight after an action ([#30](https://github.com/natebassett/mavis/issues/30)) | "Turn it off" means the device just changed. | 3 | Must | Planned |
+| 5 | Record what chose each action: a phrase, a routine or the model ([#31](https://github.com/natebassett/mavis/issues/31)) | Each action says whether a phrase, a routine or the model chose it. | 2 | Must | Planned |
+| 6 | Record whose each memory is and where it came from ([#32](https://github.com/natebassett/mavis/issues/32)) | Each memory has a person, a source and an optional end date. | 2 | Must | Planned |
+| 7 | See, correct and forget memories by typing ([#33](https://github.com/natebassett/mavis/issues/33)) | List, correct and erase memories in conversation. | 3, 6 | Must | Planned |
+| 8 | Save scenes in the database ([#34](https://github.com/natebassett/mavis/issues/34)) | Scenes that can be added while Mavis runs. | 2, 5 | Must | Planned |
+| 9 | Teach a routine by typing ([#35](https://github.com/natebassett/mavis/issues/35)) | "Next time I say ..." saves an exact phrase and its steps. | 3, 8 | Must | Planned |
+| 10 | Remind me once ([#36](https://github.com/natebassett/mavis/issues/36)) | One-off reminders, on time or marked late. | 2, 3 | Must | Planned |
+| 11 | Suggest routines from habits ([#37](https://github.com/natebassett/mavis/issues/37)) | Offers a routine for changes often made together. | 5, 9 | Must | Planned |
+| 12 | Turn what the model worked out into an instant phrase ([#38](https://github.com/natebassett/mavis/issues/38)) | Saves a message the model understood, so it is instant next time. | 5, 9 | Should | Planned |
+| 13 | Remind me again and again ([#39](https://github.com/natebassett/mavis/issues/39)) | Daily, weekday and weekly reminders. | 10 | Should | Planned |
+| 14 | Preferences that change what Mavis does ([#40](https://github.com/natebassett/mavis/issues/40)) | A fixed list of settings, changed by typing. | 2, 3 | Should | Planned |
+| 15 | Tell the model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) | Fixes requests that depend on what is already on. | - | Should | Planned |
+| 16 | Keep Mavis's manner in one file ([#42](https://github.com/natebassett/mavis/issues/42)) | Greetings and tone in one version-controlled file. | - | Could | Planned |
+| 17 | Search my own documents ([#43](https://github.com/natebassett/mavis/issues/43)) | Finds passages in chosen text files. | 2, 3 | Could | Planned |
+| 18 | Prove Phase 3 and release 0.3.0 ([#44](https://github.com/natebassett/mavis/issues/44)) | Conversations that prove every exit criterion. | Every Must | Must | Planned |
 
 ### Exit criteria
 
-- A user can inspect, correct, and remove stored information, including taught rules and noticed habits.
-- Taught rules survive a change of language model and give the same result each time.
-- A taught rule passes the same permission and approval checks as any other request, and guests cannot create rules for the home.
+- A 0.2.0 database is upgraded without loss, and a failed upgrade changes nothing.
+- A user can inspect, correct, and remove stored information, including taught rules and noticed habits. Forgotten text is gone from every file MAVIS keeps.
+- Taught rules survive a restart and a change of language model, and always mean the same steps.
+- A taught rule passes the same permission and approval checks as any other request. Guests cannot create rules for the home, and the language model cannot start one.
+- Emergency stop and dry run block every kind of save.
+- Reminders appear on time or marked late, including after a restart and when the clocks change.
 - Context is drawn from explicit, traceable records rather than opaque or silent assumptions.
+- Every "must" scenario passes offline, with no language model.
 
 ---
 
@@ -159,7 +191,7 @@ Document the 20 text scenarios independently of the test count: they must exerci
 - [ ] Build Home Assistant/Matter integration boundaries and simulated implementations.
 - [ ] Add optional internet-search/page-reading interfaces, query privacy rules, and explicit offline/unavailable results, without a cloud-inference dependency.
 - [ ] Give MAVIS its own voice, using local speech software. It should not sound clearly male or female; check this with several listeners. Save its settings so the voice stays the same on new hardware, and do not copy a real person's voice.
-- [ ] Recognise who is speaking from voiceprints, with a confidence level. Treat an uncertain match as a guest. Memories must record whose they are first, so one person's are not shared with another.
+- [ ] Recognise who is speaking from voiceprints, with a confidence level. Treat an uncertain match as a guest. Phase 3 records whose each memory is, so one person's are not shared with another.
 - [ ] Protect voiceprints as sensitive data: made only with the person's permission, kept locally, and easy to delete.
 - [ ] Test wake and voice flows with synthetic events and recorded fixtures only where consented.
 
@@ -179,8 +211,8 @@ Document the 20 text scenarios independently of the test count: they must exerci
 
 - [ ] Create a private local API and administrative dashboard.
 - [ ] Add user roles, secret handling, settings validation, and permission management.
-- [ ] Add scheduling, health checks, structured audit logs, and diagnostics.
-- [ ] Add data migrations, export/delete controls, and backup/restore procedures.
+- [ ] Add health checks, structured audit logs, and diagnostics.
+- [ ] Add data export, a way to clear the record of actions, and managed backup/restore procedures, building on the database upgrades from Phase 3.
 - [ ] Add release packaging, configuration profiles, upgrade checks, and rollback procedures.
 - [ ] Version prompts, capability configurations, and future model configurations.
 
@@ -201,6 +233,7 @@ Document the 20 text scenarios independently of the test count: they must exerci
 - [ ] Deploy and tune a suitable local model through a supported runtime, building on any earlier local-model evaluation. No cloud inference is required.
 - [ ] Connect approved microphones, speakers, and real device adapters.
 - [ ] Integrate selected smart-home services and device protocols.
+- [ ] Change devices on a timer or when something happens, with separate permission and safe recovery. Phase 3 reminders only ever say something.
 - [ ] Tune latency, reliability, energy use, privacy controls, and recovery behaviour.
 - [ ] Establish a staged update process with model/configuration evaluation and rollback.
 
