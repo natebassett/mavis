@@ -139,7 +139,7 @@ The [Phase 3 plan](phase-3-plan.md) explains the decisions behind this scope.
 - [ ] Add a short, typed list of preferences.
 - [ ] Give the user visibility and control over stored personal information.
 - [ ] Optionally, define MAVIS's manner as version-controlled configuration.
-- [ ] Optionally, search local documents without giving their text to the model.
+- [x] Optionally, search local documents without giving their text to the model.
 
 ### Planned delivery streams
 
@@ -163,7 +163,7 @@ Each stream is one issue with its own tests and documentation, and is merged bef
 | 14 | Preferences that change what Mavis does ([#40](https://github.com/natebassett/mavis/issues/40)) | A fixed list of settings, changed by typing. | 2, 3 | Should | Complete |
 | 15 | Tell the model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) | Fixes requests that depend on what is already on. | - | Should | Planned |
 | 16 | Keep Mavis's manner in one file ([#42](https://github.com/natebassett/mavis/issues/42)) | Greetings and tone in one version-controlled file. | - | Could | Planned |
-| 17 | Search my own documents ([#43](https://github.com/natebassett/mavis/issues/43)) | Finds passages in chosen text files. | 2, 3 | Could | Planned |
+| 17 | Search my own documents ([#43](https://github.com/natebassett/mavis/issues/43)) | Finds passages in chosen text files. | 2, 3 | Could | Complete |
 | 18 | Prove Phase 3 and release 0.3.0 ([#44](https://github.com/natebassett/mavis/issues/44)) | Conversations that prove every exit criterion. | Every Must | Must | Planned |
 
 ### Exit criteria

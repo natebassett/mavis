@@ -34,6 +34,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
 | `reminders/` | Saves reminders | database, when |
 | `routines/` | Saves taught routines, turns them back into scenes, and finds habits | database, home, actions (the record), when |
+| `documents/` | Reads and searches the text files that a person chose | database |
 | `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking), when |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
@@ -107,7 +108,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
 | `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
-| `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `habits.py`, `records.py` | One subject each |
+| `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `habits.py`, `documents.py`, `records.py` | One subject each |
 | `lessons.py` | Reads what someone teaches as one phrase and its steps |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
@@ -235,6 +236,17 @@ To add one, add it to `Preference` with its check, then say in `conversation/pre
 ### `embeddings/`
 
 `LocalEmbedder` loads `all-MiniLM-L6-v2` from this computer the first time it is used. If the package or model is missing, `EmbeddingUnavailableError` says what to install. Only `python -m mavis.memory.embeddings` downloads anything. Any object with an `embed` method can replace it, which is how the tests avoid needing the model.
+
+### Searching documents
+
+`documents/` finds passages in the text files that a person chose. `reading.py` reads files, `index.py` keeps their words, and `results.py` makes them safe to show.
+
+- **Only what someone chose is read:** `.txt` and `.md` files of up to 2 MB, in a place they typed as a whole path and confirmed. Hidden files and links are left out, so nothing outside the place can be reached.
+- **A place that is too big is refused, never cut short.** Otherwise "I found nothing" could be wrong. The limits are at the top of `reading.py`.
+- **Every search first compares the size and time of each file,** and reads only what is new or changed. Files are read before the database is opened for writing, so a slow drive never delays a reminder.
+- **When a file or place goes, the word index is built again,** because SQLite's word search only marks words as deleted. That takes under a second for 2,000 files.
+- **The text of a document reaches nobody but the reader.** Each line is quoted with `>`, control characters are removed, and the language model never sees it.
+- **The search table is made when it is first needed.** A few copies of SQLite have no word search (FTS5). There, Mavis says so and everything else works.
 
 ## 4. Reminders and time
 
