@@ -11,6 +11,7 @@ from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.conversation import (
     Change,
+    DocumentTalk,
     HabitTalk,
     HomeTalk,
     JustNow,
@@ -27,6 +28,7 @@ from mavis.conversation import (
 from mavis.conversation.saving import ERASED_TEXT_WARNING
 from mavis.database import Database
 from mavis.diagnostics import Diagnostics
+from mavis.documents import DocumentIndex
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore, PreferenceStore
@@ -94,6 +96,7 @@ def create_orchestrator(
         reminders_work=lambda: reminders.is_working,
         clock=clock,
     )
+    document_talk = DocumentTalk(DocumentIndex(database), gate, waiting)
     just_changed: JustNow[Change] = JustNow(turns)
     home = HomeTalk(
         actions,
@@ -122,8 +125,9 @@ def create_orchestrator(
         home,
         records,
         reminders,
-        # "When I say dim, use 30" is a preference, and "forget routine film night" is no memory.
-        [preference_talk, routine_talk, habit_talk, memory_talk],
+        # What to search for can be about anything, so documents go first. "When I say dim, use
+        # 30" is a preference, and "forget routine film night" is no memory.
+        [document_talk, preference_talk, routine_talk, habit_talk, memory_talk],
         name_of=preference_talk.name_of,
         upkeep=upkeep,
     )
