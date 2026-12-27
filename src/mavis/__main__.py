@@ -48,7 +48,7 @@ def _talk(settings: Settings) -> None:
     refuse_to_start_without(settings)
     with only_user_of(settings.database_path):
         configure_logging(settings)
-        mavis = create_orchestrator(settings)
+        mavis = create_orchestrator(settings, warn_on_start=print)
         run_console(
             partial(mavis.process, requester=CONSOLE_USER),
             Announcer(partial(mavis.announcements, CONSOLE_USER), mavis.report_announcements),

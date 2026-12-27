@@ -7,7 +7,9 @@ from collections.abc import Callable
 from mavis.actions import ActionService, SafetyPolicy
 from mavis.capabilities import Requester
 
-_TRACES = "Some erased text may still be in my files. I will try to clear it at every start."
+ERASED_TEXT_WARNING = (
+    "Some erased text may still be in my files. I will try to clear it at every start."
+)
 
 
 class SaveGate:
@@ -38,7 +40,7 @@ class SaveGate:
         if refusal := self.refusal(requester, would, verb=verb):
             return refusal
         reply = act()
-        return f"{reply}\n{_TRACES}" if self._has_traces() else reply
+        return f"{reply}\n{ERASED_TEXT_WARNING}" if self._has_traces() else reply
 
     def refusal(self, requester: Requester, would: str, *, verb: str = "save") -> str | None:
         """Return why this cannot be saved now. Ask first, so no question is asked in vain."""

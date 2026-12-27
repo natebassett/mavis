@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, tzinfo
 
 from mavis.actions import ActionService, AuditTrail, SafetyPolicy
@@ -21,6 +22,7 @@ from mavis.conversation import (
     Turns,
     WaitingPlace,
 )
+from mavis.conversation.saving import ERASED_TEXT_WARNING
 from mavis.database import Database
 from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
@@ -41,12 +43,14 @@ def create_orchestrator(
     new_id: IdSource = random_id,
     zone: tzinfo | None = None,
     model_timeout_seconds: float = 30,
+    warn_on_start: Callable[[str], None] | None = None,
 ) -> Orchestrator:
     """Build an orchestrator around the configured database.
 
     By default it controls a new simulated home and understands typed phrases, then asks the
     language model in the settings, if there is one. Tests replace the home, provider, clock, IDs
     and time zone, which is otherwise this computer's, to make a conversation repeatable.
+    ``warn_on_start`` is given a sentence if something private could not be erased.
     """
 
     def today() -> date:
@@ -57,6 +61,8 @@ def create_orchestrator(
     store = MemoryStore(database, clock=clock, zone=zone)
     upkeep = DailyUpkeep(today, store.erase_ended, lambda: database.tidy(clock()))
     upkeep()
+    if warn_on_start is not None and database.has_traces():
+        warn_on_start(ERASED_TEXT_WARNING)
     policy = SafetyPolicy(simulator.home)
     audit = AuditTrail(database)
     routines = RoutineStore(database, simulator.home, clock=clock)
