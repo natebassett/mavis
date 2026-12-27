@@ -502,7 +502,6 @@ dependencies = [
 
 [package.optional-dependencies]
 semantic = [
-    { name = "numpy" },
     { name = "sentence-transformers" },
 ]
 
@@ -515,7 +514,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "numpy", marker = "extra == 'semantic'", specifier = ">=2.4.6" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=5.5.1" },
 ]
