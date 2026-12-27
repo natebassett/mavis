@@ -72,7 +72,7 @@ Phase 2 is split into streams. Each one includes its own tests and documentation
 | ---: | --- | --- | --- | --- |
 | 1 | Capability framework ([#4](https://github.com/natebassett/mavis/issues/4)) | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
 | 2 | Test harness ([#5](https://github.com/natebassett/mavis/issues/5)) | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
-| 3 | Digital home ([#6](https://github.com/natebassett/mavis/issues/6)) | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | In progress |
+| 3 | Digital home ([#6](https://github.com/natebassett/mavis/issues/6)) | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | Complete |
 | 4 | Action lifecycle ([#18](https://github.com/natebassett/mavis/issues/18)) | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
 | 5 | Safety policy ([#19](https://github.com/natebassett/mavis/issues/19)) | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
 | 6 | Audit events ([#20](https://github.com/natebassett/mavis/issues/20)) | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
@@ -99,8 +99,8 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 - [x] **2a.4** — Add device action rules and typed validation failures.
 - [x] **2a.5** — Expose the simulator through the MAVIS capability framework.
 - [x] **2a.6** — Add validated, multi-device simulated scenes.
-- [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
-- [ ] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
+- [x] **2a.7** — Complete digital-home integration and acceptance scenarios.
+- [x] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
 
 ### Next steps
 
