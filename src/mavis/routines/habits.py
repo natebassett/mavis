@@ -94,8 +94,12 @@ class Habits:
             if row["answer"] != Answer.NONE or now - at < _AGAIN_AFTER:
                 known.append(set(json.loads(row["steps"])))
 
-        for habit in find_habits(self._changes_by(member_id, now), today):
-            if habit.steps[-1] != _to_text(just_done) or _is_like_any(habit.steps, known):
+        changes = tuple(self._changes_by(member_id, now))
+        for habit in find_habits(changes, today):
+            is_completed_now = (
+                habit.steps[-1] == _to_text(just_done) and habit.last_at == changes[-1].at
+            )
+            if not is_completed_now or _is_like_any(habit.steps, known):
                 continue
             commands = tuple(map(_to_command, habit.steps))
             try:
@@ -156,7 +160,7 @@ class Habits:
             if len(event.steps) == 1 and event.steps[0]["action"] in _LOOKED_AT:
                 step = event.steps[0]
                 command = DeviceCommand(step["target"], step["action"], step["parameters"])
-                yield Change(to_local(event.at, self._zone), _to_text(command))
+                yield Change(event.at, self._day(event.at), _to_text(command))
 
     def _day(self, moment: datetime) -> date:
         return to_local(moment, self._zone).date()

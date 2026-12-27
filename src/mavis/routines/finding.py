@@ -25,7 +25,8 @@ MIN_PERCENT = 70
 class Change:
     """One change somebody asked for."""
 
-    at: datetime  # naive local time
+    at: datetime
+    day: date  # the local day, because clocks can be put back in the middle of one
     step: str  # what was done, as text that is equal when the same thing was asked for
 
 
@@ -36,6 +37,7 @@ class Habit:
     steps: tuple[str, ...]
     days: int  # how many different days they happened together
     chances: int  # how many days the first of them happened at all
+    last_at: datetime  # when they were last completed
 
 
 def find_habits(changes: Iterable[Change], today: date) -> tuple[Habit, ...]:
@@ -52,29 +54,30 @@ def find_habits(changes: Iterable[Change], today: date) -> tuple[Habit, ...]:
     """
     oldest = today - timedelta(days=LOOK_BACK_DAYS - 1)
     recent = sorted(
-        (change for change in changes if oldest <= change.at.date() <= today),
+        (change for change in changes if oldest <= change.day <= today),
         key=lambda change: change.at,
     )
     step_days: defaultdict[str, set[date]] = defaultdict(set)
     run_days: defaultdict[tuple[str, ...], set[date]] = defaultdict(set)
+    completed: dict[tuple[str, ...], datetime] = {}
     for index, first in enumerate(recent):
         # A run belongs to the day it starts on, even if it passes midnight.
-        day = first.at.date()
-        step_days[first.step].add(day)
+        step_days[first.step].add(first.day)
         later = [
-            change.step
+            change
             for change in recent[index + 1 : index + 1 + MAX_LATER_CHANGES]
             if change.at - first.at <= WINDOW
         ]
         # combinations() keeps the order, and allows other changes to come in between.
         for size in range(MIN_STEPS - 1, MAX_STEPS):
             for rest in combinations(later, size):
-                steps = (first.step, *rest)
+                steps = (first.step, *(change.step for change in rest))
                 if len(set(steps)) == len(steps):
-                    run_days[steps].add(day)
+                    run_days[steps].add(first.day)
+                    completed[steps] = max(completed.get(steps, rest[-1].at), rest[-1].at)
 
     habits = [
-        Habit(steps, len(days), len(step_days[steps[0]]))
+        Habit(steps, len(days), len(step_days[steps[0]]), completed[steps])
         for steps, days in run_days.items()
         if len(days) >= MIN_DAYS and len(days) * 100 >= len(step_days[steps[0]]) * MIN_PERCENT
     ]

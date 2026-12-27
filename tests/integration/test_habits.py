@@ -1,5 +1,8 @@
 """Habits are learned only from the one who asked for it, and only ever lead to a question."""
 
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from tests.support.talk import GUEST, MEMBER, OWNER, STRANGER, Talk
@@ -190,3 +193,47 @@ def test_a_longer_habit_is_not_cut_short(talk):
 
     assert "Shall I" not in live(talk, 1, longer[:2])
     assert "then turn on the Bedroom Light. Shall I" in talk(longer[2])
+
+
+def test_only_a_habit_that_was_just_completed_is_offered(talk):
+    live(talk, 4)
+    talk(ON)
+
+    assert "Shall I" not in live(talk, 1, (THEN,))
+    assert "On 5 of the last 28 days" in live(talk, 1)
+
+
+@pytest.mark.parametrize("message", ["forget my habits", "stop learning my habits"])
+def test_an_open_offer_goes_when_habits_are_erased_or_stopped(talk, message):
+    talk(ON)
+    live(talk, 4)
+
+    assert "Shall I" not in talk(message)
+
+    assert talk("yes").startswith("Nothing is waiting for a yes.")
+    assert talk("no") == "There is nothing to cancel."
+    assert "(you said" not in talk("habits")
+
+
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_an_answer_is_not_saved_in_a_dry_run(talk, answer):
+    talk(ON)
+    live(talk, 4)
+    talk("dry run")
+
+    assert talk(answer).startswith("Dry run: nothing changed.")
+    assert "(you have not said)" in talk("habits")
+
+
+def test_a_habit_is_noticed_while_the_clocks_go_back(talk):
+    talk.start(ZoneInfo("Europe/London"))
+    talk.clock.now = datetime(2026, 10, 21, tzinfo=UTC)
+    talk(ON)
+
+    for day in (22, 23, 24, 25):
+        # On the last day, 01:59 in London is followed by 01:00.
+        for time, message in (((0, 59), FIRST), ((1, 1), THEN)):
+            talk.clock.now = datetime(2026, 10, day, *time, tzinfo=UTC)
+            reply = talk(message)
+
+    assert "On 4 of the last 28 days" in reply

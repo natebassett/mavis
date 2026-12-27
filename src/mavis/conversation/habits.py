@@ -103,12 +103,24 @@ class HabitTalk(Topic):
         return self._waiting.ask(question, requester)
 
     def _accept(self, suggestion: Suggestion, requester: Requester) -> str:
-        self._habits.answer(requester.known_member_id, suggestion, Answer.YES)
-        return self._ask_for_phrase(suggestion.commands, requester)
+        def accept() -> str:
+            self._habits.answer(requester.known_member_id, suggestion, Answer.YES)
+            return self._ask_for_phrase(suggestion.commands, requester)
+
+        return self._gate.save(requester, "make that a routine.", accept)
 
     def _decline(self, suggestion: Suggestion, requester: Requester) -> str:
-        self._habits.answer(requester.known_member_id, suggestion, Answer.NO)
-        return "OK, I will not suggest that again."
+        def decline() -> str:
+            self._habits.answer(requester.known_member_id, suggestion, Answer.NO)
+            return "OK, I will not suggest that again."
+
+        return self._gate.save(requester, "never suggest that again.", decline)
+
+    def _withdraw_offer(self, requester: Requester) -> None:
+        """Take back an open offer, because it came from what is no longer looked at."""
+        question = self._waiting.question_for(requester)
+        if question and question.is_offer:
+            self._waiting.close()
 
     def _start(self, requester: Requester) -> str:
         if not self._policy.may_teach(requester):
@@ -124,11 +136,13 @@ class HabitTalk(Topic):
         """Stop at once, even in an emergency stop or a dry run."""
         if reason := self._gate.not_for(requester):
             return reason
+        self._withdraw_offer(requester)
         self._habits.switch(requester.known_member_id, False)
         return "OK, I no longer look at your habits."
 
     def _erase(self, requester: Requester) -> str:
         def erase() -> str:
+            self._withdraw_offer(requester)
             self._habits.erase(requester.known_member_id)
             return (
                 "I have erased what I suggested and what you said to it. I will never look at "
