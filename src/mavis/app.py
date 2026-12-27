@@ -104,7 +104,7 @@ def create_orchestrator(
         preference_talk.dim_level_of,
         model_timeout_seconds=model_timeout_seconds,
     )
-    routine_talk = RoutineTalk(routines, phrases, policy, gate, waiting, home.propose)
+    routine_talk = RoutineTalk(routines, phrases, policy, gate, waiting, just_changed, home.propose)
     habit_talk = HabitTalk(
         Habits(database, audit, routines, clock=clock, zone=zone),
         policy,

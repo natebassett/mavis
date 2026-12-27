@@ -8,6 +8,8 @@ from functools import partial
 
 from mavis.actions import SafetyPolicy
 from mavis.capabilities import Requester, Source
+from mavis.conversation.home import Change
+from mavis.conversation.just_now import JustNow
 from mavis.conversation.lessons import (
     BAD_PHRASE,
     HOW_TO_TEACH,
@@ -24,10 +26,18 @@ from mavis.language import ActionProposal, PhraseProvider, agrees, clean
 from mavis.routines import Routine, RoutineStore
 
 _NOT_YOURS = "Only the owner can teach or change routines, and only by typing."
+_NOTHING_TO_KEEP = (
+    "There is nothing to save. Say that straight after I change something, in the words you used."
+)
 _BROKEN = "this no longer works, because something in it is missing or different"
 
 _WHENEVER = r"(?:if|when|whenever|(?:the )?next time|(?:every|each|any) ?time) i (?:say|type)"
 _TEACH = re.compile(rf"(?:from now on,? )?{_WHENEVER},? (?P<lesson>.+)")
+_THAT = r"(?:that|this|it)"
+_KEEP = re.compile(
+    rf"(?:always )?do (?:{_THAT}|the same) {_WHENEVER}(?: {_THAT})?|"
+    rf"{_WHENEVER} {_THAT},? (?:always )?do (?:{_THAT}|the same)"
+)
 # People also say the steps first, but then nothing shows where the phrase ends.
 _STEPS_FIRST = re.compile(rf"(?P<steps>.+?),? {_WHENEVER}\b.*")
 _REMOVE = re.compile(
@@ -52,6 +62,7 @@ class RoutineTalk(Topic):
         policy: SafetyPolicy,
         gate: SaveGate,
         waiting: WaitingPlace,
+        just_changed: JustNow[Change],
         start: Callable[[ActionProposal, Requester], str],
     ) -> None:
         """Set up the topic. ``start`` passes on the proposal to run a routine."""
@@ -61,6 +72,7 @@ class RoutineTalk(Topic):
         self._policy = policy
         self._gate = gate
         self._waiting = waiting
+        self._just_changed = just_changed
         self._start = start
         self._reserved: frozenset[str] = frozenset()
         self._topics: tuple[Topic, ...] = ()
@@ -85,6 +97,8 @@ class RoutineTalk(Topic):
                 ActionProposal("home", "apply-scene", parameters, Source.ROUTINE), requester
             )
         message = clean(text)
+        if _KEEP.fullmatch(message):
+            return self._keep(requester)
         if match := _TEACH.fullmatch(message):
             return self._teach(match["lesson"], requester)
         match = _STEPS_FIRST.fullmatch(message)
@@ -128,10 +142,39 @@ class RoutineTalk(Topic):
             return str(error)
         return self._read_back(phrase, commands, requester)
 
-    def ask_for_phrase(self, commands: Sequence[DeviceCommand], requester: Requester) -> str:
-        """Ask what to call these changes, and then go on as if they had been taught."""
+    def _keep(self, requester: Requester) -> str:
+        """Make the words that a language model has just understood into a phrase."""
+        if not self._policy.may_teach(requester):
+            return _NOT_YOURS
+        change = self._just_changed.get(requester)
+        if change is None:
+            return _NOTHING_TO_KEEP
+        if change.action.request.source is not Source.MODEL:
+            return "I already know those words, so there is nothing to save."
+        phrase = clean(change.said)
+        if not change.said:
+            reason = "That took more than one message."
+        elif not is_phrase(phrase):
+            reason = BAD_PHRASE
+        elif self._is_taken(phrase):
+            reason = f'"{phrase}" already means something to me.'
+        else:
+            return self._read_back(phrase, change.commands, requester)
+        return self.ask_for_phrase(change.commands, requester, reason)
+
+    def ask_for_phrase(
+        self, commands: Sequence[DeviceCommand], requester: Requester, reason: str = ""
+    ) -> str:
+        """Ask what to call these changes, and then go on as if they had been taught.
+
+        ``reason`` says why the words that were used will not do.
+        """
+        try:
+            self._routines.checked(commands)
+        except DigitalHomeError as error:
+            return str(error)
         question = Question(
-            text="What should the phrase be?",
+            text=f"{reason} What should the phrase be?".lstrip(),
             asked=requester,
             words=partial(self._name, commands),
         )
