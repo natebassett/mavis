@@ -560,9 +560,28 @@ stranger: when I say goodnight, turn off the lamp
 mavis: Only the owner can teach or change routines, and only by typing.
 ```
 
+### 39. Words the language model understood become instant
+
+```text
+* the model answers {"type": "action", "capability": "home", "action": "set-power", "parameters": {"device_id": "living-room-lamp", "power": true}}
+you: it's too dark in here
+mavis: Turned on the Living Room Lamp.
+you: do that whenever I say that
+mavis: Whenever you say "it's too dark in here", I will:
+    1. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "it's too dark in here" to start it.
+you: turn off the living room lamp
+mavis: Turned off the Living Room Lamp.
+* the model is down
+you: it's too dark in here
+mavis: The routine is set. Changed: Living Room Lamp.
+```
+
 ## Habits
 
-### 39. A habit is only ever a question
+### 40. A habit is only ever a question
 
 ```text
 you: learn my habits
@@ -604,7 +623,7 @@ mavis: I have erased what I suggested and what you said to it. I will never look
 
 ## Following what was said
 
-### 40. "It" is the device that was just changed
+### 41. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light

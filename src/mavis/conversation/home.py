@@ -22,6 +22,8 @@ class Change:
     """What one message changed, for whatever else may refer to it."""
 
     action: Action
+    # The whole request, or nothing if it took more than one message.
+    said: str = ""
 
     @property
     def commands(self) -> tuple[DeviceCommand, ...]:
@@ -88,7 +90,7 @@ class HomeTalk:
         if output is None:
             return None
         if isinstance(output, ActionProposal):
-            return self.propose(output, requester)
+            return self.propose(output, requester, said="" if earlier else text)
         notice = self._waiting.move_on(requester)
         if isinstance(output, Clarification):
             exchange = (*earlier, text)[-_LONGEST_EXCHANGE:]
@@ -97,7 +99,7 @@ class HomeTalk:
             return notice + self._waiting.ask(question, requester)
         return notice + output.text
 
-    def propose(self, proposal: ActionProposal, requester: Requester) -> str:
+    def propose(self, proposal: ActionProposal, requester: Requester, *, said: str = "") -> str:
         """Pass on a proposal. Only the action service decides whether it happens."""
         # The conversation has moved on, so a later "yes" must not approve the earlier action.
         notice = self._waiting.move_on(requester)
@@ -110,13 +112,13 @@ class HomeTalk:
         )
         if action.stage is Stage.WAITING:
             return notice + self._ask_to_approve(action, requester)
-        self._note_change(action, requester)
+        self._note_change(action, requester, said)
         return notice + action.message
 
-    def _note_change(self, action: Action, requester: Requester) -> None:
+    def _note_change(self, action: Action, requester: Requester, said: str = "") -> None:
         """Let this and the next message refer to a change, if it was made."""
         if action.stage is Stage.SUCCEEDED and action.changes_state:
-            self._just_changed.set(Change(action), requester)
+            self._just_changed.set(Change(action, said), requester)
 
     def _ask_to_approve(self, action: Action, requester: Requester) -> str:
         request_id = action.request.request_id

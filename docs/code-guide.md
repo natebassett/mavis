@@ -395,7 +395,7 @@ A scene cannot contain `read-state`, or the same action twice for one device.
 - **Only the fixed phrases read a lesson, never the language model.** The same lesson then always means the same thing, and works with the model switched off.
 - **A lesson has exactly one reading, or it is refused with the reason.** Without quotes, the phrase may end after any of the first six words, so every split is tried. If two of them work, Mavis asks for quotes instead of guessing.
 - **A phrase that already means something is refused.** `_is_taken` checks exact commands, the `about` words of every topic, greetings and the like, home commands, and words that could answer a question, such as "the kitchen one". The same check runs whenever a routine is started. If a newer version of Mavis has learned the phrase, the built-in meaning wins and the reply says so.
-- **A taught phrase is looked up before the language model is asked,** so it is instant.
+- **A taught phrase is looked up before the language model is asked,** so it is instant. "Do that whenever I say that", straight after the model understood something, teaches those words. Until the "yes", they are only held in memory by `JustNow`.
 - **Using one allows nothing new.** It goes through `HomeTalk.propose` like every other proposal, so the safety policy judges each step for whoever is asking.
 
 ### Learning from habits
