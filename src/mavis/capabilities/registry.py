@@ -69,13 +69,6 @@ class CapabilityRegistry:
         self._capabilities[name] = capability
         self._configurations[name] = configuration
 
-    def unregister(self, name: str) -> None:
-        """Remove a capability and its configuration from this runtime."""
-        normalised_name = self._normalise_name(name)
-        self.get(normalised_name)
-        del self._capabilities[normalised_name]
-        del self._configurations[normalised_name]
-
     def get(self, name: str) -> Capability:
         """Return a named capability or raise a domain-specific lookup error."""
         normalised_name = self._normalise_name(name)

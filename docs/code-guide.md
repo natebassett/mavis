@@ -85,14 +85,14 @@ message -> orchestrator -> language provider -> proposed action
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
 
-1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history, waiting and status. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop".
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history, waiting and status. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit.
 2. **Memories,** if the intent is remember or recall. "Remember when we met?" is a question, so it is looked up instead of saved.
 3. **The language provider,** which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
-4. **Built-in replies** for greetings, help and status, if the provider has no answer or fails.
+4. **Built-in replies** for greetings, goodbyes, help and status, if the provider has no answer or fails.
 
-**Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door.
+**Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door. After any other message, Mavis asks for the approval again, so a "yes" always answers the last thing asked.
 
-**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light".
+**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light". Only the person who was asked can answer, within two minutes, and nobody else sees the question.
 
 ### `diagnostics.py`
 
@@ -376,15 +376,15 @@ Low and medium risk go straight from planned to running. An action can also end 
 
 Every stage of every action is added to the `action_events` table: when, who and how they were identified, the steps and their risk, and the reason. `explain(request_id)` turns that into a few plain sentences, and `recent()` lists how the latest requests ended.
 
-- **`running` is saved before the action runs.** If it cannot be saved, the action does not happen.
+- **`running` is saved before the action runs.** If it cannot be saved, the action does not happen. If only the result cannot be saved, the action has happened, so Mavis reports it and says it was not recorded.
 - **Nothing in the code changes or deletes an event.**
-- **What the user typed is never saved,** only the action it led to.
+- **What the user typed is never saved,** only the action it led to. An impossible request is saved as "something I cannot do" with the kind of problem, because its details could be anything a model wrote.
 
 ### Emergency stop and dry run
 
 | | Emergency stop | Dry run |
 | --- | --- | --- |
-| Effect | Refuses every change and cancels anything waiting | Says what would happen, without doing it |
+| Effect | Refuses every change, saves no memories and cancels anything waiting | Says what would happen, without doing or saving it |
 | Reading | Still works | Still works |
 | Who can start it | Anyone | Anyone |
 | Who can end it | The owner, not by voice | The owner, not by voice |
@@ -411,12 +411,13 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 
 - **A model's answer is untrusted input.** `parse_output` accepts only JSON with exactly the expected fields. "Sure, I have unlocked the door!" is an error, not an action.
 - **Always call a provider through `consult`.** It gives up after a time limit, and a late answer is thrown away.
-- **Every failure is a `ModelError`,** which means there is no answer and nothing may be done.
+- **Every failure of the model is a `ModelError`,** which means there is no answer and nothing may be done. A bug in the provider's own code is raised as it is, so that it is noticed.
 
 **Fixed phrases, until there is a model.** `PhraseProvider` understands commands such as "turn on the kitchen light", "dim the lamp to 30", "is the door locked?" and "movie time". The names come from the home it is given, so a new device works without changing the rules.
 
 - **The whole message must be a command.** Every word has to be a verb it knows, a courtesy, or a word describing a device. "She said unlock the door" and "unlock the garage door" do nothing.
 - **It never does part of a request.** "Don't", "at nine", "when I get home", "all the lights" and "do this and that" each get an explanation instead of an action.
+- **A change is never made from a question.** "Bedtime?" gets a reply. "Can you turn on the lamp?" is a polite request, so it works.
 - **If several devices fit, it asks.** The answer may only name a device or give a number, so it cannot change the command.
 
 **Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.

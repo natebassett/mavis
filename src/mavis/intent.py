@@ -43,11 +43,13 @@ _KEYWORDS = {
     ),
 }
 
-# Matches a whole keyword, unless "don't", "do not" or "never" comes straight before it.
+# "Don't remember this" and "I can't remember" are not requests to remember.
+_NOT_NEGATED = "".join(
+    rf"(?<!\b{word} )"
+    for word in ("don't", "dont", "do not", "never", "can't", "cant", "cannot", "didn't")
+)
 _PATTERNS = {
-    intent: re.compile(
-        rf"(?<!\bdon't )(?<!\bdont )(?<!\bdo not )(?<!\bnever )\b(?:{'|'.join(keywords)})\b"
-    )
+    intent: re.compile(rf"{_NOT_NEGATED}\b(?:{'|'.join(keywords)})\b")
     for intent, keywords in _KEYWORDS.items()
 }
 

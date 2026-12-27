@@ -57,14 +57,12 @@ class DigitalHomeFixtureTests(unittest.TestCase):
     def test_home_and_fixture_look_up_objects_by_canonical_id(self) -> None:
         fixture = create_default_fixture()
         home = fixture.home
-        self.assertIs(home.rooms[0], home.room_by_id(" KITCHEN "))
         self.assertIs(home.devices[0], home.device_by_id(" KITCHEN-MAIN-LIGHT "))
         self.assertIs(
             fixture.initial_states["kitchen-main-light"],
             fixture.state_for(" KITCHEN-MAIN-LIGHT "),
         )
         self.assertIs(fixture.scenes[0], fixture.scene_for(" MOVIE-TIME "))
-        self.assertIsNone(home.room_by_id("absent"))
         self.assertIsNone(home.device_by_id("absent"))
         self.assertIsNone(fixture.scene_for("absent"))
 

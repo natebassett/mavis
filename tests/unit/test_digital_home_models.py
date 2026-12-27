@@ -49,7 +49,7 @@ class DigitalHomeModelTests(unittest.TestCase):
 
         self.assertEqual("mavis-home", home.home_id)
         self.assertEqual("MAVIS Home", home.name)
-        self.assertEqual(self.kitchen, home.room_by_id(" KITCHEN "))
+        self.assertEqual((self.kitchen,), home.rooms)
         self.assertEqual(
             self.kitchen_light,
             home.device_by_id("kitchen-main-light"),

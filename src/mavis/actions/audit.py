@@ -34,6 +34,10 @@ class AuditTrail:
 
     def record(self, action: Action, by: Requester) -> None:
         """Save the stage an action has reached."""
+        message = action.message
+        if not action.steps and action.result is not None and action.stage is Stage.REFUSED:
+            # The full message can repeat text that a model made up, or copied from the user.
+            message = f"That was not possible ({action.result.error_code.replace('_', ' ')})."
         steps = [
             {
                 "action": step.action,
@@ -53,7 +57,7 @@ class AuditTrail:
                     action.at.isoformat(),
                     action.stage,
                     action.summary,
-                    action.message,
+                    message,
                     # Anything unusual a future capability uses is saved as text, not refused.
                     json.dumps(steps, default=str),
                     by.member_id,

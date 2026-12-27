@@ -14,11 +14,10 @@ from mavis.home.errors import (
     InvalidSceneError,
     InvalidStateChangeError,
     UnknownDeviceError,
-    UnknownRoomError,
     UnknownSceneError,
 )
 from mavis.home.fixtures import DigitalHomeFixture, create_default_fixture
-from mavis.home.models import Device, DeviceAction, DeviceState, Home, Room
+from mavis.home.models import Device, DeviceAction, DeviceState, Home
 from mavis.home.rules import DeviceActionRules, DeviceCommand
 from mavis.home.scenes import Scene
 from mavis.validation import as_tuple, freeze_mapping, set_fields
@@ -182,31 +181,10 @@ class HomeSimulator:
 
         return device
 
-    def room_for(self, room_id: str) -> Room:
-        """Return room metadata or raise a simulator-specific lookup error."""
-        try:
-            room = self.home.room_by_id(room_id)
-        except InvalidHomeModelError as error:
-            raise UnknownRoomError(f"Unknown room: {room_id!r}.") from error
-
-        if room is None:
-            raise UnknownRoomError(f"Unknown room: {room_id!r}.")
-
-        return room
-
     def state_for(self, device_id: str) -> DeviceState:
         """Return the current immutable state snapshot for one known device."""
         device = self.device_for(device_id)
         return self._states[device.device_id]
-
-    def states_for_room(self, room_id: str) -> tuple[DeviceState, ...]:
-        """Return current state snapshots in deterministic home-device order."""
-        room = self.room_for(room_id)
-        return tuple(
-            self._states[device.device_id]
-            for device in self.home.devices
-            if device.room_id == room.room_id
-        )
 
     def snapshot(self) -> Mapping[str, DeviceState]:
         """Return an immutable copy of every current simulator state."""

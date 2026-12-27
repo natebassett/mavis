@@ -14,7 +14,6 @@ from mavis.home.errors import (
     InvalidStateChangeError,
     UnknownDeviceError,
     UnknownHomeActionError,
-    UnknownRoomError,
     UnknownSceneError,
     UnsupportedDeviceActionError,
 )
@@ -68,7 +67,6 @@ __all__ = [
     "StateTransition",
     "UnknownDeviceError",
     "UnknownHomeActionError",
-    "UnknownRoomError",
     "UnknownSceneError",
     "UnsupportedDeviceActionError",
     "create_default_fixture",

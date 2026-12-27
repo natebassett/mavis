@@ -46,7 +46,11 @@ class Action:
     @property
     def summary(self) -> str:
         """The steps in words, such as "turn off the Bedroom Light and lock the Front Door"."""
-        *others, last = [step.summary for step in self.steps] or [
-            self.request.action.replace("-", " ")
-        ]
+        if not self.steps:
+            # The name of a refused action is whatever a model chose to write, so leave it out.
+            was_refused = self.result is not None
+            return (
+                "do something I cannot do" if was_refused else self.request.action.replace("-", " ")
+            )
+        *others, last = [step.summary for step in self.steps]
         return f"{', '.join(others)} and {last}" if others else last

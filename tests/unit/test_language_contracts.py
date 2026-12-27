@@ -89,6 +89,31 @@ def test_errors_and_an_empty_script_reach_the_caller():
     assert provider.prompts == [HELLO] * 4
 
 
+@pytest.mark.parametrize(
+    "parameters",
+    ["[" * 100_000, '{"a":' * 495 + "1" + "}" * 495, '{"a": [[[[[[1]]]]]]}', '{"a": 1, "a": 2}'],
+    ids=["unfinished", "very deep", "deep", "repeated"],
+)
+def test_unusual_json_is_refused_and_not_raised_as_something_else(parameters):
+    raw = f'{{"type": "action", "capability": "home", "action": "x", "parameters": {parameters}}}'
+    with pytest.raises(InvalidModelOutputError):
+        parse_output(raw)
+
+
+@pytest.mark.parametrize("error", [ConnectionError, TimeoutError])
+def test_a_lost_connection_means_the_model_is_unavailable(error):
+    class Offline:
+        name = "offline"
+
+        def respond(self, prompt):
+            raise error("secret address")
+
+    with pytest.raises(ModelUnavailableError) as raised:
+        consult(Offline(), Prompt("hello"), 5)
+
+    assert "secret" not in str(raised.value)
+
+
 def test_a_proposal_cannot_be_changed_after_it_is_checked():
     parameters = {"device_id": "bedroom-light", "power": False}
     proposal = ActionProposal("home", "set-power", parameters)

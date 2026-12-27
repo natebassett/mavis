@@ -152,13 +152,11 @@ class CapabilityFrameworkTests(unittest.TestCase):
         with self.assertRaises(CapabilityNotFoundError):
             registry.get("missing")
 
-    def test_registry_uses_canonical_names_for_lookup_and_removal(self) -> None:
+    def test_registry_uses_canonical_names_for_lookup(self) -> None:
         registry = CapabilityRegistry([EchoCapability()])
 
         self.assertIsInstance(registry.get(" ECHO "), EchoCapability)
-        registry.unregister(" ECHO ")
-
-        self.assertEqual((), registry.names())
+        self.assertEqual(("echo",), registry.names())
 
     def test_disabled_capability_returns_a_rejected_result(self) -> None:
         registry = CapabilityRegistry()

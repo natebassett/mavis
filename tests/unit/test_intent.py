@@ -42,6 +42,8 @@ def test_keywords_inside_other_words_do_not_match(text):
         "dont remember this",
         "please do not remember that",
         "never save this",
+        "I can't remember my password",
+        "I cannot remember that",
     ],
 )
 def test_negated_instructions_do_not_match(text):

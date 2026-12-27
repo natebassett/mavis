@@ -21,10 +21,6 @@ class DeviceUnavailableError(HomeSimulationError):
     """Raised when a device does not respond."""
 
 
-class UnknownRoomError(HomeSimulationError, LookupError):
-    """Raised when simulator state is requested for an unknown room."""
-
-
 class InvalidStateChangeError(HomeSimulationError, ValueError):
     """Raised when a requested state change cannot form a valid snapshot."""
 

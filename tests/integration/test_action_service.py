@@ -294,6 +294,31 @@ def test_nothing_runs_if_it_cannot_be_recorded(house):
     assert not house.lamp_is_on
 
 
+def test_a_result_that_cannot_be_recorded_is_still_reported(house):
+    def fail_at_the_end(action, by):
+        if action.stage is Stage.SUCCEEDED:
+            raise OSError("disk full")
+
+    with patch.object(house.audit, "record", side_effect=fail_at_the_end):
+        action = house.lamp_on()
+
+    assert house.lamp_is_on
+    assert action.stage is Stage.SUCCEEDED
+    assert action.message == "Turned on the Living Room Lamp. I could not record the result."
+
+
+def test_made_up_text_in_an_impossible_request_is_not_recorded(house):
+    secret = "the-safe-code-is-4921"
+    house.ask("set-power", device_id=secret, power=True)
+    house.ask(secret, device_id=LAMP)
+    house.service.submit(secret, "set-power", {secret: "x" * 5000}, OWNER)
+
+    for event in house.audit.recent():
+        assert event.stage is Stage.REFUSED
+        assert "4921" not in repr(house.audit.events_for(event.request_id))
+        assert "asked me to do something I cannot do" in house.audit.explain(event.request_id)
+
+
 def test_limits_hold_even_if_they_cannot_be_recorded(house):
     with patch.object(house.audit, "record", side_effect=OSError("disk full")):
         for change in (

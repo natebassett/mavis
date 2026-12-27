@@ -146,7 +146,6 @@ class Home:
     rooms: tuple[Room, ...] = field(default_factory=tuple)
     members: tuple[HouseholdMember, ...] = field(default_factory=tuple)
     devices: tuple[Device, ...] = field(default_factory=tuple)
-    _rooms_by_id: Mapping[str, Room] = field(init=False, repr=False, compare=False)
     _devices_by_id: Mapping[str, Device] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -169,18 +168,16 @@ class Home:
         if not all(isinstance(device, Device) for device in devices):
             raise InvalidHomeModelError("devices must contain Device values.")
 
-        rooms_by_id = {room.room_id: room for room in rooms}
+        room_ids = {room.room_id for room in rooms}
         devices_by_id = {device.device_id: device for device in devices}
-        if len(rooms_by_id) != len(rooms):
+        if len(room_ids) != len(rooms):
             raise InvalidHomeModelError("rooms must not contain duplicate IDs.")
         if len({member.member_id for member in members}) != len(members):
             raise InvalidHomeModelError("members must not contain duplicate IDs.")
         if len(devices_by_id) != len(devices):
             raise InvalidHomeModelError("devices must not contain duplicate IDs.")
 
-        unknown_room_ids = {
-            device.room_id for device in devices if device.room_id not in rooms_by_id
-        }
+        unknown_room_ids = {device.room_id for device in devices} - room_ids
 
         if unknown_room_ids:
             unknown_rooms = ", ".join(sorted(unknown_room_ids))
@@ -193,14 +190,7 @@ class Home:
             rooms=rooms,
             members=members,
             devices=devices,
-            _rooms_by_id=MappingProxyType(rooms_by_id),
             _devices_by_id=MappingProxyType(devices_by_id),
-        )
-
-    def room_by_id(self, room_id: str) -> Room | None:
-        """Return a room by ID if it exists."""
-        return self._rooms_by_id.get(
-            normalise_identifier(room_id, "room_id", InvalidHomeModelError)
         )
 
     def role_of(self, requester: Requester) -> HouseholdRole:
