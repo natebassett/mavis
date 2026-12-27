@@ -26,6 +26,7 @@ Before continuing Phase 2, the project was reviewed and reorganised.
 - **The model is downloaded only on purpose,** never while Mavis is running.
 - **Recognising who is speaking moved from long-term research to Phase 4.** It personalises replies but does not prove identity, because a recording or copied voice could fool it. High-risk actions will always need a second check.
 - **Mavis will have its own gender-neutral voice,** chosen in Phase 4.
+- **Mavis learns by saving memories and rules, not by retraining the model.** What it learns can be read, corrected and deleted, and it is kept when the model changes. Teaching and habit suggestions are planned for Phase 3.
 
 ### 10 September to 7 October 2026: digital home
 

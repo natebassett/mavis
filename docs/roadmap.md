@@ -132,6 +132,8 @@ Document the 20 text scenarios independently of the test count: they must exerci
 
 - [ ] Create an editable memory model with source, confidence, retention, and correction history.
 - [ ] Build explicit preference and routine data structures.
+- [ ] Teach MAVIS by talking to it, for example "next time I say movie night, dim the lamp". It repeats the instruction back and saves it as an exact rule only after confirmation. This includes creating scenes, which are currently written in the code.
+- [ ] Suggest routines from habits found in the audit trail ([#20](https://github.com/natebassett/mavis/issues/20)). A habit is only ever a suggestion; nothing runs by itself until it is accepted.
 - [ ] Add reminders, schedules, and planning data structures.
 - [ ] Add local document-ingestion and retrieval interfaces with test data.
 - [ ] Define MAVIS's personality and response rules as version-controlled configuration.
@@ -139,7 +141,9 @@ Document the 20 text scenarios independently of the test count: they must exerci
 
 ### Exit criteria
 
-- A user can inspect, correct, and remove stored information.
+- A user can inspect, correct, and remove stored information, including taught rules and noticed habits.
+- Taught rules survive a change of language model and give the same result each time.
+- A taught rule passes the same permission and approval checks as any other request, and guests cannot create rules for the home.
 - Context is drawn from explicit, traceable records rather than opaque or silent assumptions.
 
 ---
