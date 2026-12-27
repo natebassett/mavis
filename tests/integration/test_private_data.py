@@ -53,7 +53,9 @@ def test_moving_takes_the_database_and_log_and_leaves_nothing_behind(monkeypatch
 
     assert read(folders.database_path) == ["I like tea"]
     assert folders.log_path.read_text() == "old log"
-    assert not folders.old_database_path.parent.exists()
+    assert [file.name for file in folders.old_database_path.parent.iterdir()] == [
+        "mavis.sqlite3.lock"
+    ]
     assert str(folders.database_path) in capsys.readouterr().out
 
     run(monkeypatch, "--move-data")
@@ -83,6 +85,47 @@ def test_an_interrupted_move_can_be_finished(monkeypatch, folders):
 
     assert not folders.old_database_path.exists()
     assert read(folders.database_path) == ["I like tea"]
+
+
+def test_databases_that_differ_only_after_a_zero_character_are_both_kept(monkeypatch, folders):
+    folders.old_database_path.unlink()
+    write(folders.old_database_path, "tea\0green")
+    write(folders.database_path, "tea\0black")
+
+    with pytest.raises(SystemExit, match="two different databases"):
+        run(monkeypatch, "--move-data")
+
+    assert read(folders.old_database_path) == ["tea\0green"]
+
+
+def test_the_old_file_cannot_be_opened_by_another_mavis_until_it_has_gone(monkeypatch, folders):
+    def remove(old):
+        with pytest.raises(DatabaseInUseError), only_user_of(old):
+            pass
+        return []
+
+    monkeypatch.setattr(mavis.database.moving, "_remove", remove)
+
+    run(monkeypatch, "--move-data")
+
+
+@pytest.mark.parametrize("name", ["missing.sqlite3", "unrelated.sqlite3", "private"])
+def test_a_wrong_file_is_refused_and_left_alone(monkeypatch, folders, tmp_path, name):
+    folders.old_database_path.unlink()
+    path = tmp_path / name
+    if name == "unrelated.sqlite3":
+        with closing(sqlite3.connect(path)) as connection:
+            connection.execute("CREATE TABLE photos (id)")
+    if name == "private":
+        path = folders.database_path.with_name("mavis.sqlite3.moving")
+        write(path, "a recovered copy")
+
+    with pytest.raises(SystemExit) as stopped:
+        run(monkeypatch, "--move-data", str(path))
+
+    assert str(path) in str(stopped.value)
+    assert path.exists() is (name != "missing.sqlite3")
+    assert not folders.database_path.exists()
 
 
 def test_a_half_written_copy_is_replaced(monkeypatch, folders):
@@ -136,6 +179,13 @@ def test_moving_waits_until_the_old_setting_is_gone(monkeypatch, folders):
         run(monkeypatch, "--move-data")
 
     assert folders.old_database_path.exists()
+
+
+def test_mavis_does_not_start_while_there_are_two_databases(monkeypatch, folders):
+    write(folders.database_path, "newer")
+
+    with pytest.raises(SystemExit, match="There are two databases"):
+        run(monkeypatch)
 
 
 def test_mavis_does_not_start_empty_while_its_data_is_waiting(monkeypatch, folders):

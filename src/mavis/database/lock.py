@@ -29,11 +29,6 @@ class DatabaseInUseError(StartupError):
     """Raised when another Mavis is already using the database."""
 
 
-def lock_file_for(database_path: Path) -> Path:
-    """Return the empty file whose lock stands for the database."""
-    return database_path.with_name(f"{database_path.name}.lock")
-
-
 @contextmanager
 def only_user_of(database_path: Path) -> Iterator[None]:
     """Hold the database until the block ends, so that no other Mavis can use it.
@@ -44,7 +39,8 @@ def only_user_of(database_path: Path) -> Iterator[None]:
     Raises:
         DatabaseInUseError: Another Mavis has it.
     """
-    path = lock_file_for(database_path)
+    # An empty file stands for the database, because locking the real one would stop SQLite.
+    path = database_path.with_name(f"{database_path.name}.lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("ab") as file:
         try:

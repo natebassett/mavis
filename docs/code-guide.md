@@ -149,7 +149,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 
 **Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
 
-**Mavis will not start empty by mistake.** If the private folder has no database but the project still does, starting stops and says how to move it.
+**Mavis will not start without your data by mistake.** While an old database is still in the project, starting stops and says how to move it.
 
 ### `memories.py`
 
