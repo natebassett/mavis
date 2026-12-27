@@ -22,7 +22,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `config.py` | Reads settings | |
 | `logs.py` | Sets up the log file | config |
 | `console.py` | Typed conversation loop | |
-| `orchestrator.py` | Decides how to answer | intent, memory |
+| `orchestrator.py` | Holds the conversation | intent, language, actions, memory |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
 | `database.py` | Opens the SQLite file and creates its tables | |
@@ -37,9 +37,15 @@ Each package's `__init__.py` lists its public names, so other code imports from 
 
 Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes or memories.
 
-**What runs today.** `mavis` starts the console. Mavis answers everyday messages, and saves and finds memories. The digital home and its safety rules work and are tested, but typing cannot reach them yet ([#24](https://github.com/natebassett/mavis/issues/24)).
+**From a message to a result.** Whatever proposes an action, including a language model, never runs it.
 
-**Where it is heading.** A message will become a proposed action. The action will be previewed, checked against the safety rules, approved if needed, and only then sent to a capability. Whatever proposes an action, including a language model, never runs it directly.
+```text
+message -> orchestrator -> language provider -> proposed action
+                                                      |
+  reply <- audit trail <- capability <- approval <- safety policy <- preview
+```
+
+[Conversations Mavis must get right](scenarios.md) shows this working, and every conversation there is a test.
 
 ## 2. Starting up and talking
 
@@ -49,7 +55,7 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 
 ### `app.py`
 
-`create_orchestrator(settings)` builds every part and connects them. It is the only place that knows about all of them, so swapping one means changing one line here.
+`create_orchestrator(settings)` builds every part and connects them. It is the only place that knows about all of them, so swapping one, such as the language provider, means changing one line here.
 
 ### `config.py`
 
@@ -76,11 +82,16 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 
 ### `orchestrator.py`
 
-`Orchestrator.process(text, requester)` turns one message from one person into one reply. The intent decides what kind of message it is:
+`Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
 
-- **Remember** saves the words after "remember that", exactly as typed.
-- **Recall** looks up the topic. "Remember when we met?" is a question, so it looks that up instead of saving it.
-- **Anything else** gets a fixed reply, and an unknown message is told about `help`.
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, why, history and waiting. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop".
+2. **Memories,** if the intent is remember or recall. "Remember when we met?" is a question, so it is looked up instead of saved.
+3. **The language provider,** which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
+4. **Built-in replies** for greetings, help and status, if the provider has no answer or fails.
+
+**Only one thing waits for an answer at a time.** Anything new from the provider cancels an action that is waiting for approval, and says so. Otherwise a "yes" to a later question could unlock the door.
+
+**A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light".
 
 ### `intent.py`
 
@@ -409,7 +420,7 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 | --- | --- |
 | `tests/unit/` | One module on its own, including every error case |
 | `tests/integration/` | The registry, home capability and simulator together |
-| `tests/acceptance/` | Complete scenarios, such as an evening of scenes |
+| `tests/acceptance/` | Complete scenarios, including every conversation in [scenarios.md](scenarios.md) |
 | `tests/support/` | Simple fake capabilities |
 
 Tests never use the internet, a real model, or your `data/` and `logs/` folders. Memory tests use a temporary database and a fake model.

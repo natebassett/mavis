@@ -2,21 +2,46 @@
 
 from __future__ import annotations
 
-from mavis.actions import SafetyPolicy
+from mavis.actions import ActionService, AuditTrail, SafetyPolicy
+from mavis.capabilities import CapabilityRegistry
+from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.database import Database
-from mavis.home import HomeSimulator
+from mavis.home import HomeCapability, HomeSimulator
+from mavis.language import ModelProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
 from mavis.orchestrator import Orchestrator
 
 
-def create_orchestrator(settings: Settings) -> Orchestrator:
-    """Build an orchestrator around the simulated home and the configured database."""
-    simulator = HomeSimulator.with_default_fixture()
+def create_orchestrator(
+    settings: Settings,
+    *,
+    simulator: HomeSimulator | None = None,
+    provider: ModelProvider | None = None,
+    clock: Clock = system_clock,
+    new_id: IdSource = random_id,
+    model_timeout_seconds: float = 30,
+) -> Orchestrator:
+    """Build an orchestrator around the configured database.
+
+    By default it controls a new simulated home and understands typed phrases. Tests replace
+    the home, provider, clock and IDs to make a conversation repeatable.
+    """
+    simulator = simulator or HomeSimulator.with_default_fixture()
+    database = Database(settings.database_path)
     policy = SafetyPolicy(simulator.home)
+    audit = AuditTrail(database)
+    registry = CapabilityRegistry([HomeCapability(simulator)], clock=clock)
     memories = MemoryGate(
-        MemoryStore(Database(settings.database_path)),
+        MemoryStore(database),
         MemoryGrant(read=ALL_TYPES, write=frozenset({"general"})),
         policy.may_use_memories,
     )
-    return Orchestrator(memories)
+    return Orchestrator(
+        ActionService(registry, policy, audit, clock=clock, new_id=new_id),
+        policy,
+        audit,
+        memories,
+        provider or PhraseProvider(simulator.home, simulator.scenes),
+        model_timeout_seconds=model_timeout_seconds,
+    )

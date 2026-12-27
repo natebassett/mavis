@@ -18,6 +18,7 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 | [#21](https://github.com/natebassett/mavis/issues/21) | The simulated home can be reset, and its devices can be broken on purpose |
 | [#23](https://github.com/natebassett/mavis/issues/23) | Memories are reached only through a gate that checks what is asking and who |
 | [#17](https://github.com/natebassett/mavis/issues/17) | Typing to Mavis gives real answers, and saves and finds memories |
+| [#24](https://github.com/natebassett/mavis/issues/24) | Typed requests are understood, checked, approved, run and explained. [29 conversations](scenarios.md) prove it, offline |
 
 **Decisions**
 
@@ -25,6 +26,8 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 - **Unlocking always needs approval, and a voice cannot give it.** A recording could copy a voice.
 - **Reading locks and sensors is for the household only.** They can show whether anyone is home.
 - **Approval lasts two minutes, works once, and covers only the steps that were shown.**
+- **Fixed phrases come before a language model.** Mavis is useful now, and the safety rules are tested without a model's guesses.
+- **Only one thing waits for an answer at a time,** so a "yes" cannot be meant for something else.
 - **Memories are private to the owner** until each memory records whose it is, in Phase 3.
 - **Anyone can stop Mavis; only the owner can start it again.**
 - **Someone is known only at 0.8 confidence or above.** The number is a starting point, to be checked with real voices in Phase 4.

@@ -52,7 +52,8 @@ class SafetyPolicy:
             return Decision(Verdict.REFUSE, risk, reason)
         if risk is RiskLevel.HIGH:
             return Decision(Verdict.CONFIRM, risk, f"It is high risk to {riskiest.summary}.")
-        return Decision(Verdict.ALLOW, risk, f"The risk is {risk.name.lower()}.")
+        reason = f"The risk is {risk.name.lower()}, so I did not need to ask."
+        return Decision(Verdict.ALLOW, risk, reason)
 
     def decide_approval(self, approver: Requester, steps: Sequence[PlannedStep]) -> Decision:
         """Judge whether this person may approve the steps."""
@@ -63,7 +64,7 @@ class SafetyPolicy:
         if approver.method is IdentificationMethod.VOICE:
             reason = "A voice alone cannot approve this. Please type it or use your phone."
             return Decision(Verdict.REFUSE, decision.risk, reason)
-        return Decision(Verdict.ALLOW, decision.risk, "Approved.")
+        return Decision(Verdict.ALLOW, decision.risk, "The answer was yes.")
 
     def may_use_memories(self, requester: Requester) -> bool:
         """Whether this person may read or add memories.
@@ -71,6 +72,10 @@ class SafetyPolicy:
         Memories do not yet say whose they are, so only the owner may.
         """
         return self._home.role_of(requester) is HouseholdRole.OWNER
+
+    def may_see_records(self, requester: Requester) -> bool:
+        """Whether this person may ask what Mavis has done, which can show who was home."""
+        return self._home.role_of(requester) is not HouseholdRole.GUEST
 
     def may_lift_limits(self, requester: Requester) -> bool:
         """Whether this person may end an emergency stop or a dry run."""

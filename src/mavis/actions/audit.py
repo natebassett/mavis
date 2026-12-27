@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import pairwise
 from typing import Any
 
 from mavis.actions.contracts import Action, Stage
@@ -73,22 +74,25 @@ class AuditTrail:
             limit,
         )
 
-    def explain(self, request_id: str) -> str | None:
-        """Tell the story of one request in plain English, or return None if there is none."""
+    def explain(self, request_id: str, reader: Requester | None = None) -> str | None:
+        """Tell the story of one request in plain English, or return None if there is none.
+
+        ``reader`` is who will read it, so that Mavis can call them "you".
+        """
         events = self.events_for(request_id)
         if not events:
             return None
         first = events[0]
         asked = first.at.astimezone()
-        who = _describe(first.by)
+        who = _describe(first.by, reader)
         lines = [
             f"{who[0].upper()}{who[1:]} asked me to {first.summary} "
             f"at {asked:%H:%M} on {asked.day} {asked:%B %Y}."
         ]
-        for event in events:
-            if event.stage is Stage.PLANNED:
+        for before, event in pairwise(events):
+            if event.message == before.message:
                 continue
-            by = "" if event.by == first.by else f", by {_describe(event.by)}"
+            by = "" if event.by == first.by else f", by {_describe(event.by, reader)}"
             stage = event.stage.replace("-", " ").capitalize()
             lines.append(f"{event.at.astimezone():%H:%M:%S} {stage}{by}: {event.message}")
         return "\n".join(lines)
@@ -110,8 +114,10 @@ class AuditTrail:
             )
 
 
-def _describe(person: Requester) -> str:
+def _describe(person: Requester, reader: Requester | None) -> str:
     """Name a person as far as Mavis was sure of them."""
-    if person.known_member_id is None:
+    member_id = person.known_member_id
+    if member_id is None:
         return "someone I could not identify"
-    return f"{person.known_member_id} ({person.method})"
+    is_reader = reader is not None and member_id == reader.known_member_id
+    return f"{'you' if is_reader else member_id} ({person.method})"

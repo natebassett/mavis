@@ -192,7 +192,9 @@ class ActionService:
     def _note(self, name: str, requester: Requester, stage: Stage, message: str) -> Action:
         """Treat a change to the service itself as an action, so it is recorded like one."""
         request = self._new_request("mavis", name, {}, requester)
-        return self._move(Action(request, stage, message, self._clock()), stage, message)
+        planned = Action(request, Stage.PLANNED, "Planned.", self._clock())
+        self._move(planned, Stage.PLANNED, "Planned.")
+        return self._move(planned, stage, message)
 
     def _new_request(
         self, capability: str, action: str, parameters: Mapping[str, Any], requester: Requester
