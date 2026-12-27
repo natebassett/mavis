@@ -13,6 +13,7 @@ from mavis.when import (
     find_end_date,
     find_when,
     next_time,
+    split_when,
     to_local,
     to_utc,
 )
@@ -296,3 +297,21 @@ def test_an_unambiguous_wall_time_round_trips_through_utc(zone):
 def test_day_descriptions_spell_out_the_date_and_include_a_different_year(day, description):
     """Days other than today and tomorrow include the date."""
     assert describe_day(day, date(2025, 12, 30)) == description
+
+
+@pytest.mark.parametrize("text", ["on 31/03 at 8pm", "03/04/2027 at 8pm", "by 3-4-27 at 8pm"])
+def test_a_date_in_numbers_is_asked_for_in_words(text):
+    with pytest.raises(UnclearTimeError, match="write the date in words"):
+        split_when(text)
+    with pytest.raises(UnclearTimeError, match="write the date in words"):
+        find_end_date("the house is empty until 31/03", NOW.date())
+
+
+@pytest.mark.parametrize("text", ["add 1/2 a cup", "open 24/7", "flat 3-4", "call 12-34-56-78"])
+def test_other_numbers_are_ordinary_words(text):
+    assert split_when(text) == (text, ())
+
+
+def test_a_date_that_does_not_end_a_memory_is_part_of_it():
+    assert find_end_date("I was born on 12/05/1990", NOW.date()) is None
+    assert find_end_date("the pass is valid until 2027-05-12", NOW.date())
