@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -21,6 +23,8 @@ from mavis.capabilities import (
     Requester,
 )
 from mavis.clock import Clock, IdSource, random_id, system_clock
+
+logger = logging.getLogger(__name__)
 
 # A "yes" long after the question might be about something else.
 APPROVAL_LIFETIME = timedelta(minutes=2)
@@ -61,7 +65,9 @@ class ActionService:
         """
         request = self._new_request(capability, action, parameters, requester)
         preview = self._preview(request)
-        planned = Action(request, Stage.PLANNED, "Planned.", self._clock(), preview.steps)
+        planned = Action(
+            request, Stage.PLANNED, "Planned.", self._clock(), preview.steps, result=preview.refusal
+        )
         self._move(planned, Stage.PLANNED, "Planned.")
         if preview.refusal is not None:
             return self._finish(planned, preview.refusal)
@@ -172,14 +178,16 @@ class ActionService:
             # Recorded as failed, then raised so that a bug is not hidden.
             self._move(running, Stage.FAILED, "An unexpected error stopped this action.")
             raise
-        return self._finish(running, result)
+        try:
+            return self._finish(running, result)
+        except (sqlite3.Error, OSError) as error:
+            # It has already happened, so say so. The record still shows that it started.
+            logger.error("%s while recording a result.", type(error).__name__)
+            message = f"{result.message} I could not record the result."
+            return replace(running, stage=_stage_for(result), message=message, result=result)
 
     def _finish(self, action: Action, result: CapabilityResult) -> Action:
-        stage = {
-            CapabilityStatus.SUCCEEDED: Stage.SUCCEEDED,
-            CapabilityStatus.FAILED: Stage.FAILED,
-        }.get(result.status, Stage.REFUSED)
-        return self._move(replace(action, result=result), stage, result.message)
+        return self._move(replace(action, result=result), _stage_for(result), result.message)
 
     def _move(
         self, action: Action, stage: Stage, message: str, by: Requester | None = None
@@ -220,6 +228,14 @@ class ActionService:
             if action.request.request_id == request_id:
                 return action
         raise ActionNotWaitingError(f"No action {request_id!r} is waiting for an answer.")
+
+
+def _stage_for(result: CapabilityResult) -> Stage:
+    """Return the final stage a result leads to."""
+    return {
+        CapabilityStatus.SUCCEEDED: Stage.SUCCEEDED,
+        CapabilityStatus.FAILED: Stage.FAILED,
+    }.get(result.status, Stage.REFUSED)
 
 
 def _commands(steps: Sequence[PlannedStep]) -> list[tuple[str, str, Mapping[str, Any]]]:
