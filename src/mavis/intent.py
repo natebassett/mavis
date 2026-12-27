@@ -24,7 +24,7 @@ _KEYWORDS = {
     IntentType.RECALL: (
         "do you remember",
         "don't you remember",
-        "what do you know about me",
+        "what do you know about",
         "what have you stored",
         "recall",
         "memory",

@@ -47,7 +47,7 @@ class MemoryGate:
     def recall(
         self, topic: str, requester: Requester, *, limit: int = 5, by_meaning: bool = True
     ) -> tuple[Memory, ...]:
-        """Return memories about a topic, best first, or the most important if it is blank.
+        """Return memories about a topic, best first, or the most important if it names nothing.
 
         Memories sharing words with the topic win. ``by_meaning`` also tries the embedding model,
         if it is installed, when there are none.
@@ -58,10 +58,10 @@ class MemoryGate:
         self._check(self._grant.read, requester)
         everything = self._store.all()
         memories = [m for m in everything if _allows(self._grant.read, m.memory_type)]
-        if not topic.strip():
+        wanted = _words(topic)
+        if not wanted:
             return tuple(memories[:limit])
 
-        wanted = _words(topic)
         shared = {memory: len(wanted & _words(memory.content)) for memory in memories}
         if best := max(shared.values(), default=0):
             return tuple(memory for memory in memories if shared[memory] == best)[:limit]

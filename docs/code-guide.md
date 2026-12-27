@@ -17,11 +17,12 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 
 | Path in `src/mavis/` | What it does | Depends on |
 | --- | --- | --- |
-| `__main__.py` | Starts Mavis | config, logs, console, orchestrator |
+| `__main__.py` | Starts Mavis | config, logs, console, app |
+| `app.py` | Puts Mavis together from its parts | everything below |
 | `config.py` | Reads settings | |
 | `logs.py` | Sets up the log file | config |
 | `console.py` | Typed conversation loop | |
-| `orchestrator.py` | Decides how to answer | |
+| `orchestrator.py` | Decides how to answer | intent, memory |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
 | `database.py` | Opens the SQLite file and creates its tables | |
@@ -36,7 +37,7 @@ Each package's `__init__.py` lists its public names, so other code imports from 
 
 Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes or memories.
 
-**What runs today.** `mavis` starts the console, and the orchestrator repeats each message back. Intents, memory and the digital home work and are tested, but nothing calls them yet. Joining them starts with [#17](https://github.com/natebassett/mavis/issues/17).
+**What runs today.** `mavis` starts the console. Mavis answers everyday messages, and saves and finds memories. The digital home and its safety rules work and are tested, but typing cannot reach them yet ([#24](https://github.com/natebassett/mavis/issues/24)).
 
 **Where it is heading.** A message will become a proposed action. The action will be previewed, checked against the safety rules, approved if needed, and only then sent to a capability. Whatever proposes an action, including a language model, never runs it directly.
 
@@ -44,7 +45,11 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 
 ### `__main__.py`
 
-`main()` loads the settings, sets up logging and starts the console. `mavis` and `python -m mavis` both call it.
+`main()` loads the settings, sets up logging and starts the console. `mavis` and `python -m mavis` both call it. Whoever can type at the computer is treated as the owner.
+
+### `app.py`
+
+`create_orchestrator(settings)` builds every part and connects them. It is the only place that knows about all of them, so swapping one means changing one line here.
 
 ### `config.py`
 
@@ -71,7 +76,11 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 
 ### `orchestrator.py`
 
-`Orchestrator.process()` turns one message into one reply. It only repeats the message for now, and is where intents, memory and capabilities will be joined.
+`Orchestrator.process(text, requester)` turns one message from one person into one reply. The intent decides what kind of message it is:
+
+- **Remember** saves the words after "remember that", exactly as typed.
+- **Recall** looks up the topic. "Remember when we met?" is a question, so it looks that up instead of saving it.
+- **Anything else** gets a fixed reply, and an unknown message is told about `help`.
 
 ### `intent.py`
 
@@ -80,7 +89,7 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 - **Keywords match whole words,** so "which" does not match "hi".
 - **Order matters.** "Do you remember" is a question, so recall is checked before remember. Greetings come last, so "hi, what can you do" is a request for help.
 - **Negated instructions do not match.** "Don't remember this" gives `UNKNOWN`.
-- **Limits:** this is keyword matching, not understanding. "Remember when we met?" still counts as remember. A language model will handle varied phrasing later.
+- **Limits:** this is keyword matching, not understanding. A language model will handle varied phrasing later.
 
 ## 3. Memory
 
