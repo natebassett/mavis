@@ -91,4 +91,27 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         """,
         "CREATE INDEX reminders_by_member_and_due ON reminders (member_id, due, id)",
     ),
+    # 5: whose each preference is. Until now only the owner had any. Keys that are no longer
+    # preferences are kept, but never shown.
+    (
+        """
+        CREATE TABLE new_preferences (
+            member_id TEXT NOT NULL,
+            preference_key TEXT NOT NULL,
+            preference_value TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (member_id, preference_key)
+        )
+        """,
+        """
+        INSERT INTO new_preferences
+        SELECT 'mavis-owner', preference_key, preference_value,
+            COALESCE(created_at, CURRENT_TIMESTAMP),
+            COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)
+        FROM preferences
+        """,
+        "DROP TABLE preferences",
+        "ALTER TABLE new_preferences RENAME TO preferences",
+    ),
 )

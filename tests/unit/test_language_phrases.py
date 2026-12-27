@@ -304,3 +304,34 @@ def test_shuffled_phrases(provider: PhraseProvider) -> None:
         result = provider.respond(Prompt(phrase))
         if any(word in unsafe for word in sample):
             assert not isinstance(result, ActionProposal) or result.action == "read-state", phrase
+
+
+@pytest.mark.parametrize(
+    ("message", "earlier", "it", "brightness"),
+    [
+        ("dim the lamp", (), "", 30),
+        ("dim the bedroom light", (), "", 30),
+        ("dim it", (), LAMP, 30),
+        ("dim the lamp to 60", (), "", 60),
+        ("living room lamp", ("dim",), "", 30),
+        ("living room lamp", ("dim the light",), "", 30),
+    ],
+)
+def test_dim_without_a_number_uses_the_usual_level(
+    provider: PhraseProvider, message: str, earlier: tuple[str, ...], it: str, brightness: int
+) -> None:
+    result = provider.respond(Prompt(message, earlier, it=it, dim_to=30))
+
+    assert isinstance(result, ActionProposal)
+    assert (result.parameters["brightness"], result.source) == (brightness, Source.PHRASE)
+
+
+@pytest.mark.parametrize("message", ["brighten the lamp", "turn up the lamp", "turn the lamp down"])
+def test_only_dim_uses_the_usual_level(provider: PhraseProvider, message: str) -> None:
+    result = provider.respond(Prompt(message, dim_to=30))
+
+    assert result == Clarification(HOW_BRIGHT.format("Living Room Lamp"))
+
+
+def test_a_question_about_dimming_does_not_dim(provider: PhraseProvider) -> None:
+    assert isinstance(provider.respond(Prompt("dim the lamp?", dim_to=30)), Reply)

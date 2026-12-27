@@ -33,7 +33,7 @@ When I ask first, answer 'yes' or 'no'.
 Type 'exit' to close Mavis."""
 
 _REPLIES = {
-    IntentType.GREETING: "Hello. What can I do for you?",
+    IntentType.GREETING: "Hello{name}. What can I do for you?",
     IntentType.GOODBYE: "Goodbye. Type 'exit' to close me.",
     IntentType.HELP: HELP,
 }
@@ -60,6 +60,8 @@ class Orchestrator:
         records: RecordTalk,
         reminders: ReminderTalk,
         topics: Sequence[Topic],
+        *,
+        name_of: Callable[[Requester], str | None],
         upkeep: Callable[[], None],
     ) -> None:
         self._actions = actions
@@ -70,6 +72,7 @@ class Orchestrator:
         self._reminders = reminders
         self._topics = (reminders, *topics)
         self._upkeep = upkeep
+        self._name_of = name_of
 
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
         self._commands = exact(
@@ -169,7 +172,8 @@ class Orchestrator:
         if intent is IntentType.STATUS:
             return self._records.status(requester)
         if intent in _REPLIES:
-            return _REPLIES[intent]
+            name = self._name_of(requester)
+            return _REPLIES[intent].replace("{name}", f", {name}" if name else "")
         if question is None:
             return not_understood
         if question.yes:

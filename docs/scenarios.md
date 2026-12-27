@@ -506,9 +506,30 @@ you: all of them
 mavis: Cancelled. I will not remind you: take my tablets.
 ```
 
+## Preferences
+
+### 36. A name and a usual dim level
+
+```text
+you: call me Sam
+mavis: I will call you Sam.
+you: hello
+mavis: Hello, Sam. What can I do for you?
+you: my usual dim level is 30
+mavis: I will dim lights to 30% unless you say how bright.
+you: dim the living room lamp
+mavis: Set the Living Room Lamp to 30% brightness. It is switched off at the moment.
+you: dim the living room lamp to 60
+mavis: Set the Living Room Lamp to 60% brightness. It is switched off at the moment.
+stranger: hello
+mavis: Hello. What can I do for you?
+stranger: dim the living room lamp
+mavis: How bright should the Living Room Lamp be, from 0 to 100?
+```
+
 ## Following what was said
 
-### 36. "It" is the device that was just changed
+### 37. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light

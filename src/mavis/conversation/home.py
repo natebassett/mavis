@@ -25,6 +25,7 @@ class HomeTalk:
         waiting: WaitingPlace,
         turns: Turns,
         memories_for: Callable[[str, Requester], tuple[str, ...]],
+        dim_level_of: Callable[[Requester], int | None],
         *,
         model_timeout_seconds: float,
     ) -> None:
@@ -33,6 +34,7 @@ class HomeTalk:
         self._waiting = waiting
         self._changed: JustNow[str] = JustNow(turns)
         self._memories_for = memories_for
+        self._dim_level_of = dim_level_of
         self._timeout = model_timeout_seconds
 
     def converse(
@@ -57,7 +59,8 @@ class HomeTalk:
             ModelError: The language model gave no usable answer, so nothing was done.
         """
         it = it or self._changed.get(requester) or ""
-        prompt = Prompt(text, earlier, self._memories_for(text, requester), asked, it)
+        memories = self._memories_for(text, requester)
+        prompt = Prompt(text, earlier, memories, asked, it, self._dim_level_of(requester))
         output = consult(self._provider, prompt, self._timeout)
         if output is None:
             return None

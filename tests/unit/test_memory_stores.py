@@ -48,18 +48,18 @@ def stored_embedding(database, memory_id):
         return row.fetchone()["embedding"]
 
 
-def test_preferences(database):
+def test_each_person_has_their_own_preferences(database):
     preferences = PreferenceStore(database)
-    assert preferences.get("voice") is None
+    assert preferences.get(ME, "name") is None
 
-    preferences.set("voice", "calm")
-    preferences.set("voice", "bright")
-    preferences.set("name", "Sam")
+    preferences.set(ME, "name", "Sam")
+    preferences.set(ME, "name", "  Olive   May ")
+    preferences.set("max", "name", "Max")
 
-    assert preferences.get("voice") == "bright"
-    assert list(preferences.all().items()) == [("name", "Sam"), ("voice", "bright")]
-    assert preferences.delete("voice") is True
-    assert preferences.delete("voice") is False
+    assert preferences.get(ME, "name") == "Olive May"
+    preferences.delete(ME, "name")
+    assert preferences.get(ME, "name") is None
+    assert preferences.get("max", "name") == "Max"
 
 
 @pytest.mark.parametrize("content", ["", "  \n"])
@@ -82,10 +82,10 @@ def test_connection_is_closed_after_use(database):
 
 def test_error_rolls_back_and_closes(database):
     with pytest.raises(RuntimeError), database.connect() as connection:
-        connection.execute("INSERT INTO preferences VALUES (1, 'voice', 'calm', '', '')")
+        connection.execute("INSERT INTO preferences VALUES ('olive', 'name', 'Olive', '', '')")
         raise RuntimeError
 
-    assert PreferenceStore(database).all() == {}
+    assert PreferenceStore(database).get(ME, "name") is None
     with pytest.raises(sqlite3.ProgrammingError):
         connection.execute("SELECT 1")
 
