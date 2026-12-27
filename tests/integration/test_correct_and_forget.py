@@ -1,14 +1,23 @@
 """People can see, correct and erase what Mavis remembers about them."""
 
+import shutil
+
 import pytest
 
 from mavis.capabilities import Requester
-from mavis.language import Reply
+from mavis.database import backup_path_for
+from mavis.language import ONLY_ASKED, Reply
 from tests.support.old_database import make_old_database
 from tests.support.talk import OWNER, STRANGER, Talk
 
 LIST = "what do you know about me?"
 GONE = "That memory has changed or gone since I showed it to you, so I left everything as it is."
+
+
+def save_backup(talk):
+    """Copy the database to where an upgrade leaves its backup."""
+    path = talk.settings.database_path
+    shutil.copyfile(path, backup_path_for(path))
 
 
 @pytest.fixture
@@ -104,6 +113,61 @@ def test_the_backup_from_before_an_upgrade_forgets_too(tmp_path):
     talk("yes")
 
     assert talk.files_with(b"blue pot") == []
+
+
+@pytest.mark.parametrize(
+    ("saved", "text", "messages"),
+    [
+        ("remind me to feed the zebra at 7pm", b"zebra", ["cancel the zebra reminder"]),
+        ("call me Quentin", b"Quentin", ["reset my name"]),
+        ("call me Quentin", b"Quentin", ["call me Sam"]),
+        ("when I say quiet evening, turn off the lamp", b"quiet", ["remove routine quiet evening"]),
+    ],
+)
+def test_other_things_people_take_back_leave_the_backup_too(tmp_path, saved, text, messages):
+    talk = Talk(tmp_path)
+    talk(saved)
+    talk("yes")
+    save_backup(talk)
+    assert len(talk.files_with(text)) == 2
+
+    for message in messages:
+        talk(message)
+
+    assert talk.files_with(text) == []
+
+
+@pytest.mark.parametrize(
+    ("saved", "message", "listed"),
+    [
+        ("remind me to feed the zebra at 7pm", "cancel the zebra reminder", "reminders"),
+        ("call me Quentin", "forget my name", "preferences"),
+        ("call me Quentin", "reset my preferences", "preferences"),
+        ("when I say quiet evening, turn off the lamp", "remove routine quiet evening", "routines"),
+        ("learn my habits", "forget my habits", "habits"),
+    ],
+)
+def test_a_question_takes_nothing_back_but_a_polite_request_does(tmp_path, saved, message, listed):
+    talk = Talk(tmp_path)
+    talk(saved)
+    talk("yes")
+    before = talk(listed)
+
+    assert talk(f"{message}?") == ONLY_ASKED
+    assert talk(listed) == before
+
+    assert talk(f"can you {message}?").startswith(("Cancelled.", "I have"))
+
+
+def test_a_shown_reminder_leaves_the_backup_alone(tmp_path):
+    talk = Talk(tmp_path)
+    talk("remind me to feed the zebra in 5 minutes")
+    save_backup(talk)
+    talk.clock.advance(minutes=5)
+
+    talk.announce()
+
+    assert talk.files_with(b"zebra") == [backup_path_for(talk.settings.database_path).name]
 
 
 def test_mavis_says_when_something_could_not_be_cleared(monkeypatch, tmp_path):

@@ -69,9 +69,14 @@ class ReminderStore:
             for row in rows
         )
 
-    def remove(self, member: str, reminder: Reminder) -> bool:
-        """Delete this occurrence if it still matches, and return whether it was deleted."""
-        with self._database.connect() as connection:
+    def remove(self, member: str, reminder: Reminder, *, was_shown: bool = False) -> bool:
+        """Delete this occurrence if it still matches, and return whether it was deleted.
+
+        A reminder that was shown leaves the backup from before an upgrade alone, or the first
+        one would throw that copy away.
+        """
+        database = self._database
+        with database.connect() if was_shown else database.erasing() as connection:
             changed = connection.execute(
                 "DELETE FROM reminders WHERE member_id = ? AND id = ? AND due = ? AND wall IS ?",
                 (member, reminder.id, reminder.due.isoformat(), _iso_wall(reminder.wall)),

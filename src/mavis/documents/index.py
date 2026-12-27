@@ -27,6 +27,7 @@ class SearchUnavailableError(Exception):
 class _Changes:
     """What is different in a place since it was last read."""
 
+    was_read: bool  # False if the place is missing, too big or cannot be opened
     gone: Sequence[int]
     new: Sequence[tuple[str, Stamp, list[str]]]
 
@@ -71,7 +72,7 @@ class DocumentIndex:
             SearchUnavailableError: This SQLite has no FTS5.
         """
         changes = _changes_in(place, known={})
-        if changes is None:
+        if not changes.was_read:
             return False
         with self._searching() as connection:
             added = connection.execute(
@@ -98,14 +99,13 @@ class DocumentIndex:
             place: _changes_in(place.path, self._known_files(place.id))
             for place in self.places(member)
         }
-        unread = [place for place, change in changes.items() if change is None]
-        gone = [file_id for change in changes.values() if change for file_id in change.gone]
+        unread = [place for place, change in changes.items() if not change.was_read]
+        gone = [file_id for change in changes.values() for file_id in change.gone]
         rows: list[sqlite3.Row] = []
         with self._searching(erasing=bool(gone)) as connection:
             _forget(connection, gone)
             for place, change in changes.items():
-                if change is not None:
-                    _keep(connection, place.id, change)
+                _keep(connection, place.id, change)
             for joined in (" ", " OR ") if words else ():
                 rows = connection.execute(
                     "SELECT s.text, f.path FROM document_passages AS s "
@@ -159,14 +159,15 @@ class DocumentIndex:
             raise SearchUnavailableError from error
 
 
-def _changes_in(place: Path, known: Mapping[str, tuple[int, Stamp]]) -> _Changes | None:
-    """Read what is new or changed in a place, or return None if it cannot be read now."""
+def _changes_in(place: Path, known: Mapping[str, tuple[int, Stamp]]) -> _Changes:
+    """Read what is new or changed in a place, if it can be read now."""
     try:
         found = find_files(place)
     except PlaceTooBigError:
-        return None
+        found = None
     if found is None:
-        return None
+        gone = [file_id for file_id, _ in known.values()] if _was_deleted(place) else []
+        return _Changes(was_read=False, gone=gone, new=[])
     gone = [file_id for path, (file_id, stamp) in known.items() if found.get(path) != stamp]
     folder = place.parent if place.is_file() else place
     new = []
@@ -176,7 +177,15 @@ def _changes_in(place: Path, known: Mapping[str, tuple[int, Stamp]]) -> _Changes
         # A file that cannot be opened is not recorded, so it is tried again next time.
         with suppress(OSError):
             new.append((path, stamp, read_passages(folder / path)))
-    return _Changes(gone, new)
+    return _Changes(was_read=True, gone=gone, new=new)
+
+
+def _was_deleted(place: Path) -> bool:
+    """Whether a place has gone from a folder that is still there, unlike an unplugged drive."""
+    try:
+        return place.parent.is_dir() and not place.exists()
+    except OSError:
+        return False
 
 
 def _keep(connection: sqlite3.Connection, place_id: int, changes: _Changes) -> None:

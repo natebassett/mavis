@@ -46,6 +46,10 @@ class PreferenceTalk(Topic):
         self.commands = exact(
             {
                 "preferences|my preferences|what are my preferences": self._list,
+            }
+        )
+        self.erasers = exact(
+            {
                 "reset my name|forget my name": lambda person: self._reset(person, Preference.NAME),
                 "reset my usual dim level": lambda person: self._reset(
                     person, Preference.DIM_LEVEL
@@ -125,8 +129,7 @@ class PreferenceTalk(Topic):
         what = "preferences" if len(keys) > 1 else keys[0]
 
         def reset() -> str:
-            for key in keys:
-                self._preferences.delete(requester.known_member_id, key)
+            self._preferences.erase(requester.known_member_id, *keys)
             return f"I have reset your {what}."
 
         return self._gate.save(requester, f"reset your {what}", reset, verb="reset")

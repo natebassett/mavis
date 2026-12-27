@@ -21,6 +21,7 @@ _LEAD = re.compile(
     r"i want you to|i'd like you to|just|now)(?:[ ,]+|$)"
 )
 _TAIL = re.compile(r"(?:^|[ ,]+)(?:please|thanks|thank you|now|for me|mavis)$")
+ONLY_ASKED = "Was that a question? To make it happen, leave out the question mark."
 _ENDING = " ,.;:!?…"
 _FILLER = frozenset("the my a an that this one in of here it them".split())
 _WORDS_FOR_TYPE = {
@@ -343,11 +344,13 @@ def reason_not_to_act(prompt: Prompt) -> Reply | None:
     return _only_asks(prompt.message)
 
 
+def is_question(text: str) -> bool:
+    """Whether a message has a question mark and is not a request such as "can you...?"."""
+    return "?" in text and not _POLITE_REQUEST.search(text)
+
+
 def _only_asks(text: str) -> Reply | None:
-    is_question = "?" in text and not _POLITE_REQUEST.search(text)
-    if is_question or _ASKS.match(clean(text)):
-        return Reply("Was that a question? To make it happen, leave out the question mark.")
-    return None
+    return Reply(ONLY_ASKED) if is_question(text) or _ASKS.match(clean(text)) else None
 
 
 def _refused_or_later(message: str) -> Reply | None:

@@ -15,7 +15,7 @@ READ_BACK = """Whenever you say "film night", I will:
 Shall I save that?"""
 SAVED = 'Saved. Say "film night" to start it.'
 DONE = "The routine is set. Changed: Living Room Lamp."
-NOT_YOURS = "Only the owner can teach or change routines, and only by typing."
+NOT_YOURS = "Only the owner can teach or change routines, and not by voice."
 NONE_YET = "There are no routines yet."
 OWNER_BY_VOICE = replace(OWNER, method=IdentificationMethod.VOICE)
 
@@ -94,6 +94,13 @@ def test_only_the_exact_phrase_starts_it(talk, message):
         "forget me not",
         "call me maybe",
         "preferences",
+        "nah",
+        "yes sir",
+        "tonight",
+        "7pm",
+        "tomorrow morning",
+        "change number 1 to tea",
+        "do that whenever I say that",
     ],
 )
 def test_a_phrase_that_means_something_is_refused(talk, phrase):
@@ -128,6 +135,18 @@ def test_only_the_owner_can_teach_and_remove_and_only_by_typing(talk, person):
 
     assert talk("remove routine film night", person) == NOT_YOURS
     assert '"film night"' in talk("routines")
+
+
+@pytest.mark.parametrize("person", [GUEST, STRANGER])
+def test_people_who_do_not_live_here_cannot_find_out_which_routines_there_are(talk, person):
+    teach(talk)
+    teach(talk, "when I say breakfast, turn off the lamp")
+    change_database(talk, "UPDATE routines SET phrase = 'movie time' WHERE phrase = 'breakfast'")
+
+    assert talk("remove routine film night", person) == talk("remove routine tea", person)
+    known, unknown = (talk(f"forget my {name} routine", person) for name in ("film night", "tea"))
+    assert known == unknown
+    assert "routine" not in talk("movie time", person)
 
 
 def test_someone_else_can_use_one_but_only_for_what_they_may_do(talk):
@@ -198,6 +217,17 @@ def test_a_routine_drops_a_question_that_was_waiting(talk):
 
     assert talk("film night").endswith(DONE)
     assert talk("yes").startswith("Nothing is waiting for a yes.")
+
+
+def test_a_question_that_takes_any_words_comes_before_a_routine(talk):
+    teach(talk)
+    before = talk.home.snapshot()
+
+    talk("remind me at 8pm")
+    assert talk("film night") == "I will remind you today at 20:00: film night."
+
+    assert talk.home.snapshot() == before
+    assert talk("film night") == DONE
 
 
 def test_the_record_says_it_was_a_routine_but_not_its_phrase(talk):
@@ -323,3 +353,20 @@ def test_a_model_cannot_start_or_save_one(tmp_path):
     talk("make it feel like the cinema")
 
     assert talk.home.snapshot() == before
+
+
+def test_saving_that_does_not_depend_on_what_others_do_meanwhile(tmp_path):
+    talk = Talk(tmp_path, [LAMP_ON])
+    talk(DARK)
+    talk("turn off the kitchen light", MEMBER)
+
+    assert talk(KEEP).startswith(f'Whenever you say "{DARK}", I will:')
+
+
+def test_a_name_that_is_asked_for_may_replace_a_routine(tmp_path):
+    talk = Talk(tmp_path, [LAMP_ON])
+    teach(talk)
+    talk("it is awfully dark in here now and I would really like to see what I am doing")
+
+    assert "What should the phrase be?" in talk(KEEP)
+    assert "This replaces what it does now." in talk("film night")

@@ -18,6 +18,8 @@ NOTE = "(I have not changed or checked anything just now.)"
 _HOME = r"(?:lights?|lamps?|switch|coffee|machine|doors?|locks?|sensor|temperature|heating)"
 _PLACE = r"(?:room|kitchen|bedroom|lounge|house|home|here|outside|temperature|sensor)"
 _STATE = r"(?:on|off|locked|unlocked|dimmed|secure|running)"
+# How a lit room looks, which a model can claim to have changed or to see.
+_LOOK = r"(?:lit(?: up)?|glowing|bright(?:er)?|dark(?:er)?|dim(?:mer)?)"
 _ACT = (
     r"(?:turn|switch|sett?|dimm?|brighten|lock|unlock|start|stopp?|check|chang|adjust|activat|"
     r"remind|remember|sav|add|schedul|wait|send|sent|order|book|call|let you know|tell you|"
@@ -29,6 +31,9 @@ _ACTED = re.compile(
     # "I'll turn", "I've gone ahead and turned", "let me turn", but not "I can turn".
     rf"\b(?:i(?:'ll|'ve|'m| will| have| am| just)?|let me)(?! (?:can|could|not|never|do not)\b)"
     rf"(?: (?!not\b|can|could)[\w']+){{0,4}}? {_ACT}\b|"
+    # "I've made the living room brighter", "I'll put the lamp on".
+    r"\b(?:i(?:'ll|'ve|'m| will| have| am| just)?|let me)(?: (?:have|just|now|gone ahead and))*"
+    rf" (?:(?:made|make|making)\b.*\b{_LOOK}|(?:put|putting)\b.*\b{_HOME} (?:on|off))\b|"
     # "Turning it off now", "Locked the door", "Done".
     r"^(?:done|forgotten|(?:turn|switch|dimm|lock|unlock|delet|eras|remov|cancell?)(?:ed|ing)|"
     r"sett?ing)\b"
@@ -40,6 +45,7 @@ _ACTED = re.compile(
 _STATED = re.compile(
     rf"\b{_HOME}\b.*?(?: (?:is|are)|'s)\b(?: [\w']+)? {_STATE}\b|"
     rf"\b(?:it|they|that|everything)(?: is| are|'s|'re)(?: [\w']+)? {_STATE}\b|"
+    rf"\b(?:{_HOME}|{_PLACE}|one)(?: is| are|'s)(?: [\w']+)? {_LOOK}\b|"
     rf"\b{_PLACE}\b.*\d ?(?:degrees|°)|\d ?(?:degrees|°).*\b{_PLACE}\b|"
     r"\btemperature (?:is|reads)\b|\bthere(?: is|'s) (?:no|some|any)? ?(?:movement|motion)\b",
     re.IGNORECASE,

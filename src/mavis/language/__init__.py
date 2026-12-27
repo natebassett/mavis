@@ -15,10 +15,18 @@ from mavis.language.contracts import (
 )
 from mavis.language.layered import LayeredProvider
 from mavis.language.ollama import OllamaProvider
-from mavis.language.phrases import PhraseProvider, agrees, clean, split_commands
+from mavis.language.phrases import (
+    ONLY_ASKED,
+    PhraseProvider,
+    agrees,
+    clean,
+    is_question,
+    split_commands,
+)
 from mavis.language.scripted import ScriptedProvider
 
 __all__ = [
+    "ONLY_ASKED",
     "ActionProposal",
     "Clarification",
     "InvalidModelOutputError",
@@ -35,6 +43,7 @@ __all__ = [
     "agrees",
     "clean",
     "consult",
+    "is_question",
     "parse_output",
     "split_commands",
 ]

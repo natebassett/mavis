@@ -102,9 +102,7 @@ def test_a_stranger_does_not_hear_what_the_owner_was_asked(talk):
     for message in ("blah", "yes", "waiting", "why", "status", "cancel"):
         assert "Entrance" not in talk(message, STRANGER)
     assert talk("turn on the lamp", STRANGER).startswith("I have cancelled an earlier request.\n")
-    assert talk("yes") == (
-        "Your earlier question was dropped, because someone else asked for something."
-    )
+    assert talk("yes").startswith("Nothing is waiting for a yes.")
     assert talk.locked
 
     question = {"type": "clarification", "question": "Your sister Rosa, or someone else?"}
@@ -189,16 +187,27 @@ def test_waiting_shows_a_question_only_to_the_person_who_was_asked(talk):
     )
 
 
-def test_a_yes_for_a_dropped_question_does_not_approve_another_persons_request(tmp_path):
+@pytest.mark.parametrize("seconds", [1, 119, 120, 600])
+@pytest.mark.parametrize("between", [None, "", "x" * 3000], ids=["at once", "blank", "too long"])
+def test_a_yes_for_an_earlier_question_only_shows_someone_elses_request(tmp_path, seconds, between):
     talk = HouseholdTalk(tmp_path)
     talk("remember that I like tea", MEMBER)
     talk("what do you know about me?", MEMBER)
     talk("forget 1", MEMBER)
+    talk.clock.advance(seconds=seconds)
     assert talk("unlock the front door") == UNLOCK
+    if between is not None:
+        talk(between, MEMBER)
 
-    assert talk("yes", MEMBER) == (
-        "Your earlier question was dropped, because someone else asked for something.\n" + UNLOCK
-    )
+    assert talk("yes", MEMBER) == UNLOCK
+    assert talk("yes", MEMBER) == "Unlocked the Entrance Door Lock."
+
+
+def test_someone_who_was_never_asked_sees_the_request_before_approving_it(tmp_path):
+    talk = HouseholdTalk(tmp_path)
+    talk("unlock the front door")
+
+    assert talk("yes", MEMBER) == UNLOCK
     assert talk("yes", MEMBER) == "Unlocked the Entrance Door Lock."
 
 

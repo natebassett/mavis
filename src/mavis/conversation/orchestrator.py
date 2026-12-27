@@ -13,10 +13,10 @@ from mavis.conversation.home import HomeTalk
 from mavis.conversation.just_now import Turns
 from mavis.conversation.records import RecordTalk
 from mavis.conversation.reminders import ReminderTalk
-from mavis.conversation.topic import Topic, exact
+from mavis.conversation.topic import Command, Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
-from mavis.language import ModelError, agrees, clean
+from mavis.language import ONLY_ASKED, ModelError, agrees, clean, is_question
 from mavis.manner import Manner
 from mavis.reminders import Reminder
 
@@ -64,7 +64,7 @@ class Orchestrator:
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
         self._commands = exact(
             {
-                "no|n|nope|no don't|don't|don't do it": self._cancel,
+                "no|n|nah|nope|no don't|don't|don't do it": self._cancel,
                 "cancel|cancel it|cancel that": self._cancel_that,
                 "never mind|nevermind|forget it|forget about it": self._cancel,
                 "stop": self._stop_or_cancel,
@@ -73,8 +73,10 @@ class Orchestrator:
                 "dry run|dry run on|start dry run|turn on dry run": self._start_dry_run,
             }
         )
+        self._erasers: dict[str, Command] = {}
         for topic in (records, *self._topics):
             self._commands.update(topic.commands)
+            self._erasers.update(topic.erasers)
         # These let Mavis do more, so a question such as "yes?" does not count.
         self._permissions = exact(
             {
@@ -85,13 +87,12 @@ class Orchestrator:
         )
 
         for topic in self._topics:
-            topic.reserve([*self._commands, *self._permissions], self._topics)
+            topic.reserve([*self._commands, *self._erasers, *self._permissions], self._topics)
 
     def process(self, text: str, requester: Requester) -> str:
         """Return the reply to one message from this person."""
         # Half of a broken character cannot be saved or printed, so it becomes a "?".
         text = text.encode("utf-8", "replace").decode("utf-8").strip()
-        was_dropped = self._waiting.take_dropped(requester)
         if not text:
             return "I didn't catch that."
         self._turns.begin(requester)
@@ -99,8 +100,8 @@ class Orchestrator:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
         self._upkeep()
         try:
-            notices = "".join(topic.notice(text) for topic in self._topics)
-            reply = notices + self._reply(text, requester, was_dropped=was_dropped)
+            notices = "".join(topic.notice(text, requester) for topic in self._topics)
+            reply = notices + self._reply(text, requester)
         except ActionNotWaitingError:
             # The two minutes ran out while this message was being handled.
             return _NOTHING_WAITING
@@ -110,9 +111,11 @@ class Orchestrator:
                 return f"{reply}\n{offer}"
         # Ask again after talking about anything else, so a "yes" answers the last thing asked.
         question = self._waiting.question_for(requester)
-        if question is None or question.yes is None or question.text in reply:
+        if question is None or question.yes is None:
             return reply
-        return f"{reply}\n{question.text}"
+        self._waiting.note_shown(requester)
+        # Only the end counts, because a document in the reply may hold the same words.
+        return reply if reply.endswith(question.text) else f"{reply}\n{question.text}"
 
     def announcements(self, requester: Requester) -> list[tuple[Reminder, str, Callable[[], None]]]:
         """Return each reminder that is due for this person, its line, and what to call once shown.
@@ -130,16 +133,16 @@ class Orchestrator:
         """Note whether the last attempt to show what was due worked, for ``status``."""
         self._reminders.is_working = is_working
 
-    def _reply(self, text: str, requester: Requester, *, was_dropped: bool) -> str:
+    def _reply(self, text: str, requester: Requester) -> str:
         # Looking closes and records any action that nobody approved in time.
         self._actions.waiting()
         question = self._waiting.question_for(requester)
         message = clean(text)
         if command := self._commands.get(message):
             return command(requester)
+        if eraser := self._erasers.get(message):
+            return ONLY_ASKED if is_question(text) else eraser(requester)
         permission = None if _ASKS.search(text) else self._permissions.get(message)
-        if permission == self._yes and was_dropped:
-            return "Your earlier question was dropped, because someone else asked for something."
         # A "yes" may also be an answer in words, to a question from the language provider.
         is_words = permission == self._yes and question and question.yes is None
         if permission and not is_words:
@@ -195,6 +198,9 @@ class Orchestrator:
         question = self._waiting.question_for(requester)
         if question is None:
             return _NOTHING_WAITING
+        if not self._waiting.was_shown(requester):
+            # Someone else asked for this meanwhile, so the "yes" was meant for something else.
+            return question.text
         self._waiting.close()
         return question.yes(requester)
 

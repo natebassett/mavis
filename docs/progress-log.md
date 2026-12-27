@@ -42,6 +42,8 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#38](https://github.com/natebassett/mavis/issues/38) | "Do that whenever I say that" makes words the language model understood instant |
 | [#43](https://github.com/natebassett/mavis/issues/43) | Finds passages in text files that a person chose, without showing them to the language model |
 
+**Review.** Two separate reviews of the finished parts found that a "yes" meant for a question that had run out could approve someone else's request, that some questions erased things ("forget my name?"), and that a taught phrase could take the answer to a question. These and the smaller findings were fixed and given tests. Neither review found a way for the language model, a document or a routine to unlock the door.
+
 ## Phase 2: Sandbox
 
 **Released as version 0.2.0 on 27 December 2026.**

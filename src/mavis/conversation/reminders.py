@@ -12,7 +12,7 @@ from mavis.conversation.saving import SaveGate
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
-from mavis.language import clean
+from mavis.language import ONLY_ASKED, clean, is_question
 from mavis.reminders import MAX_TEXT, Reminder, ReminderStore
 from mavis.when import (
     Repeat,
@@ -78,6 +78,8 @@ class ReminderTalk(Topic):
     def _answer(self, text: str, requester: Requester) -> str | None:
         message = clean(text)
         if match := _CANCEL.fullmatch(message):
+            if is_question(text):
+                return ONLY_ASKED
             return self._cancel_matching(requester, match[1] or match[2] or "")
         if _NEGATED.match(message):
             return "OK, I will leave your reminders as they are."
@@ -127,7 +129,7 @@ class ReminderTalk(Topic):
             return
         member = requester.known_member_id
         if item.repeat is None:
-            self._store.remove(member, item)
+            self._store.remove(member, item, was_shown=True)
             return
         now = self._clock()
         local_day = now.astimezone(self._zone).date()
@@ -162,6 +164,7 @@ class ReminderTalk(Topic):
                     requester,
                     "What should I remind you about?",
                     partial(self._get_words, when),
+                    takes_anything=True,
                 )
             question = "When should I remind you?"
         return self._ask(requester, question, partial(self._get_time, words, parts))
@@ -171,10 +174,15 @@ class ReminderTalk(Topic):
         requester: Requester,
         question: str,
         answer: Callable[[str, Requester], str | None],
+        *,
+        takes_anything: bool = False,
     ) -> str:
-        return self._gate.refusal(requester, "set a reminder.") or self._waiting.ask(
-            Question(text=question, asked=requester, words=answer), requester
+        if reason := self._gate.refusal(requester, "set a reminder."):
+            return reason
+        asked = Question(
+            text=question, asked=requester, words=answer, takes_anything=takes_anything
         )
+        return self._waiting.ask(asked, requester)
 
     def _get_time(
         self,

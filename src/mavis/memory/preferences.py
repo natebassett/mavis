@@ -83,7 +83,8 @@ class PreferenceStore:
         """
         value = tidy_value(key, value)
         now = f"{self._clock().astimezone(UTC):%Y-%m-%d %H:%M:%S}"
-        with self.database.connect() as connection:
+        is_new = self._saved(member_id, key) is None
+        with self.database.connect() if is_new else self.database.erasing() as connection:
             connection.execute(
                 "INSERT INTO preferences VALUES (?, ?, ?, ?, ?) "
                 "ON CONFLICT(member_id, preference_key) DO UPDATE SET "
@@ -98,27 +99,30 @@ class PreferenceStore:
         Raises:
             ValueError: There is no such preference.
         """
-        key = _known(key)
+        value = self._saved(member_id, _known(key))
+        try:
+            return None if value is None else tidy_value(key, value)
+        except PreferenceError:
+            return None
+
+    def _saved(self, member_id: str, key: str) -> str | None:
+        """Return the value in the database, even one that is no longer allowed."""
         with self.database.connect() as connection:
             row = connection.execute(
                 "SELECT preference_value FROM preferences "
                 "WHERE member_id = ? AND preference_key = ?",
                 (member_id, key),
             ).fetchone()
-        try:
-            return tidy_value(key, row["preference_value"]) if row else None
-        except PreferenceError:
-            return None
+        return row["preference_value"] if row else None
 
-    def delete(self, member_id: str, key: str) -> None:
-        """Erase a preference, if it is set.
+    def erase(self, member_id: str, *keys: str) -> None:
+        """Erase these preferences together, if they are set.
 
         Raises:
             ValueError: There is no such preference.
         """
-        key = _known(key)
-        with self.database.connect() as connection:
-            connection.execute(
-                "DELETE FROM preferences WHERE member_id = ? AND preference_key = ?",
-                (member_id, key),
+        chosen = [(member_id, _known(key)) for key in keys]
+        with self.database.erasing() as connection:
+            connection.executemany(
+                "DELETE FROM preferences WHERE member_id = ? AND preference_key = ?", chosen
             )

@@ -256,6 +256,15 @@ def split_when(text: str) -> tuple[str, tuple[tuple[str, str], ...]]:
     return _clean(text), parts
 
 
+def is_only_a_time(text: str) -> bool:
+    """Whether a message is nothing but a time, such as "7pm" or "tomorrow morning"."""
+    try:
+        words, parts = split_when(text)
+    except UnclearTimeError:
+        return True
+    return bool(parts) and not words
+
+
 def find_when(text: str, now: datetime, *, zone: tzinfo | None = None) -> When | None:
     """Return the next time and remaining text, or raise for an unclear time.
 

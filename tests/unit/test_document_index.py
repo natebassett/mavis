@@ -75,15 +75,29 @@ def test_changed_new_and_removed_files_are_noticed(documents, notes):
     assert documents.places("sam")[0].files == 1
 
 
-def test_a_missing_place_is_kept_but_not_searched(documents, notes):
-    documents.add("sam", notes)
-    away = notes.rename(notes.with_name("away"))
+@pytest.mark.parametrize("name", ["", "house.txt"], ids=["folder", "file"])
+def test_a_deleted_place_is_kept_without_its_words(database, documents, notes, name):
+    place = notes / name
+    documents.add("sam", place)
+    away = place.rename(notes.with_name("away"))
 
     found = documents.search("sam", "boiler")
 
-    assert (found.passages, found.unread) == ((), (notes,))
-    away.rename(notes)
+    assert (found.passages, found.unread) == ((), (place,))
+    assert b"boiler" not in database.path.read_bytes().lower()
+    away.rename(place)
     assert len(documents.search("sam", "boiler").passages) == 1
+
+
+def test_a_place_on_an_unplugged_drive_keeps_its_words(database, documents, notes):
+    drive = notes.rename(notes.parent / "drive")
+    (drive / "notes").mkdir()
+    (drive / "house.txt").rename(drive / "notes" / "house.txt")
+    documents.add("sam", drive / "notes")
+    drive.rename(drive.with_name("unplugged"))
+
+    assert documents.search("sam", "boiler").unread == (drive / "notes",)
+    assert b"boiler" in database.path.read_bytes().lower()
 
 
 @pytest.mark.parametrize("others", [0, 40])

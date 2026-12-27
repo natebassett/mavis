@@ -22,10 +22,18 @@ from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.home import DeviceCommand, DigitalHomeError
 from mavis.intent import IntentType, route
-from mavis.language import ActionProposal, PhraseProvider, agrees, clean
+from mavis.language import (
+    ONLY_ASKED,
+    ActionProposal,
+    PhraseProvider,
+    agrees,
+    clean,
+    is_question,
+)
 from mavis.routines import Routine, RoutineStore
+from mavis.when import is_only_a_time
 
-_NOT_YOURS = "Only the owner can teach or change routines, and only by typing."
+_NOT_YOURS = "Only the owner can teach or change routines, and not by voice."
 _NOTHING_TO_KEEP = (
     "There is nothing to save. Say that straight after I change something, in the words you used."
 )
@@ -44,6 +52,7 @@ _REMOVE = re.compile(
     r"(?P<verb>remove|delete|forget) (?:the |my )?(?:routine (?P<a>.+)|(?P<b>.+) routine)"
 )
 _QUOTES = "\"“”'"
+_YES_OR_NO = re.compile(r"(?:yes|yeah|yep|no|nah|nope)\b")
 # Words that may answer "which one?", so a phrase needs at least one other word.
 _ANSWERS = frozenset(
     "all another both either first last neither next none other percent second".split()
@@ -90,8 +99,12 @@ class RoutineTalk(Topic):
 
     def answer(self, text: str, requester: Requester) -> str | None:
         """Start the routine with this phrase, or teach or remove one."""
-        routine = self._called_by(text)
-        if routine and not self._is_taken(routine.phrase):
+        question = self._waiting.question_for(requester)
+        if question and question.takes_anything:
+            return None
+        phrase = _phrase_of(text)
+        routine = self._routines.find(phrase) if phrase and not self._is_taken(phrase) else None
+        if routine:
             parameters = {"scene_id": routine.scene_id}
             return self._start(
                 ActionProposal("home", "apply-scene", parameters, Source.ROUTINE), requester
@@ -105,26 +118,31 @@ class RoutineTalk(Topic):
         if match and self._lessons.is_command(match["steps"]):
             return HOW_TO_TEACH
         if match := _REMOVE.fullmatch(message):
+            if is_question(text):
+                return ONLY_ASKED
             return self._remove(match["verb"], match["a"] or match["b"], requester)
         return None
 
-    def notice(self, text: str) -> str:
+    def notice(self, text: str, requester: Requester) -> str:
         """Say so if a built-in meaning has taken over the phrase of a routine."""
-        routine = self._called_by(text)
-        if routine and self._is_taken(routine.phrase):
-            return f'"{routine.phrase}" now has a built-in meaning, so your routine did not run.\n'
+        phrase = _phrase_of(text)
+        if (
+            phrase
+            and self._is_taken(phrase)
+            and self._routines.find(phrase)
+            and not self._gate.not_for(requester)
+        ):
+            return f'"{phrase}" now has a built-in meaning, so your routine did not run.\n'
         return ""
-
-    def _called_by(self, text: str) -> Routine | None:
-        """Return the routine whose phrase is the whole message. A question never is."""
-        phrase = clean(text)
-        return self._routines.find(phrase) if "?" not in text and is_phrase(phrase) else None
 
     def _is_taken(self, phrase: str) -> bool:
         """Whether a phrase already means something, or could answer one of Mavis's questions."""
         return (
             phrase in self._reserved
             or agrees(phrase)
+            or _YES_OR_NO.match(phrase)
+            or _KEEP.fullmatch(phrase)
+            or is_only_a_time(phrase)
             or route(phrase) is not IntentType.UNKNOWN
             or any(topic.about and topic.about.search(phrase) for topic in self._topics)
             or self._lessons.is_command(phrase)
@@ -177,6 +195,7 @@ class RoutineTalk(Topic):
             text=f"{reason} What should the phrase be?".lstrip(),
             asked=requester,
             words=partial(self._name, commands),
+            takes_anything=True,
         )
         return self._waiting.ask(question, requester)
 
@@ -235,6 +254,9 @@ class RoutineTalk(Topic):
         return self._gate.save(requester, would, act, verb=verb)
 
     def _remove(self, verb: str, words: str, requester: Requester) -> str | None:
+        # Checked before looking, so that a guest cannot find out which routines there are.
+        if self._gate.not_for(requester):
+            return None if verb == "forget" else _NOT_YOURS
         phrase = clean(words.strip(_QUOTES))
         routine = self._routines.find(phrase)
         if routine is None:
@@ -265,3 +287,9 @@ class RoutineTalk(Topic):
         except DigitalHomeError:
             return _BROKEN
         return ", then ".join(self._routines.describe(scene.commands))
+
+
+def _phrase_of(text: str) -> str:
+    """Return a message as the phrase of a routine, or nothing. A question never is one."""
+    phrase = clean(text)
+    return phrase if "?" not in text and is_phrase(phrase) else ""

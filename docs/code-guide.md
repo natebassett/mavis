@@ -108,22 +108,22 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `waiting.py` | `WaitingPlace` holds the one question that is waiting for an answer |
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
-| `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
+| `just_now.py` | `JustNow` holds what each person just did, for exactly one more message of theirs |
 | `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `habits.py`, `documents.py`, `records.py` | One subject each |
 | `lessons.py` | Reads what someone teaches as one phrase and its steps |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
 
-1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, and those of each topic, such as `why`. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit.
+1. **Exact commands:** yes, no, stop, emergency stop, resume, dry run, and those of each topic, such as `why`. These are matched word for word, so a language model never decides what counts as a "yes" or a "stop". A question such as "yes?" never approves anything or ends a limit, and "forget my name?" erases nothing.
 2. **Topics,** such as memories. "Remember when we met?" is a question, so it is looked up instead of saved.
 3. **An answer in words** to the question that is waiting, such as "the kitchen one".
 4. **The home,** through the language provider, which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
 5. **Built-in replies** for greetings, goodbyes, help and status, if nobody else has an answer.
 
-To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`. Give it `about`, the words that show a message is about it, so that nobody can teach a routine whose phrase it would take. A topic can also add a line before any reply with `notice`, or a question after it with `offer`.
+To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`. Give it `about`, the words that show a message is about it, so that nobody can teach a routine whose phrase it would take. Exact commands that erase something belong in `erasers`, where a question mark stops them. A topic can also add a line before any reply with `notice`, or a question after it with `offer`.
 
-**Only one thing waits for an answer at a time,** for two minutes. A `Question` says who was asked, what "yes" and "no" do, and what happens if the conversation moves on instead. Asking a new one drops the old one and says so, and the new one is always shown. Otherwise a "yes" could unlock the door by accident. After any other message, Mavis asks again, so a "yes" always answers the last thing asked. Only the person who was asked can see or answer it, except that anyone who lives here may approve an action.
+**Only one thing waits for an answer at a time,** for two minutes. A `Question` says who was asked, what "yes" and "no" do, and what happens if the conversation moves on instead. Asking a new one drops the old one and says so, and the new one is always shown. Otherwise a "yes" could unlock the door by accident. After any other message, Mavis asks again, so a "yes" always answers the last thing asked. A "yes" from someone who has not been shown the question yet only shows it to them. Only the person who was asked can see or answer it, except that anyone who lives here may approve an action.
 
 **Every save goes through one gate.** `SaveGate.save()` checks who is asking, emergency stop and dry run at that moment, even if the question was asked earlier. A topic that asks before it saves calls `refusal()` first, so it never asks in vain.
 
@@ -178,7 +178,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 - A database made by a newer Mavis is refused before anything is written.
 - The backup holds old private data, so it is deleted after seven days. `status` says if that fails.
 
-**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Forgetting, correcting and end dates therefore use `erasing()` in place of `connect()`:
+**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Whatever someone forgets, corrects, resets, cancels or removes, and whatever reaches its end date, therefore goes through `erasing()` in place of `connect()`:
 
 1. The change and a note that traces are left are saved in one transaction.
 2. The backup is deleted, and `VACUUM` writes the file again without its unused parts. Its working copy stays in memory, not on the disk.
@@ -244,9 +244,10 @@ To add one, add it to `Preference` with its check, then say in `conversation/pre
 
 - **Only what someone chose is read:** `.txt` and `.md` files of up to 2 MB, in a place they typed as a whole path and confirmed. Hidden files and links are left out, so nothing outside the place can be reached.
 - **A place that is too big is refused, never cut short.** Otherwise "I found nothing" could be wrong. The limits are at the top of `reading.py`.
-- **Every search first compares the size and time of each file,** and reads only what is new or changed. Files are read before the database is opened for writing, so a slow drive never delays a reminder.
+- **Every search first compares the size and time of each file,** and reads only what is new or changed. Files are read before the database is opened for writing, so a slow drive never delays a reminder. This is upkeep, so it also happens during a dry run or an emergency stop.
+- **The words of a deleted file stay until the next search,** because nothing watches the folder. If the whole place is deleted, its words go too, but Mavis still looks for it. The words from an unplugged drive are kept.
 - **When a file or place goes, the word index is built again,** because SQLite's word search only marks words as deleted. That takes under a second for 2,000 files.
-- **The text of a document reaches nobody but the reader.** Each line is quoted with `>`, control characters are removed, and the language model never sees it.
+- **The text of a document reaches nobody but the reader.** Each row is quoted with `>`, gaps are closed up and control characters are removed, so a document cannot pass for Mavis, and the language model never sees it.
 - **The search table is made when it is first needed.** A few copies of SQLite have no word search (FTS5). There, Mavis says so and everything else works.
 
 ## 4. Reminders and time
@@ -407,8 +408,9 @@ A scene cannot contain `read-state`, or the same action twice for one device.
 
 - **Only the fixed phrases read a lesson, never the language model.** The same lesson then always means the same thing, and works with the model switched off.
 - **A lesson has exactly one reading, or it is refused with the reason.** Without quotes, the phrase may end after any of the first six words, so every split is tried. If two of them work, Mavis asks for quotes instead of guessing.
-- **A phrase that already means something is refused.** `_is_taken` checks exact commands, the `about` words of every topic, greetings and the like, home commands, and words that could answer a question, such as "the kitchen one". The same check runs whenever a routine is started. If a newer version of Mavis has learned the phrase, the built-in meaning wins and the reply says so.
+- **A phrase that already means something is refused.** `_is_taken` checks exact commands, the `about` words of every topic, greetings and the like, home commands, and words that could answer a question, such as "the kitchen one" or "7pm". The same check runs whenever a routine is started. If a newer version of Mavis has learned the phrase, the built-in meaning wins and the reply says so.
 - **A taught phrase is looked up before the language model is asked,** so it is instant. "Do that whenever I say that", straight after the model understood something, teaches those words. Until the "yes", they are only held in memory by `JustNow`.
+- **A question that takes any words gets them first.** After "What should I remind you about?", "film night" is the reminder and does not start the routine. Such a `Question` has `takes_anything`.
 - **Using one allows nothing new.** It goes through `HomeTalk.propose` like every other proposal, so the safety policy judges each step for whoever is asking.
 
 ### Learning from habits
@@ -417,7 +419,7 @@ A scene cannot contain `read-state`, or the same action twice for one device.
 
 - **It reads the record of actions, and copies nothing.** `AuditTrail.done_by` returns only what succeeded for that person with the source `PHRASE`. The language model's guesses, routines, scenes, locks and questions are left out.
 - **A habit is two to five changes in the same order within five minutes,** on at least 4 of the last 28 local days, and on at least 70% of the days when the first one was made. The limits are constants at the top of `finding.py`.
-- **It is offered when its last change has just been made,** at most once a day. The offer says how often, never when.
+- **It is offered when its last change has just completed it,** at most once a day. Erasing habits, or turning them off, takes an open offer back. The offer says how often, never when.
 - **"No" is for good,** also for anything that is more than half the same. Without an answer, it may come back after a week.
 - **"Forget my habits" sets `learn_from`,** so nothing from before that moment is ever read again.
 

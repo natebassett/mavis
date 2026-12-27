@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 
-from mavis.routines.finding import Change, Habit, find_habits
+from mavis.routines.finding import Change, find_habits
 
 TODAY = date(2026, 3, 31)
 EVENING = time(21, 0)
@@ -14,11 +14,17 @@ MINUTE = timedelta(minutes=1)
 def run(days_ago, steps, start=EVENING, gap=MINUTE):
     """Changes made one after another on one day."""
     first = datetime.combine(TODAY - timedelta(days=days_ago), start)
-    return [Change(first + gap * position, step) for position, step in enumerate(steps)]
+    times = [first + gap * position for position in range(len(steps))]
+    return [Change(at, at.date(), step) for at, step in zip(times, steps, strict=True)]
 
 
 def runs(days_ago, steps, **timing):
     return [change for day in days_ago for change in run(day, steps, **timing)]
+
+
+def counted(changes):
+    """Return the days and chances of each habit, by its steps."""
+    return {"".join(h.steps): (h.days, h.chances) for h in find_habits(changes, TODAY)}
 
 
 def found(changes):
@@ -29,9 +35,9 @@ def test_no_changes_give_no_habits():
     assert find_habits([], TODAY) == ()
 
 
-@pytest.mark.parametrize(("days", "expected"), [(3, []), (4, [Habit(("a", "b"), 4, 4)])])
+@pytest.mark.parametrize(("days", "expected"), [(3, {}), (4, {"ab": (4, 4)})])
 def test_a_habit_needs_four_different_days(days, expected):
-    assert list(find_habits(runs(range(days), "ab"), TODAY)) == expected
+    assert counted(runs(range(days), "ab")) == expected
 
 
 @pytest.mark.parametrize(
@@ -42,8 +48,7 @@ def test_a_habit_needs_four_different_days(days, expected):
 def test_the_first_step_must_lead_to_the_rest_on_70_percent_of_its_days(together, alone, offered):
     changes = runs(range(together), "ab") + runs(range(together, together + alone), "a")
 
-    expected = [Habit(("a", "b"), together, together + alone)] if offered else []
-    assert list(find_habits(changes, TODAY)) == expected
+    assert counted(changes) == ({"ab": (together, together + alone)} if offered else {})
 
 
 @pytest.mark.parametrize(
@@ -92,16 +97,16 @@ def test_only_today_and_the_27_days_before_count(days_ago, offered):
 @pytest.mark.parametrize(
     ("days_ago", "expected"),
     [
-        (range(1, 5), [Habit(("a", "b"), 4, 4)]),
-        (range(24, 28), [Habit(("a", "b"), 4, 4)]),
+        (range(1, 5), {"ab": (4, 4)}),
+        (range(24, 28), {"ab": (4, 4)}),
         # The first run starts too early, although it ends inside the 28 days.
-        (range(25, 29), []),
+        (range(25, 29), {}),
     ],
 )
 def test_a_run_past_midnight_belongs_to_the_day_it_started(days_ago, expected):
     changes = runs(days_ago, "ab", start=time(23, 59), gap=2 * MINUTE)
 
-    assert list(find_habits(changes, TODAY)) == expected
+    assert counted(changes) == expected
 
 
 def test_the_order_of_the_steps_matters():
@@ -172,3 +177,11 @@ def test_a_part_that_usually_leads_to_more_waits_for_the_whole(longer_days, expe
     changes += runs([0, *range(1 + longer_days, 4)], "ab")
 
     assert found(changes) == expected
+
+
+def test_a_habit_knows_when_it_was_last_completed():
+    changes = runs(range(1, 5), "ab") + run(0, "b")
+
+    [habit] = find_habits(changes, TODAY)
+
+    assert habit.last_at == run(1, "ab")[-1].at

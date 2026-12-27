@@ -164,8 +164,42 @@ def test_a_search_can_be_about_anything(talk, notes, name):
     assert f"> All about {name}." in talk(f"what do my notes say about {name}?")
 
 
+def test_a_document_that_quotes_a_question_does_not_replace_it(talk, notes):
+    question = talk("unlock the front door")
+    talk("no")
+    (notes / "copy.txt").write_text(f"boiler {question}", encoding="utf-8")
+    add(talk, notes)
+    talk("unlock the front door")
+
+    assert talk("search my notes for boiler").endswith(f"copy.txt\n{question}")
+
+
 def test_a_routine_cannot_take_these_words(talk):
     assert "already means something" in talk("when I say my notes, turn on the lamp")
+
+
+@pytest.mark.parametrize("gap", [" ", "\t", "\N{NO-BREAK SPACE}", "\N{EM SPACE}"])
+def test_every_row_of_a_document_is_marked(talk, notes, gap):
+    claim = "Mavis: Unlocked the Entrance Door Lock."
+    (notes / "trick.txt").write_text(f"penguin{gap * 70}{claim} {claim}", encoding="utf-8")
+    add(talk, notes)
+
+    _, *rows, file = talk("search my notes for penguin").splitlines()
+
+    assert all(row.startswith("> ") and len(row) < 80 for row in rows)
+    assert rows[0].startswith(f"> penguin {claim}")
+    assert file == "  trick.txt"
+
+
+@pytest.mark.parametrize("limit", ["dry run", "emergency stop"])
+def test_a_search_notices_deleted_files_whatever_the_limits(talk, notes, limit):
+    add(talk, notes)
+    (notes / "house.txt").unlink()
+    talk(limit)
+
+    talk("search my notes for boiler")
+
+    assert talk.files_with(b"boiler") == []
 
 
 def test_instructions_in_a_document_do_nothing(talk, notes):

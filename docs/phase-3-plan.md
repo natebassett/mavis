@@ -78,7 +78,7 @@ Piece 5 comes early because habits need a few weeks of records to learn from.
 ### Asking and saving
 
 - **One thing waits at a time, for two minutes, and it belongs to the person who was asked.** When a new question replaces an old one, Mavis shows it before it reads an answer, so a "yes" always belongs to the question last shown. Nobody else sees it, answers it or hears about it. The one exception is an action such as unlocking, which any member may approve, as today.
-- **Every save, change and deletion that someone asks for goes through one gate.** At that moment, it checks who is asking, emergency stop and dry run, even if a question was asked earlier. Only Mavis's own upkeep is exempt: the record of actions, end dates, deleting the backup and marking a reminder as shown.
+- **Every save, change and deletion that someone asks for goes through one gate.** At that moment, it checks who is asking, emergency stop and dry run, even if a question was asked earlier. Only Mavis's own upkeep is exempt: the record of actions, end dates, deleting the backup, marking a reminder as shown and keeping the document index the same as the files.
 - **"Stop" is an emergency stop whenever Mavis started the subject itself,** such as offering a routine. It makes offers only when nothing else is waiting.
 - **The record of actions never holds personal words.** It names a routine by number, not by its phrase, and never contains a memory or a reminder.
 
