@@ -10,7 +10,7 @@ dependencies = ["python-dotenv>=1.2.2"]
 
 [project.optional-dependencies]
 # Search by meaning. Kept optional because it installs PyTorch, which is very large.
-semantic = ["numpy>=2.4.6", "sentence-transformers>=5.5.1"]
+semantic = ["sentence-transformers>=5.5.1"]
 
 [project.scripts]
 mavis = "mavis.__main__:main"
@@ -45,8 +45,6 @@ ignore = ["D105", "D107"]
 [tool.ruff.lint.per-file-ignores]
 # Test names say what is being checked.
 "tests/**" = ["D"]
-# Rewritten in issues 8 to 10; remove each line as its issue is done.
-"src/mavis/memory/*.py" = ["D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
