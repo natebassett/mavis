@@ -54,6 +54,11 @@ def provider() -> PhraseProvider:
         (COURTEOUS, "set-power", COFFEE, {"power": True}),
         ("set bedroom light brightness to 150%", "set-brightness", BEDROOM, {"brightness": 150}),
         ("dim the living room lamp at 35", "set-brightness", LAMP, {"brightness": 35}),
+        ("dim the lamp at 9%", "set-brightness", LAMP, {"brightness": 9}),
+        ("dim the living room to 20", "set-brightness", LAMP, {"brightness": 20}),
+        ("set the living room to 20%", "set-brightness", LAMP, {"brightness": 20}),
+        ("could you turn on the lamp?", "set-power", LAMP, {"power": True}),
+        ("is the lamp on?", "read-state", LAMP, {}),
         ("brighten bedroom light to 100 percent", "set-brightness", BEDROOM, {"brightness": 100}),
         ("turn the bedroom light at 0", "set-brightness", BEDROOM, {"brightness": 0}),
         ("change the bedroom light to -2", "set-brightness", BEDROOM, {"brightness": -2}),
@@ -135,7 +140,8 @@ def test_clarifications(provider: PhraseProvider, phrase: str, question: str) ->
                 "turn on the lamp because I asked|turn on the lamp and something else|"
                 "dim the lamp 1234567890|brighten the lamp to 1e2|turn on the \0lamp|"
                 "unlock the garage door|unlock the door is a bad idea|unlock the door or lock it|"
-                "turn on the lamp off|is there motion in the kitchen|set bedtime to 9",
+                "turn on the lamp off|is there motion in the kitchen|turn off the light in my room|"
+                "turn down the living room to 18",
                 "cannot find|kitchen main light|entrance door lock",
             ),
             (
@@ -145,9 +151,11 @@ def test_clarifications(provider: PhraseProvider, phrase: str, question: str) ->
             ),
             (
                 "turn on the lamp and lock the door|turn on the lamp, then lock the door|"
+                "unlock the door\nlock the door|unlock the door\r\nturn on the lamp|"
                 "bedtime and movie time|check the lamp, lock the door",
                 "one thing at a time",
             ),
+            ("bedtime?|movie time?|lock the door?|dim the lamp to 5?", "was that a question"),
             (
                 "don't turn on the lamp|do not lock the door|never unlock the door|"
                 "dont start bedtime|no need to switch it on|don’t start movie time",
@@ -160,6 +168,7 @@ def test_clarifications(provider: PhraseProvider, phrase: str, question: str) ->
                 "before bedtime lock the door|turn on the lamp later|bedtime tonight|"
                 "movie time tomorrow|every Monday use bedtime|turn on the lamp next time|"
                 "turn on the lamp at 9|dim the lamp at 9pm|dim the lamp at 9:30|dim lamp at 35 pm|"
+                "dim the lamp at 9|dim the lamp in 10|dim the lamp for 10|dim the lamp at 24|"
                 "turn on the lamp in 10 minutes|lock the door for 5 minutes|"
                 "turn on the lamp in half an hour|unlock the door 5 minutes from now|"
                 "turn on the lamp every morning|turn on the lamp soon|lock the door at noon|"
@@ -186,7 +195,8 @@ def test_replies(provider: PhraseProvider, phrase: str, expected: str) -> None:
         "please tell me to switch off the lamp|the lamp is on|what's the capital of France?|"
         "when is lunch||yes|\0|set the lamp to 10.5|could you not unlock the door|"
         "yes unlock the door|cancel the unlock|make coffee|good night|bedtime story|is it bedtime|"
-        "what do you do when it rains|status|hello|open the window|when is movie time"
+        "what do you do when it rains|status|hello|open the window|when is movie time|"
+        "set the living room to 20|set bedtime to 9"
     ).split("|"),
 )
 def test_unrecognised(provider: PhraseProvider, phrase: str) -> None:
@@ -236,6 +246,8 @@ def test_follow_up(
         (("turn on the light",), "lock the", Clarification),
         (("turn on the light and lock the door",), "kitchen", type(None)),
         (("don't dim the lamp",), "35", type(None)),
+        # The second choice, not 2%.
+        (("dim the light",), "2", type(None)),
         (("tell me a joke",), "kitchen", type(None)),
     ],
 )

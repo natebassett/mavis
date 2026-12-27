@@ -34,10 +34,12 @@ _UNIT = r"(?:second|minute|hour|day|week|month|sec|min|hr)s?"
 _TIME = re.compile(
     r"\b(?:if|when|whenever|unless|until|till|after|before|later|soon|tonight|tomorrow|noon|"
     r"midnight|next time|every (?:\w+day|day|night|morning|afternoon|evening|week|hour)|"
-    r"in the (?:morning|afternoon|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|"
-    rf"(?:\d+|an?|half an|a few|a couple of) {_UNIT}|\d+(?::\d+)? *(?:am|pm)|at \d+:\d+)\b"
+    r"in the (?:morning|afternoon|evening)|(?:in|for) \d+$|"
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?|"
+    rf"(?:\d+|an?|half an|a few|a couple of) {_UNIT}|\d+(?::\d+)? *(?:am|pm)|at \d+:\d+)\b|"
+    # "At 9" is a time, but "at 9%" and "at 35" are a brightness.
+    r"\bat [+-]?(?:[1-9]|1\d|2[0-4])(?!\d| *%| percent)"
 )
-_AT_NUMBER = re.compile(r"\bat [+-]?\d")
 _SEVERAL = re.compile(r"\b(?:all|every|both|everything|each)\b")
 _JOIN = re.compile(r",? (?:and then|and|then) |, ")
 # Words that show a message is about the home even when it is not a command Mavis can follow.
@@ -45,7 +47,7 @@ _HOME_VERB = re.compile(
     r"\b(?:turn|switch|dim|brighten|lock|unlock)\b|^(?:set|put|change|start|apply|activate)\b"
 )
 _QUESTION = re.compile(r"(?:what|when|who|why|how|is|are|do|did|does|should)\b")
-
+_POLITE_REQUEST = re.compile(r"\b(?:can|could|will|would) you\b", re.IGNORECASE)
 _SCENE_REQUEST = re.compile(r"(?:apply|start|activate|run|set|use|do|it's|turn on) (.+)")
 _NUMBER = r"(?P<number>[+-]?\d{1,9})(?: *%| percent)?"
 _X = r"(?P<target>.+?)"
@@ -56,7 +58,13 @@ _COMMANDS = tuple(
         ("set-brightness", rf"set (?:the )?brightness of {_X} to {_NUMBER}"),
         (
             "set-brightness",
-            r"(?:set|dim|brighten|change|turn(?! (?:on|off)\b)(?: up| down)?)"
+            rf"(?:dim|brighten)(?: {_X})?(?: brightness)? (?:to|at) {_NUMBER}",
+        ),
+        (
+            "set-brightness",
+            # "Set the living room to 20" could be a temperature, so a light must be mentioned.
+            r"(?=.*(?:brightness|light|lamp|%|percent))"
+            r"(?:set|change|turn(?! (?:on|off)\b)(?: up| down)?)"
             rf"(?: {_X})?(?: brightness)? (?:to|at) {_NUMBER}",
         ),
         ("set-brightness", rf"dim(?: {_X})? {_NUMBER}"),
@@ -102,7 +110,7 @@ class PhraseProvider:
     name = "built-in phrases"
 
     def __init__(self, home: Home, scenes: Iterable[Scene]) -> None:
-        rooms = {room.room_id: _words(_normalise(room.name)) for room in home.rooms}
+        self._rooms = {room.room_id: _words(_normalise(room.name)) for room in home.rooms}
         self._devices = home.devices
         self._labels = {
             device.device_id: (
@@ -115,7 +123,7 @@ class PhraseProvider:
         self._vocabulary = {
             device.device_id: set().union(
                 *self._labels[device.device_id],
-                rooms[device.room_id],
+                self._rooms[device.room_id],
                 _WORDS_FOR_TYPE[device.device_type].split(),
             )
             for device in home.devices
@@ -132,6 +140,9 @@ class PhraseProvider:
         """Understand the message alone, or as an answer that completes an earlier command."""
         message = clean(prompt.message)
         alone = self._understand(message)
+        changes = isinstance(alone, ActionProposal) and alone.action != "read-state"
+        if changes and "?" in prompt.message and not _POLITE_REQUEST.search(prompt.message):
+            return Reply("Was that a question? To make it happen, leave out the question mark.")
         if isinstance(alone, ActionProposal) or not prompt.earlier:
             return alone
         # Start from the first question, and drop the oldest messages if they do not lead here.
@@ -150,9 +161,7 @@ class PhraseProvider:
 
         if _NEGATION.search(message):
             return Reply("Nothing was changed.")
-        # "Dim the lamp at 35" is a brightness; any other "at" and a number is a time.
-        is_brightness = command is not None and type(command.value) is int
-        if _TIME.search(message) or _AT_NUMBER.search(command.target if is_brightness else message):
+        if _TIME.search(message):
             return Reply(NOT_LATER)
         parts = _JOIN.split(message)
         if sum(_parse(part) is not None or part in self._scenes for part in parts) > 1:
@@ -181,6 +190,9 @@ class PhraseProvider:
         for answer in (*answers, message):
             number = re.fullmatch(_NUMBER, answer)
             if number and command.action == "set-brightness" and command.value is None:
+                # "2" may mean the second choice, so it is a brightness only for a known device.
+                if not _words(command.target) or len(self._matches(command, devices)) != 1:
+                    return None
                 command = replace(command, value=int(number["number"]))
                 continue
             words = _words(answer)
@@ -214,11 +226,16 @@ class PhraseProvider:
         labels = self._labels
         if exact := [device for device in devices if words in labels[device.device_id]]:
             return exact
-        fitting = [device for device in devices if words <= self._vocabulary[device.device_id]]
+        fitting = [device for device in devices if self._fits(words, device)]
         able = [d for d in fitting if command.action in d.supported_actions] or fitting
         # "The lamp" fits every light, but means the only one that is called a lamp.
         named = [d for d in able if any(words <= label for label in labels[d.device_id])]
         return named if len(named) == 1 else able
+
+    def _fits(self, words: frozenset[str], device: Device) -> bool:
+        """Whether every word describes the device. "My room" does not mean the living room."""
+        names_room = "room" not in words or self._rooms[device.room_id] <= words
+        return names_room and words <= self._vocabulary[device.device_id]
 
     def _scene_in(self, message: str) -> str | None:
         """Return the scene a whole message asks for."""
@@ -243,6 +260,8 @@ class PhraseProvider:
 def _normalise(text: str) -> str:
     """Lower the case, straighten quotes and treat "bedroom-light" as "bedroom light"."""
     text = text.casefold().replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
+    # A new line starts a new request, so treat it like a comma between two of them.
+    text = re.sub(r"\s*[\r\n]\s*", ", ", text.strip())
     return " ".join(re.sub(r"(?<=\w)-(?=[^\W\d])", " ", text).split())
 
 
