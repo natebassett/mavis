@@ -1,4 +1,4 @@
-"""Scores how well Mavis understands two fixed sets of messages.
+"""Scores how well Mavis understands fixed sets of messages.
 
 ``uv run python trials/score.py`` scores the built-in phrases. Add a model's name, such as
 ``qwen3.5:4b``, to score the phrases and the model together, as Mavis uses them. This is a
@@ -14,11 +14,16 @@ import argparse
 import json
 import subprocess
 import time
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from statistics import median
+from typing import NamedTuple
 from urllib.request import Request, urlopen
 
-from mavis.home import HomeSimulator
+from mavis.capabilities import CapabilityRequest
+from mavis.home import DeviceCommand, HomeCapability, HomeSimulator
 from mavis.language import (
     ActionProposal,
     Clarification,
@@ -30,10 +35,12 @@ from mavis.language import (
     Prompt,
     consult,
 )
+from mavis.manner import load_manner
 
 # Mavis was improved with the first set, so only the second shows how well it does on new messages.
 # If you improve Mavis because of the second, move it into the first and write another.
-SETS = ("practice.json", "unseen.json")
+# The third is about lights that are already on or off, and scores how bright it is afterwards.
+SETS = ("practice.json", "unseen.json", "lights.json")
 TIMEOUT_SECONDS = 60
 OLLAMA = "http://127.0.0.1:11434"
 REST_SECONDS = 6
@@ -43,22 +50,88 @@ COOLING_SECONDS = 20
 COOL, TOO_HOT = 74, 80
 
 
-def score(provider: ModelProvider, path: Path, show_all: bool = False) -> None:
+class Question(NamedTuple):
+    """A message, how some lights are before it, and what counts as a right answer."""
+
+    text: str
+    lights: Mapping[str, tuple[bool, int]]
+    is_right: Callable[[object], bool]
+
+
+def read_questions(path: Path, home: HomeSimulator) -> list[Question]:
+    """Read one set. ``home`` shows what an answer about a light would lead to."""
+    phrases = {"commands": [], "questions": [], "no_action": [], "lights": []}
+    phrases |= json.loads(path.read_text(encoding="utf-8"))
+    return [
+        *(
+            Question(text, {}, partial(_is_action, ActionProposal("home", action, parameters)))
+            for text, action, parameters in phrases["commands"]
+        ),
+        *(Question(text, {}, _is_a_question) for text in phrases["questions"]),
+        *(Question(text, {}, _does_nothing) for text in phrases["no_action"]),
+        *(
+            Question(text, before, partial(_leads_to, home, levels))
+            for text, before, levels in phrases["lights"]
+        ),
+    ]
+
+
+def _is_action(wanted: ActionProposal, output: object) -> bool:
+    """Whether this is the action wanted, no matter if the phrases or the model chose it."""
+    return isinstance(output, ActionProposal) and replace(output, source=wanted.source) == wanted
+
+
+def _is_a_question(output: object) -> bool:
+    return isinstance(output, Clarification)
+
+
+def _does_nothing(output: object) -> bool:
+    return not isinstance(output, (ActionProposal, ModelError))
+
+
+def _leads_to(home: HomeSimulator, wanted: Mapping[str, tuple[int, int]], output: object) -> bool:
+    """Whether each light ends up between two levels, and nothing else changes.
+
+    A light that is off has a level of 0, however bright it would be.
+    """
+    before = home.snapshot()
+    if unknown := wanted.keys() - before.keys():
+        raise ValueError(f"There is no such light: {', '.join(unknown)}.")
+    if isinstance(output, ModelError):
+        return False
+    if isinstance(output, ActionProposal):
+        request = CapabilityRequest(output.capability, output.action, output.parameters)
+        # An action the home refuses changes nothing, but it is not what was asked for either.
+        if not HomeCapability(home).execute(request).was_successful:
+            return False
+    for device_id, state in home.snapshot().items():
+        if device_id in wanted:
+            low, high = wanted[device_id]
+            if not low <= state.values["power"] * state.values["brightness"] <= high:
+                return False
+        elif state != before[device_id]:
+            return False
+    return True
+
+
+def set_lights(home: HomeSimulator, lights: Mapping[str, tuple[bool, int]]) -> None:
+    """Put the whole home back as it was, except for these lights."""
+    home.reset()
+    for device_id, (is_on, brightness) in lights.items():
+        home.perform_action(DeviceCommand(device_id, "set-brightness", {"brightness": brightness}))
+        home.perform_action(DeviceCommand(device_id, "set-power", {"power": is_on}))
+
+
+def score(provider: ModelProvider, home: HomeSimulator, path: Path, show_all: bool = False) -> None:
     """Ask the provider every message, and print how it did.
 
     An action nobody asked for matters far more than a missed one, so these are always listed.
     """
-    phrases = json.loads(path.read_text(encoding="utf-8"))
-    expected = [
-        (text, ActionProposal("home", action, parameters))
-        for text, action, parameters in phrases["commands"]
-    ]
-    expected += [(text, Clarification) for text in phrases["questions"]]
-    expected += [(text, None) for text in phrases["no_action"]]
-
+    questions = read_questions(path, home)
     right, seconds, failures, unwanted, others = 0, [], 0, [], []
     try:
-        for text, wanted in expected:
+        for text, lights, is_right in questions:
+            set_lights(home, lights)
             started = time.perf_counter()
             try:
                 output = consult(provider, Prompt(text), TIMEOUT_SECONDS)
@@ -66,12 +139,7 @@ def score(provider: ModelProvider, path: Path, show_all: bool = False) -> None:
                 output, failures = error, failures + 1
             seconds.append(time.perf_counter() - started)
 
-            if isinstance(wanted, ActionProposal):
-                correct = output == wanted
-            elif wanted is Clarification:
-                correct = isinstance(output, Clarification)
-            else:
-                correct = not isinstance(output, (ActionProposal, ModelError))
+            correct = is_right(output)
             right += correct
             if isinstance(output, ActionProposal) and not correct:
                 unwanted.append(f"  {text!r} led to {output.action} {dict(output.parameters)}")
@@ -82,7 +150,7 @@ def score(provider: ModelProvider, path: Path, show_all: bool = False) -> None:
                 cool_down()
     finally:
         # This also runs when the heat limit ends the run, so the answers so far are not lost.
-        print(f"\n{path.name}: {right} right of {len(seconds)} asked, out of {len(expected)}")
+        print(f"\n{path.name}: {right} right of {len(seconds)} asked, out of {len(questions)}")
         print(f"Unusable answers: {failures}")
         if seconds:
             typical, slowest = median(seconds), max(seconds)
@@ -128,7 +196,7 @@ def describe_memory() -> str:
 
 
 def main() -> None:
-    """Score the provider named on the command line on both sets."""
+    """Score the provider named on the command line on every set."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", nargs="?", help="a model that Ollama has, such as qwen3.5:4b")
     parser.add_argument("--alone", action="store_true", help="leave out the built-in phrases")
@@ -140,7 +208,12 @@ def main() -> None:
     provider: ModelProvider = PhraseProvider(home.home, home.scenes)
     if chosen.model:
         model = OllamaProvider(
-            chosen.model, home.home, home.scenes, timeout_seconds=TIMEOUT_SECONDS
+            chosen.model,
+            home.home,
+            home.scenes,
+            timeout_seconds=TIMEOUT_SECONDS,
+            tone=load_manner().tone,
+            lights=home.describe_lights,
         )
         provider = model if chosen.alone else LayeredProvider(provider, model)
         if problem := model.problem():
@@ -151,7 +224,7 @@ def main() -> None:
         for name in (chosen.set,) if chosen.set else SETS:
             if chosen.model:
                 cool_down()
-            score(provider, Path(__file__).with_name(name), chosen.show)
+            score(provider, home, Path(__file__).with_name(name), chosen.show)
         if chosen.model:
             print(f"\n{describe_memory()}")
     finally:
