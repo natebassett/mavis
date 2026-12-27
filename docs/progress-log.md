@@ -6,6 +6,23 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 
 **Released as version 0.2.0 on 27 December 2026.**
 
+### 27 December 2026: local language model
+
+Finished after version 0.2.0, so it is not in that release.
+
+| Issue | Result |
+| --- | --- |
+| [#26](https://github.com/natebassett/mavis/issues/26) | An optional model on this computer understands freer wording: 35 of 40 new messages, up from 17, with no wrong changes. See the [trial](model-trial.md) |
+
+**Decisions**
+
+- **The fixed phrases still come first.** Common commands stay instant, and work when the model does not.
+- **Exact rules check everything the model says.** They stop a change after a "don't", a "later", a question or somebody else's request, and remove claims that something was done.
+- **The model runs only on this computer.** Mavis refuses models that Ollama would run on its own servers.
+- **The model is off until it is chosen in the settings.** Nobody needs one to use Mavis or run its tests.
+
+**Review.** A separate review found that some ordinary refusals, such as "nah" to an offer, could still change a light, and that most false claims got through. Both were fixed and given tests. It found no way to unlock the door without a typed "yes".
+
 ### 27 December 2026: groundwork for safe actions
 
 | Issue | Result |
