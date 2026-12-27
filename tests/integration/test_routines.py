@@ -230,6 +230,13 @@ def test_a_question_that_takes_any_words_comes_before_a_routine(talk):
     assert talk("film night") == DONE
 
 
+def test_a_routine_can_be_removed_while_a_question_takes_any_words(talk):
+    teach(talk)
+    talk("remind me at 8pm")
+
+    assert talk("remove routine film night") == 'I have removed "film night".'
+
+
 def test_the_record_says_it_was_a_routine_but_not_its_phrase(talk):
     teach(talk)
     talk("film night")
