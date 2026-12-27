@@ -281,11 +281,18 @@ Unexpected errors are not turned into results, so real bugs stay visible.
 `actions/` is the one path from a request to something happening.
 
 ```python
-actions = ActionService(registry, SafetyPolicy(home))
-action = actions.submit("home", "set-lock-state", {"device_id": ..., "locked": False}, requester)
-action.stage    # Stage.WAITING
-action.message  # "This would unlock the Entrance Door Lock. ... Shall I go ahead?"
-actions.approve(action.request.request_id, requester)
+from mavis.actions import ActionService, SafetyPolicy
+from mavis.capabilities import CapabilityRegistry, Requester
+from mavis.home import HomeCapability, HomeSimulator
+
+house = HomeSimulator.with_default_fixture()
+actions = ActionService(CapabilityRegistry([HomeCapability(house)]), SafetyPolicy(house.home))
+owner = Requester("mavis-owner", "typed", 1.0)
+
+door = {"device_id": "entrance-door-lock", "locked": False}
+action = actions.submit("home", "set-lock-state", door, owner)
+print(action.stage, action.message)  # waiting This would unlock the Entrance Door Lock. ...
+print(actions.approve(action.request.request_id, owner).message)
 ```
 
 | File | Contents |
