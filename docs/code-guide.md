@@ -576,6 +576,7 @@ message -> phrases ------------------------> answer        (at once)
 
 - **Common commands stay instant and exact.** They also keep working when the model is missing, slow or wrong.
 - **The model can only name what is in the home.** `OllamaProvider` builds its instructions and a list of allowed answers from the `Home` it is given, and Ollama makes the model choose from that list. It cannot invent a device.
+- **It is told which lights are on, and how bright they are.** `HomeSimulator.describe_lights` is called only when the model is asked, so an exact phrase never needs it. The state of locks, sensors, switches and broken lights is never told. The model may use it to choose an action, but still has to answer a question with `read-state`.
 - **Exact rules have the last word on changes.** `reason_not_to_act` stops a change that the model suggests after a "don't", a "later", a question, a "no" to an offer, or something another person said. The rules look for certain words, so an unusual refusal can still get past them. A light can be switched back; the door cannot be unlocked without your typed "yes".
 - **Exact rules have the last word on claims too.** "I've turned that off for you" is only words. `make_honest` replaces a claim like that, and adds a note to anything else the model says about the home.
 - **An unlock still needs your "yes".** Everything the model suggests goes through the same safety rules as any other request.
@@ -600,7 +601,7 @@ Tests never use the internet, a real model, or your private data folder. Memory 
 
 **Change how Mavis talks**
 
-Edit `src/mavis/manner.toml`: the greeting, the goodbye, how it introduces itself and the help text. A mistake there stops Mavis at the start and says what to fix. Approvals, refusals, results and the emergency stop are in the code, next to what they describe, and `tests/integration/test_manner.py` checks that the file cannot change them.
+Edit `src/mavis/manner.toml`: the greeting, the goodbye, how it introduces itself, the help text, and the tone that the language model is asked for. A mistake there stops Mavis at the start and says what to fix. Approvals, refusals, results and the emergency stop are in the code, next to what they describe, and `tests/integration/test_manner.py` checks that the file cannot change them.
 
 **Add a device action**
 
