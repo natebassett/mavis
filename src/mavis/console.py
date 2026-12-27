@@ -1,70 +1,38 @@
-from mavis.logs import setup_logger
-from mavis.orchestrator import Orchestrator
+"""The typed conversation loop."""
+
+from __future__ import annotations
+
+import logging
+import traceback
+from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
+
+EXIT_COMMANDS = frozenset({"exit", "quit", "shutdown"})
 
 
-class BackgroundService:
-    """
-    Core runtime loop for MAVIS.
+def run_console(respond: Callable[[str], str]) -> None:
+    """Answer typed input with ``respond`` until an exit command, Ctrl+C or end of input."""
+    logger.info("Console started.")
+    print("\nMAVIS online.\nType 'exit', 'quit', or 'shutdown' to stop MAVIS.\n")
 
-    This service keeps MAVIS running continuously and passes user
-    commands into the main orchestrator.
-    """
+    try:
+        while (text := input("You: ").strip()).lower() not in EXIT_COMMANDS:
+            if text:
+                print(f"MAVIS: {_safe_response(respond, text)}")
+    except (EOFError, KeyboardInterrupt):
+        pass
 
-    def __init__(self):
-        """
-        Initialises the background service and MAVIS orchestrator.
-        """
+    logger.info("Console stopped.")
+    print("\nMAVIS shutting down.")
 
-        self.logger = setup_logger("MAVIS.BackgroundService")
-        self.orchestrator = Orchestrator()
-        self.running = False
 
-    def start(self):
-        """
-        Starts the MAVIS runtime loop.
-        """
-
-        self.running = True
-
-        self.logger.info("MAVIS background service started.")
-
-        print("\nMAVIS online.")
-        print("Type 'exit', 'quit', or 'shutdown' to stop MAVIS.\n")
-
-        while self.running:
-            try:
-                # Wait for user input
-                user_input = input("You: ").strip()
-
-                if not user_input:
-                    continue
-
-                # Stop MAVIS safely
-                if user_input.lower() in ["exit", "quit", "shutdown"]:
-                    self.stop()
-                    break
-
-                response = self.orchestrator.process(user_input)
-
-                print(f"MAVIS: {response}")
-
-            except KeyboardInterrupt:
-                # Handle CTRL+C safely
-                self.logger.info("Keyboard interrupt received.")
-                self.stop()
-                break
-
-            except Exception as error:
-                self.logger.error(f"Runtime error: {error}")
-                print(f"MAVIS Error: {error}")
-
-    def stop(self):
-        """
-        Stops the MAVIS runtime loop.
-        """
-
-        self.running = False
-
-        self.logger.info("MAVIS background service stopped.")
-
-        print("\nMAVIS shutting down.")
+def _safe_response(respond: Callable[[str], str], text: str) -> str:
+    """Return the reply, or an apology if it fails, so one error does not end the session."""
+    try:
+        return respond(text)
+    except Exception as error:
+        # The error message is left out because it could repeat what the user typed.
+        location = "".join(traceback.format_tb(error.__traceback__))
+        logger.error("%s while answering:\n%s", type(error).__name__, location)
+        return "Something went wrong. The log has the details."
