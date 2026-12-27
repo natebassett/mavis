@@ -7,6 +7,7 @@ from mavis.capabilities import CapabilityRegistry
 from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.database import Database
+from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import ModelProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
@@ -37,11 +38,14 @@ def create_orchestrator(
         MemoryGrant(read=ALL_TYPES, write=frozenset({"general"})),
         policy.may_use_memories,
     )
+    actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
+    provider = provider or PhraseProvider(simulator.home, simulator.scenes)
     return Orchestrator(
-        ActionService(registry, policy, audit, clock=clock, new_id=new_id),
+        actions,
         policy,
         audit,
         memories,
-        provider or PhraseProvider(simulator.home, simulator.scenes),
+        provider,
+        Diagnostics(settings, database, registry, actions, provider),
         model_timeout_seconds=model_timeout_seconds,
     )

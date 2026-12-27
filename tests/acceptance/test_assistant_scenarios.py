@@ -51,6 +51,8 @@ class Stage:
 
     def __init__(self, folder: Path) -> None:
         self.settings = Settings("INFO", folder / "mavis.log", folder / "mavis.sqlite3")
+        folder.mkdir()
+        self.settings.log_path.touch()
         self.home = HomeSimulator.with_default_fixture()
         self.clock = ManualClock(datetime(2026, 1, 1, 12, tzinfo=UTC))
         self.ids = numbered_ids()
@@ -133,7 +135,11 @@ def test_scenario(tmp_path, script):
     first, second = Stage(tmp_path / "first"), Stage(tmp_path / "second")
     try:
         # Playing it twice shows that the same words always lead to the same result.
-        assert first.play(script) == second.play(script)
+        replies = [
+            [reply.replace(str(stage.settings.log_path), "log") for reply in stage.play(script)]
+            for stage in (first, second)
+        ]
+        assert replies[0] == replies[1]
         assert first.record() == second.record()
     finally:
         for stage in (first, second):
