@@ -244,9 +244,10 @@ To add one, add it to `Preference` with its check, then say in `conversation/pre
 
 - **Only what someone chose is read:** `.txt` and `.md` files of up to 2 MB, in a place they typed as a whole path and confirmed. Hidden files and links are left out, so nothing outside the place can be reached.
 - **A place that is too big is refused, never cut short.** Otherwise "I found nothing" could be wrong. The limits are at the top of `reading.py`.
-- **Every search first compares the size and time of each file,** and reads only what is new or changed. Files are read before the database is opened for writing, so a slow drive never delays a reminder.
+- **Every search first compares the size and time of each file,** and reads only what is new or changed. Files are read before the database is opened for writing, so a slow drive never delays a reminder. This is upkeep, so it also happens during a dry run or an emergency stop.
+- **The words of a deleted file stay until the next search,** because nothing watches the folder. If the whole place is deleted, its words go too, but Mavis still looks for it. The words from an unplugged drive are kept.
 - **When a file or place goes, the word index is built again,** because SQLite's word search only marks words as deleted. That takes under a second for 2,000 files.
-- **The text of a document reaches nobody but the reader.** Each line is quoted with `>`, control characters are removed, and the language model never sees it.
+- **The text of a document reaches nobody but the reader.** Each row is quoted with `>`, gaps are closed up and control characters are removed, so a document cannot pass for Mavis, and the language model never sees it.
 - **The search table is made when it is first needed.** A few copies of SQLite have no word search (FTS5). There, Mavis says so and everything else works.
 
 ## 4. Reminders and time

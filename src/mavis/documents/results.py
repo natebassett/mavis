@@ -6,9 +6,12 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from textwrap import wrap
 
 # Control characters, which can drive a terminal, and marks that reorder text on screen.
 _UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+# With its mark, a quoted row still fits a terminal of the usual 80 columns.
+_WIDTH = 76
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +45,16 @@ def printable(text: str) -> str:
 
 
 def quoted(passages: Sequence[Passage]) -> Iterator[str]:
-    """Yield each passage with every line marked as a quotation, then its file."""
+    """Yield each passage with every line marked as a quotation, then its file.
+
+    Lines are wrapped here, with gaps closed up. If the terminal wrapped them, the text could
+    begin a row of its own, without a mark, and pass for something Mavis said.
+    """
     for passage in passages:
-        yield from (f"> {printable(line)}" for line in passage.text.splitlines())
-        yield f"  {printable(passage.file)}"
+        for line in passage.text.splitlines():
+            yield from (f"> {row}" for row in wrap(_without_gaps(line), _WIDTH))
+        yield f"  {_without_gaps(passage.file)}"
+
+
+def _without_gaps(text: str) -> str:
+    return " ".join(printable(text).split())
