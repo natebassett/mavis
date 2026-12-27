@@ -24,6 +24,8 @@ Before continuing Phase 2, the project was reviewed and reorganised.
 - **Unused code was removed:** the message bus and agent message, the intent confidence score (it was only ever 0 or 1), capability settings, the database migration code, unused settings such as `WAKE_WORD`, and the manual check scripts. Git history keeps them if they are needed later.
 - **Search by meaning is an optional install.** It needs PyTorch, which is very large, and nothing else in Mavis depends on it.
 - **The model is downloaded only on purpose,** never while Mavis is running.
+- **Recognising who is speaking moved from long-term research to Phase 4.** It personalises replies but does not prove identity, because a recording or copied voice could fool it. High-risk actions will always need a second check.
+- **Mavis will have its own gender-neutral voice,** chosen in Phase 4.
 
 ### 10 September to 7 October 2026: digital home
 
