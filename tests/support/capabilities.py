@@ -8,6 +8,7 @@ from mavis.capabilities import (
     CapabilityRequest,
     CapabilityResult,
     PlannedStep,
+    RiskLevel,
 )
 
 
@@ -15,7 +16,9 @@ class SimulatedCapability(Capability):
     """Shared preview for the fakes below: one step that changes nothing real."""
 
     def preview(self, request: CapabilityRequest) -> CapabilityPreview:
-        step = PlannedStep(request.action, self.name, f"run {request.action}", read_only=False)
+        step = PlannedStep(
+            request.action, self.name, f"run {request.action}", RiskLevel.LOW, read_only=False
+        )
         return CapabilityPreview(request.request_id, (step,))
 
 
