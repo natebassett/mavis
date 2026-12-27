@@ -16,6 +16,7 @@ from mavis.home import DeviceCommand
 from mavis.routines import Answer, Habits, Suggestion
 
 _NOT_YOURS = "Only the owner can turn this on, and not by voice."
+_MAY_NOT_TEACH = "Only the owner can make that a routine, and not by voice."
 _STARTED = (
     "I will look at which lights and switches you change, in the last 28 days of my record and "
     "from now on. If you often change the same ones together, I will offer to make it a routine. "
@@ -105,6 +106,10 @@ class HabitTalk(Topic):
         return self._waiting.ask(question, requester)
 
     def _accept(self, suggestion: Suggestion, requester: Requester) -> str:
+        # The offer was for a typed message, but a "yes" can come from a voice.
+        if not self._policy.may_teach(requester):
+            return _MAY_NOT_TEACH
+
         def accept() -> str:
             self._habits.answer(requester.known_member_id, suggestion, Answer.YES)
             return self._ask_for_phrase(suggestion.commands, requester)
@@ -117,12 +122,6 @@ class HabitTalk(Topic):
             return "OK, I will not suggest that again."
 
         return self._gate.save(requester, "never suggest that again.", decline)
-
-    def _withdraw_offer(self, requester: Requester) -> None:
-        """Take back an open offer, because it came from what is no longer looked at."""
-        question = self._waiting.question_for(requester)
-        if question and question.is_offer:
-            self._waiting.close()
 
     def _start(self, requester: Requester) -> str:
         if not self._policy.may_teach(requester):
@@ -138,17 +137,18 @@ class HabitTalk(Topic):
         """Stop at once, even in an emergency stop or a dry run."""
         if reason := self._gate.not_for(requester):
             return reason
-        self._withdraw_offer(requester)
+        # An open offer, or the routine it is becoming, came from what is no longer looked at.
+        notice = self._waiting.move_on(requester)
         self._habits.switch(requester.known_member_id, False)
-        return "OK, I no longer look at your habits."
+        return f"{notice}OK, I no longer look at your habits."
 
     def _erase(self, requester: Requester) -> str:
         def erase() -> str:
-            self._withdraw_offer(requester)
+            notice = self._waiting.move_on(requester)
             self._habits.erase(requester.known_member_id)
             return (
-                "I have erased what I suggested and what you said to it. I will never look at "
-                "anything from before now."
+                f"{notice}I have erased what I suggested and what you said to it. I will never "
+                "look at anything from before now."
             )
 
         return self._gate.save(requester, "erase what I noticed.", erase, verb="erase")
