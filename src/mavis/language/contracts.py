@@ -68,6 +68,8 @@ class ActionProposal:
 
     def __post_init__(self) -> None:
         error = InvalidModelOutputError
+        if _is_deeper_than(_DEEPEST_PARAMETERS, self.parameters):
+            raise error("The proposed parameters are nested too deeply.")
         set_fields(
             self,
             capability=normalise_identifier(self.capability, "capability", error),
@@ -93,6 +95,8 @@ class ModelProvider(Protocol):
         ...
 
 
+_LONGEST_ANSWER = 20_000
+_DEEPEST_PARAMETERS = 5
 _OUTPUT_TYPES = {"reply": Reply, "clarification": Clarification, "action": ActionProposal}
 
 
@@ -100,12 +104,15 @@ def parse_output(raw: str | Mapping[str, Any]) -> Output:
     """Check a model's JSON answer, such as ``{"type": "reply", "text": "Hello"}``.
 
     Raises:
-        InvalidModelOutputError: The answer is not JSON, or has missing, extra or wrong fields.
+        InvalidModelOutputError: The answer is too long, is not JSON, or has missing, extra,
+            repeated or wrong fields.
     """
     if isinstance(raw, str):
+        if len(raw) > _LONGEST_ANSWER:
+            raise InvalidModelOutputError("The model's answer is too long.")
         try:
-            raw = json.loads(raw)
-        except ValueError as error:
+            raw = json.loads(raw, object_pairs_hook=_without_repeats)
+        except (ValueError, RecursionError) as error:
             raise InvalidModelOutputError("The model's answer is not valid JSON.") from error
     if not isinstance(raw, Mapping):
         raise InvalidModelOutputError("The model's answer must be a JSON object.")
@@ -120,17 +127,43 @@ def parse_output(raw: str | Mapping[str, Any]) -> Output:
     return output_type(**values)
 
 
+def _without_repeats(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Refuse JSON that gives a field twice, where Python would silently use the last."""
+    values = dict(pairs)
+    if len(values) != len(pairs):
+        raise ValueError("A field is repeated.")
+    return values
+
+
+def _is_deeper_than(limit: int, value: Any) -> bool:
+    """Whether containers are nested more than ``limit`` deep, found without recursion."""
+    level = [value]
+    for _ in range(limit + 1):
+        level = [
+            item
+            for container in level
+            if isinstance(container, (Mapping, list, tuple))
+            for item in (container.values() if isinstance(container, Mapping) else container)
+        ]
+    return bool(level)
+
+
 def consult(provider: ModelProvider, prompt: Prompt, timeout_seconds: float) -> Output | None:
     """Ask a provider, giving up after the timeout so that a late answer is never used.
 
     Raises:
-        ModelError: There is no usable answer. Nothing may be done in that case.
+        ModelError: There is no usable answer. Nothing may be done in that case. A lost
+            connection counts, but a bug in the provider is raised as it is.
     """
     answers: Queue[tuple[Any, Exception | None]] = Queue()
 
     def ask() -> None:
         try:
             answers.put((provider.respond(prompt), None))
+        except OSError as error:
+            unavailable = ModelUnavailableError("The language model could not be reached.")
+            unavailable.__cause__ = error
+            answers.put((None, unavailable))
         except Exception as error:
             answers.put((None, error))
 
