@@ -65,6 +65,13 @@ class SafetyPolicy:
             return Decision(Verdict.REFUSE, decision.risk, reason)
         return Decision(Verdict.ALLOW, decision.risk, "Approved.")
 
+    def may_use_memories(self, requester: Requester) -> bool:
+        """Whether this person may read or add memories.
+
+        Memories do not yet say whose they are, so only the owner may.
+        """
+        return self._home.role_of(requester) is HouseholdRole.OWNER
+
     def may_lift_limits(self, requester: Requester) -> bool:
         """Whether this person may end an emergency stop or a dry run."""
         is_owner = self._home.role_of(requester) is HouseholdRole.OWNER

@@ -26,7 +26,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `clock.py` | Supplies the time and new IDs | |
 | `database.py` | Opens the SQLite file and creates its tables | |
 | `validation.py` | Checks shared by the packages below | |
-| `memory/` | Saves and searches memories and preferences | database |
+| `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking) |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
 | `actions/` | Judges, approves and runs every action | capabilities, home, clock, database |
@@ -34,7 +34,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
 
-Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes, and `memory` knows nothing about either.
+Dependencies point one way, so each part can be read and tested on its own. `capabilities` knows nothing about homes or memories.
 
 **What runs today.** `mavis` starts the console, and the orchestrator repeats each message back. Intents, memory and the digital home work and are tested, but nothing calls them yet. Joining them starts with [#17](https://github.com/natebassett/mavis/issues/17).
 
@@ -117,6 +117,15 @@ Lists are ordered by importance, then newest first.
 - **The database is not locked while the model runs.** If a memory is edited in the meantime, its outdated embedding is not saved.
 - **Every memory is compared on each search.** That is simple, and takes about a second for 5,000 memories. Far more would need a vector index.
 - **Changing the model** means clearing the `embedding` column, because numbers from different models cannot be compared.
+
+### `access.py`
+
+`MemoryGate` is how everything else reaches memories. It checks two things each time:
+
+- **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and add. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
+- **Who is asking.** Only the owner, for now, because memories do not yet say whose they are.
+
+`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. `remember` skips something it already knows.
 
 ### `preferences.py`
 
