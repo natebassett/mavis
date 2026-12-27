@@ -1,29 +1,29 @@
+"""Logging setup, done once when Mavis starts."""
+
+from __future__ import annotations
+
 import logging
-import os
+from logging.handlers import RotatingFileHandler
 
-from mavis.config import ConfigManager
+from mavis.config import Settings
 
 
-def setup_logger(name: str = "MAVIS"):
-    os.makedirs("logs", exist_ok=True)
+def configure_logging(settings: Settings) -> None:
+    """Send every ``mavis.*`` logger to one size-limited file.
 
-    logger = logging.getLogger(name)
+    Logs must never contain what the user typed; see the code guide.
+    """
+    settings.log_path.parent.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        settings.log_path, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
 
-    if logger.handlers:
-        return logger
-
-    log_level = ConfigManager.get("LOG_LEVEL", "INFO").upper()
-    logger.setLevel(getattr(logging, log_level, logging.INFO))
-
-    formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-
-    file_handler = logging.FileHandler("logs/mavis.log")
-    file_handler.setFormatter(formatter)
-
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-
-    logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
-
-    return logger
+    logger = logging.getLogger("mavis")
+    logger.setLevel(settings.log_level)
+    # Keep log lines out of the conversation on screen.
+    logger.propagate = False
+    for old_handler in logger.handlers[:]:
+        logger.removeHandler(old_handler)
+        old_handler.close()
+    logger.addHandler(handler)
