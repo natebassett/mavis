@@ -19,7 +19,7 @@ HOW_TO_TEACH = (
     "To teach me a routine, say the phrase, a comma and then each step, like 'when I say film "
     "night, dim the lamp to 20 and turn off the kitchen light'."
 )
-_BAD_PHRASE = "A phrase can be one to six words, with only letters, numbers and apostrophes."
+BAD_PHRASE = "A phrase can be one to six words, with only letters, numbers and apostrophes."
 _WHERE_IT_ENDS = "I am not sure where the phrase ends. Please put it in quotes."
 _AGAIN = "Please teach me the whole routine again."
 _MOST_WORDS = 6
@@ -94,7 +94,7 @@ class LessonReader:
     def _split(self, phrase: str, steps: str) -> Lesson:
         phrase = clean(phrase)
         if not is_phrase(phrase):
-            raise UnclearLessonError(_BAD_PHRASE)
+            raise UnclearLessonError(BAD_PHRASE)
         commands: list[DeviceCommand] = []
         if joiner := _JOINER.match(steps):
             steps = steps[joiner.end() :]

@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
+from functools import partial
 
 from mavis.actions import SafetyPolicy
 from mavis.capabilities import Requester, Source
-from mavis.conversation.lessons import HOW_TO_TEACH, LessonReader, UnclearLessonError, is_phrase
+from mavis.conversation.lessons import (
+    BAD_PHRASE,
+    HOW_TO_TEACH,
+    LessonReader,
+    UnclearLessonError,
+    is_phrase,
+)
 from mavis.conversation.saving import SaveGate
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
-from mavis.home import DigitalHomeError
+from mavis.home import DeviceCommand, DigitalHomeError
 from mavis.intent import IntentType, route
 from mavis.language import ActionProposal, PhraseProvider, agrees, clean
 from mavis.routines import Routine, RoutineStore
@@ -26,6 +33,7 @@ _STEPS_FIRST = re.compile(rf"(?P<steps>.+?),? {_WHENEVER}\b.*")
 _REMOVE = re.compile(
     r"(?P<verb>remove|delete|forget) (?:the |my )?(?:routine (?P<a>.+)|(?P<b>.+) routine)"
 )
+_QUOTES = "\"“”'"
 # Words that may answer "which one?", so a phrase needs at least one other word.
 _ANSWERS = frozenset(
     "all another both either first last neither next none other percent second".split()
@@ -112,13 +120,43 @@ class RoutineTalk(Topic):
         )
 
     def _teach(self, lesson: str, requester: Requester) -> str:
-        """Read a lesson back, and save it only after a "yes"."""
         if not self._policy.may_teach(requester):
             return _NOT_YOURS
         try:
             phrase, commands = self._lessons.read(lesson)
+        except UnclearLessonError as error:
+            return str(error)
+        return self._read_back(phrase, commands, requester)
+
+    def ask_for_phrase(self, commands: Sequence[DeviceCommand], requester: Requester) -> str:
+        """Ask what to call these changes, and then go on as if they had been taught."""
+        question = Question(
+            text="What should the phrase be?",
+            asked=requester,
+            words=partial(self._name, commands),
+        )
+        return self._waiting.ask(question, requester)
+
+    def _name(
+        self, commands: Sequence[DeviceCommand], text: str, requester: Requester
+    ) -> str | None:
+        """Use a message as the phrase, unless it is plainly something else."""
+        phrase = clean(text.strip(_QUOTES))
+        if "?" in text or self._lessons.is_command(phrase):
+            return None
+        return self._read_back(phrase, commands, requester)
+
+    def _read_back(
+        self, phrase: str, commands: Sequence[DeviceCommand], requester: Requester
+    ) -> str:
+        """Say what will be saved, and save it only after a "yes"."""
+        if not self._policy.may_teach(requester):
+            return _NOT_YOURS
+        if not is_phrase(phrase):
+            return BAD_PHRASE
+        try:
             self._routines.checked(commands)
-        except (UnclearLessonError, DigitalHomeError) as error:
+        except DigitalHomeError as error:
             return str(error)
         if self._is_taken(phrase):
             return f'"{phrase}" already means something to me. Please choose another phrase.'
@@ -154,7 +192,7 @@ class RoutineTalk(Topic):
         return self._gate.save(requester, would, act, verb=verb)
 
     def _remove(self, verb: str, words: str, requester: Requester) -> str | None:
-        phrase = clean(words.strip("\"“”'"))
+        phrase = clean(words.strip(_QUOTES))
         routine = self._routines.find(phrase)
         if routine is None:
             # "Forget my morning routine" may be about a memory.

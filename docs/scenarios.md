@@ -560,9 +560,51 @@ stranger: when I say goodnight, turn off the lamp
 mavis: Only the owner can teach or change routines, and only by typing.
 ```
 
+## Habits
+
+### 39. A habit is only ever a question
+
+```text
+you: learn my habits
+mavis: I will look at which lights and switches you change, in the last 28 days of my record and from now on. If you often change the same ones together, I will offer to make it a routine. Say 'stop learning my habits' at any time.
+you: turn on the kitchen light
+mavis: Turned on the Kitchen Main Light.
+you: turn on the kitchen coffee switch
+mavis: Turned on the Kitchen Coffee Switch.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+  On 4 of the last 28 days, you asked me to turn on the Kitchen Main Light, then turn on the Kitchen Coffee Switch. Shall I make that a routine?
+you: yes
+mavis: What should the phrase be?
+you: breakfast time
+mavis: Whenever you say "breakfast time", I will:
+    1. turn on the Kitchen Main Light
+    2. turn on the Kitchen Coffee Switch
+  Shall I save that?
+you: yes
+mavis: Saved. Say "breakfast time" to start it.
+stranger: habits
+mavis: I only keep personal things for people who live here.
+you: forget my habits
+mavis: I have erased what I suggested and what you said to it. I will never look at anything from before now.
+```
+
 ## Following what was said
 
-### 39. "It" is the device that was just changed
+### 40. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light

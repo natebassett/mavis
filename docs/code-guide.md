@@ -33,7 +33,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `validation.py` | Checks shared by the packages below | |
 | `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
 | `reminders/` | Saves reminders | database, when |
-| `routines/` | Saves taught routines, and turns them back into scenes | database, home |
+| `routines/` | Saves taught routines, turns them back into scenes, and finds habits | database, home, actions (the record), when |
 | `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking), when |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
@@ -107,7 +107,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
 | `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
-| `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `records.py` | One subject each |
+| `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `habits.py`, `records.py` | One subject each |
 | `lessons.py` | Reads what someone teaches as one phrase and its steps |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
@@ -119,7 +119,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 4. **The home,** through the language provider, which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
 5. **Built-in replies** for greetings, goodbyes, help and status, if nobody else has an answer.
 
-To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`. Give it `about`, the words that show a message is about it, so that nobody can teach a routine whose phrase it would take.
+To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`. Give it `about`, the words that show a message is about it, so that nobody can teach a routine whose phrase it would take. A topic can also add a line before any reply with `notice`, or a question after it with `offer`.
 
 **Only one thing waits for an answer at a time,** for two minutes. A `Question` says who was asked, what "yes" and "no" do, and what happens if the conversation moves on instead. Asking a new one drops the old one and says so, and the new one is always shown. Otherwise a "yes" could unlock the door by accident. After any other message, Mavis asks again, so a "yes" always answers the last thing asked. Only the person who was asked can see or answer it, except that anyone who lives here may approve an action.
 
@@ -397,6 +397,16 @@ A scene cannot contain `read-state`, or the same action twice for one device.
 - **A phrase that already means something is refused.** `_is_taken` checks exact commands, the `about` words of every topic, greetings and the like, home commands, and words that could answer a question, such as "the kitchen one". The same check runs whenever a routine is started. If a newer version of Mavis has learned the phrase, the built-in meaning wins and the reply says so.
 - **A taught phrase is looked up before the language model is asked,** so it is instant.
 - **Using one allows nothing new.** It goes through `HomeTalk.propose` like every other proposal, so the safety policy judges each step for whoever is asking.
+
+### Learning from habits
+
+`routines/finding.py` is plain arithmetic on a list of changes. `routines/habits.py` decides which changes it may look at and what may be suggested, and `conversation/habits.py` asks. It is off until the owner says "learn my habits".
+
+- **It reads the record of actions, and copies nothing.** `AuditTrail.done_by` returns only what succeeded for that person with the source `PHRASE`. The language model's guesses, routines, scenes, locks and questions are left out.
+- **A habit is two to five changes in the same order within five minutes,** on at least 4 of the last 28 local days, and on at least 70% of the days when the first one was made. The limits are constants at the top of `finding.py`.
+- **It is offered when its last change has just been made,** at most once a day. The offer says how often, never when.
+- **"No" is for good,** also for anything that is more than half the same. Without an answer, it may come back after a week.
+- **"Forget my habits" sets `learn_from`,** so nothing from before that moment is ever read again.
 
 ### Using it through the capability
 

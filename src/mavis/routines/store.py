@@ -94,10 +94,11 @@ class RoutineStore:
         return _to_routine(row) if row else None
 
     def describe(self, commands: Sequence[DeviceCommand]) -> tuple[str, ...]:
-        """Return checked commands in words, such as "turn off the Kitchen Main Light"."""
+        """Return each command in words, such as "turn off the Kitchen Main Light"."""
+        devices = (self._home.device_by_id(command.device_id) for command in commands)
         return tuple(
-            describe_command(self._home.device_by_id(command.device_id), command)
-            for command in commands
+            describe_command(device, command) if device else "change a device that has gone"
+            for device, command in zip(devices, commands, strict=True)
         )
 
     def remove(self, routine: Routine) -> bool:

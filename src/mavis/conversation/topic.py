@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 from mavis.capabilities import Requester
 
@@ -21,6 +21,17 @@ class Topic:
     def answer(self, text: str, requester: Requester) -> str | None:
         """Reply to a message about this subject, or return None if it is about something else."""
         return None
+
+    def notice(self, text: str) -> str:
+        """Return a line to show before the reply to any message, or nothing."""
+        return ""
+
+    def offer(self, requester: Requester) -> str:
+        """Return a question to show after the reply to any message, or nothing."""
+        return ""
+
+    def reserve(self, commands: Iterable[str], topics: Iterable[Topic]) -> None:
+        """Hear about every exact command and subject, once they are all known."""
 
 
 def exact(commands: Mapping[str, Command]) -> dict[str, Command]:

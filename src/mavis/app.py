@@ -10,6 +10,8 @@ from mavis.capabilities import CapabilityRegistry
 from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.conversation import (
+    Change,
+    HabitTalk,
     HomeTalk,
     JustNow,
     MemoryTalk,
@@ -29,7 +31,7 @@ from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore, PreferenceStore
 from mavis.reminders import ReminderStore
-from mavis.routines import RoutineStore
+from mavis.routines import Habits, RoutineStore
 from mavis.upkeep import DailyUpkeep
 from mavis.when import to_local
 
@@ -92,16 +94,26 @@ def create_orchestrator(
         reminders_work=lambda: reminders.is_working,
         clock=clock,
     )
+    just_changed: JustNow[Change] = JustNow(turns)
     home = HomeTalk(
         actions,
         provider,
         waiting,
-        turns,
+        just_changed,
         memory_talk.related_to,
         preference_talk.dim_level_of,
         model_timeout_seconds=model_timeout_seconds,
     )
     routine_talk = RoutineTalk(routines, phrases, policy, gate, waiting, home.propose)
+    habit_talk = HabitTalk(
+        Habits(database, audit, routines, clock=clock, zone=zone),
+        policy,
+        gate,
+        waiting,
+        just_changed,
+        routines.describe,
+        routine_talk.ask_for_phrase,
+    )
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
     return Orchestrator(
         actions,
@@ -110,9 +122,8 @@ def create_orchestrator(
         home,
         records,
         reminders,
-        routine_talk,
         # "When I say dim, use 30" is a preference, and "forget routine film night" is no memory.
-        [preference_talk, routine_talk, memory_talk],
+        [preference_talk, routine_talk, habit_talk, memory_talk],
         name_of=preference_talk.name_of,
         upkeep=upkeep,
     )

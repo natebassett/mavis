@@ -3,16 +3,38 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 
 from mavis.actions import Action, ActionNotWaitingError, ActionService, Stage
 from mavis.capabilities import Requester
-from mavis.conversation.just_now import JustNow, Turns
+from mavis.conversation.just_now import JustNow
 from mavis.conversation.waiting import Question, WaitingPlace
+from mavis.home import DeviceCommand
 from mavis.language import ActionProposal, Clarification, ModelProvider, Prompt, consult
 
 # Enough to finish any question, without carrying an old conversation along.
 _LONGEST_EXCHANGE = 5
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    """What one message changed, for whatever else may refer to it."""
+
+    action: Action
+
+    @property
+    def commands(self) -> tuple[DeviceCommand, ...]:
+        """Every change that was made, in order."""
+        return tuple(
+            DeviceCommand(step.target, step.action, step.parameters) for step in self.action.steps
+        )
+
+    @property
+    def it(self) -> str:
+        """The device that "it" means next, if one was changed by name and not by a scene."""
+        is_one = len(self.action.steps) == 1 and self.action.request.action != "apply-scene"
+        return self.action.steps[0].target if is_one else ""
 
 
 class HomeTalk:
@@ -23,7 +45,7 @@ class HomeTalk:
         actions: ActionService,
         provider: ModelProvider,
         waiting: WaitingPlace,
-        turns: Turns,
+        just_changed: JustNow[Change],
         memories_for: Callable[[str, Requester], tuple[str, ...]],
         dim_level_of: Callable[[Requester], int | None],
         *,
@@ -32,7 +54,7 @@ class HomeTalk:
         self._actions = actions
         self._provider = provider
         self._waiting = waiting
-        self._changed: JustNow[str] = JustNow(turns)
+        self._just_changed = just_changed
         self._memories_for = memories_for
         self._dim_level_of = dim_level_of
         self._timeout = model_timeout_seconds
@@ -58,7 +80,8 @@ class HomeTalk:
         Raises:
             ModelError: The language model gave no usable answer, so nothing was done.
         """
-        it = it or self._changed.get(requester) or ""
+        change = self._just_changed.get(requester)
+        it = it or (change.it if change else "")
         memories = self._memories_for(text, requester)
         prompt = Prompt(text, earlier, memories, asked, it, self._dim_level_of(requester))
         output = consult(self._provider, prompt, self._timeout)
@@ -91,14 +114,9 @@ class HomeTalk:
         return notice + action.message
 
     def _note_change(self, action: Action, requester: Requester) -> None:
-        """Let "it" mean this device next, if exactly one was changed."""
-        if (
-            action.stage is Stage.SUCCEEDED
-            and action.request.action != "apply-scene"
-            and action.changes_state
-            and len(action.steps) == 1
-        ):
-            self._changed.set(action.steps[0].target, requester)
+        """Let this and the next message refer to a change, if it was made."""
+        if action.stage is Stage.SUCCEEDED and action.changes_state:
+            self._just_changed.set(Change(action), requester)
 
     def _ask_to_approve(self, action: Action, requester: Requester) -> str:
         request_id = action.request.request_id
