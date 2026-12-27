@@ -79,6 +79,16 @@ def test_nothing_is_saved_by_mistake(say, message, reply):
     assert say("what have you stored") == "I do not remember anything yet."
 
 
+def test_a_long_list_says_how_much_it_leaves_out(say):
+    for number in range(12):
+        say(f"remember that fact {number} is true")
+
+    lines = say("what have you stored").splitlines()
+
+    assert len(lines) == 12
+    assert lines[-1] == "  ... and 2 more. Ask about something specific to see them."
+
+
 def test_the_same_fact_is_kept_once(say):
     say("remember that I like tea")
 

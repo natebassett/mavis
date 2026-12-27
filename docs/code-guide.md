@@ -152,7 +152,7 @@ Lists are ordered by importance, then newest first.
 - **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and add. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
 - **Who is asking.** Only the owner, for now, because memories do not yet say whose they are.
 
-`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. `remember` skips something it already knows.
+`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. The first such search takes several seconds while the model loads. `remember` skips something it already knows.
 
 ### `preferences.py`
 
