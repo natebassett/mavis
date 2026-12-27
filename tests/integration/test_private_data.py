@@ -238,3 +238,13 @@ def test_a_renamed_onedrive_folder_is_recognised(monkeypatch, tmp_path):
     monkeypatch.setenv("OneDrive", str(tmp_path / "Cloud"))
 
     assert syncing_service(tmp_path / "Cloud" / "data") == "OneDrive"
+
+
+def test_an_interrupted_log_move_removes_the_matching_source(monkeypatch, folders):
+    folders.log_path.parent.mkdir(parents=True)
+    folders.log_path.write_text("old log")
+
+    run(monkeypatch, "--move-data")
+
+    assert folders.log_path.read_text() == "old log"
+    assert not (folders.old_log_folder / "mavis.log").exists()

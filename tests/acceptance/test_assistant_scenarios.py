@@ -97,9 +97,9 @@ class Stage:
     def shown(self) -> list[str]:
         """Return what the owner would see appear now, as if it had been printed."""
         due = self.mavis.announcements(SPEAKERS["you"])
-        for _, confirm in due:
+        for _, _, confirm in due:
             confirm()
-        return [text for text, _ in due]
+        return [text for _, text, _ in due]
 
     def make_happen(self, event: str) -> None:
         if match := re.fullmatch(r"(\d+) (minutes|days) pass", event):

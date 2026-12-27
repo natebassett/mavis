@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Hashable, Iterable
 from threading import Event, Lock, Thread
 
 logger = logging.getLogger(__name__)
@@ -11,8 +11,8 @@ logger = logging.getLogger(__name__)
 EXIT_COMMANDS = frozenset({"exit", "quit", "shutdown"})
 
 
-# What to print, and what to call once it has been printed.
-Announcement = tuple[str, Callable[[], None]]
+# The occurrence, what to print, and what to call once it has been printed.
+Announcement = tuple[Hashable, str, Callable[[], None]]
 
 
 class Announcer:
@@ -29,32 +29,51 @@ class Announcer:
         self._due = due
         self._report = report
         self._was_working = True
+        # Lines that were printed, but could not be confirmed yet.
+        self._pending: dict[Hashable, Callable[[], None]] = {}
 
     def step(self, *, show_prompt: bool = True) -> None:
-        """Print each line that is due and confirm it. A line that fails is due again later."""
-        try:
-            self._print(show_prompt)
-        except Exception as error:
-            # Tried again every second, so only the first failure goes in the log. The message
-            # is left out because it could repeat what the user typed.
-            if self._was_working:
-                logger.error("%s while showing what is due.", type(error).__name__)
-            self._was_working = False
-        else:
-            self._was_working = True
+        """Print new lines and retry marking any that have already been printed."""
+        error = self._show_due(show_prompt)
+        if error is not None and self._was_working:
+            # Tried again every second, so only the first failure goes in the log. The message is
+            # left out because it could repeat what the user typed.
+            logger.error("%s while showing what is due.", type(error).__name__)
+        self._was_working = error is None
         self._report(self._was_working)
 
-    def _print(self, show_prompt: bool) -> None:
+    def _show_due(self, show_prompt: bool) -> Exception | None:
         # The first line starts below the prompt that is already there.
         start = "\n"
+        error = None
         try:
-            for text, confirm in self._due():
-                print(f"{start}MAVIS: {text}", flush=True)
-                start = ""
-                confirm()
+            for key, text, confirm in self._due():
+                if key in self._pending:
+                    continue
+                try:
+                    print(f"{start}MAVIS: {text}", flush=True)
+                except Exception as failure:
+                    error = failure
+                else:
+                    start = ""
+                    self._pending[key] = confirm
+        except Exception as failure:
+            error = failure
         finally:
             if show_prompt and not start:
-                _prompt()
+                try:
+                    _prompt()
+                except Exception as failure:
+                    error = failure
+
+        for key, confirm in list(self._pending.items()):
+            try:
+                confirm()
+            except Exception as failure:
+                error = failure
+            else:
+                del self._pending[key]
+        return error
 
 
 def run_console(respond: Callable[[str], str], announcer: Announcer | None = None) -> None:
@@ -72,15 +91,17 @@ def run_console(respond: Callable[[str], str], announcer: Announcer | None = Non
             # If a reply is on its way, there is another chance in a second.
             if talking.acquire(blocking=False):
                 try:
-                    announcer.step()
+                    if not stopped.is_set():
+                        announcer.step()
                 finally:
                     talking.release()
 
     if announcer:
         announcer.step(show_prompt=False)
     _prompt()
-    if announcer:
-        Thread(target=announce_while_idle, daemon=True).start()
+    worker = Thread(target=announce_while_idle, daemon=True) if announcer else None
+    if worker:
+        worker.start()
     try:
         while (text := input().strip()).lower() not in EXIT_COMMANDS:
             with talking:
@@ -89,11 +110,13 @@ def run_console(respond: Callable[[str], str], announcer: Announcer | None = Non
                 _prompt()
     except (EOFError, KeyboardInterrupt):
         pass
-    stopped.set()
-    # Wait for a line that is being printed, so that it is also confirmed.
-    with talking:
-        logger.info("Console stopped.")
-        print("\nMAVIS shutting down.")
+    finally:
+        stopped.set()
+        # Wait for a line that is being printed, so that it is also confirmed.
+        if worker:
+            worker.join()
+    logger.info("Console stopped.")
+    print("\nMAVIS shutting down.")
 
 
 def _prompt() -> None:

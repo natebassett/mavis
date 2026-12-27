@@ -92,7 +92,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 `Announcer` prints what becomes due, such as a reminder. `input()` blocks until someone presses Enter, so a second thread calls `Announcer.step()` every second.
 
 - **Nothing can appear between a message and its reply.** One lock is held from the moment a message arrives until the next prompt is printed. If a reply is on its way, the announcer tries again a second later.
-- **A line is confirmed only after it was printed.** After a crash it may be shown twice, but never lost.
+- **A line is confirmed only after it was printed.** Mavis retries a failed confirmation without reprinting the line during the same run. A crash can still show it twice.
 - **What was half typed is kept,** because the terminal holds it until Enter is pressed.
 
 - **It stops on** `exit`, `quit`, `shutdown`, Ctrl+C, or the end of the input (Ctrl+Z, or a piped file finishing).
@@ -180,7 +180,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 
 1. The change and a note that traces are left are saved in one transaction.
 2. The backup is deleted, and `VACUUM` writes the file again without its unused parts. Its working copy stays in memory, not on the disk.
-3. The note is removed. If anything failed, the note stays, `status` says so, and Mavis tries again at every start.
+3. The note is removed. If anything failed, the note stays and `status` says so. At every start Mavis retries and warns if traces remain.
 
 **Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
 

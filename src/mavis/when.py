@@ -40,6 +40,14 @@ _MONTH = "(?:" + "|".join(month.lower() for month in _MONTHS) + ")"
 _ORDINAL = r"[0-9]{1,2}(?:st|nd|rd|th)?"
 _ANNUAL = rf"(?:{_ORDINAL} {_MONTH}|{_MONTH} {_ORDINAL})"
 _DATE = rf"(?:[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}|{_ANNUAL}(?: [0-9]{{4}})?)"
+# 3/4 is a day in March or in April, depending on the country, so it is never guessed.
+_THREE_NUMBERS = r"[0-9]{1,2}([/-])[0-9]{1,2}\1[0-9]{2,4}"
+_TWO_NUMBERS = r"[0-9]{1,2}/[0-9]{1,2}"
+_UNCLEAR_DATE = re.compile(
+    rf"(?<![\w/-])(?:{_THREE_NUMBERS}|(?:on|by|until|till|from) {_TWO_NUMBERS})(?![\w/-])", re.I
+)
+_UNCLEAR_END = re.compile(rf"\b(?:until|till) (?:{_THREE_NUMBERS}|{_TWO_NUMBERS})$", re.I)
+_DATE_IN_WORDS = "Please write the date in words, like 31 March."
 _DAY = rf"(?:today|tomorrow|(?:(?:on|next) )?(?:{_WEEKDAY})|(?:on )?{_DATE})"
 _PART = "morning|afternoon|evening"
 _SMALL = (
@@ -229,8 +237,14 @@ def _scheduled(
 
 
 def split_when(text: str) -> tuple[str, tuple[tuple[str, str], ...]]:
-    """Separate the remaining words from the recognised parts of a time phrase."""
+    """Separate the remaining words from the recognised parts of a time phrase.
+
+    Raises:
+        UnclearTimeError: It has a date in numbers, such as 3/4.
+    """
     text = _clean(text)
+    if _UNCLEAR_DATE.search(text):
+        raise UnclearTimeError(_DATE_IN_WORDS)
     blocks = _blocks(text)
     parts = tuple((match.lastgroup, match[0]) for block in blocks for match in block)
     for block in reversed(blocks):
@@ -277,9 +291,11 @@ def find_end_date(text: str, today: date) -> tuple[date, str] | None:
     """Return the inclusive last day and remaining text, or None if the text does not end.
 
     Raises:
-        UnclearTimeError: It names a day that does not exist.
+        UnclearTimeError: It names a day that does not exist, or is in numbers, such as 3/4.
     """
     text = _clean(text)
+    if _UNCLEAR_END.search(text):
+        raise UnclearTimeError(_DATE_IN_WORDS)
     match = _END.search(text)
     # "I work from Monday until Friday" describes a week, not when this stops being true.
     if not match or _BEGINS.search(text, 0, match.start()):

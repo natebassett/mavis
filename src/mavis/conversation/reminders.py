@@ -70,6 +70,12 @@ class ReminderTalk(Topic):
 
     def answer(self, text: str, requester: Requester) -> str | None:
         """Reply to a clear reminder request, or let another topic answer."""
+        try:
+            return self._answer(text, requester)
+        except UnclearTimeError as error:
+            return str(error)
+
+    def _answer(self, text: str, requester: Requester) -> str | None:
         message = clean(text)
         if match := _CANCEL.fullmatch(message):
             return self._cancel_matching(requester, match[1] or match[2] or "")
@@ -180,7 +186,10 @@ class ReminderTalk(Topic):
         phrase = clean(text)
         if re.fullmatch(r"[0-9]{1,2}", phrase):
             phrase = f"at {phrase}"
-        rest, parts = split_when(phrase)
+        try:
+            rest, parts = split_when(phrase)
+        except UnclearTimeError as error:
+            return str(error)
         if rest or not parts:
             return None
         kinds = {kind for kind, _ in parts}
@@ -259,23 +268,27 @@ class ReminderTalk(Topic):
             return reason
         question = self._numbered(requester, items, "Which reminder should I cancel?")
         return self._waiting.ask(
-            Question(text=question, asked=requester, words=self._get_number), requester
+            Question(text=question, asked=requester, words=partial(self._get_number, items)),
+            requester,
         )
 
-    def _get_number(self, text: str, requester: Requester) -> str | None:
+    def _get_number(
+        self, items: tuple[Reminder, ...], text: str, requester: Requester
+    ) -> str | None:
         number = clean(text)
-        return self._cancel_matching(requester, number) if re.fullmatch(r"[0-9]+", number) else None
+        if re.fullmatch(r"[0-9]+", number):
+            return self._cancel_number(requester, items, int(number))
+        return None
+
+    def _cancel_number(self, requester: Requester, items: tuple[Reminder, ...], number: int) -> str:
+        return self._cancel(requester, items[number - 1]) if 0 < number <= len(items) else _MISSING
 
     def _cancel_matching(self, requester: Requester, target: str) -> str:
         if reason := self._gate.not_for(requester):
             return reason
         member = requester.known_member_id
         if re.fullmatch(r"[0-9]+", target):
-            items = self._lists.get(member, ())
-            number = int(target)
-            if 0 < number <= len(items):
-                return self._cancel(requester, items[number - 1])
-            return _MISSING
+            return self._cancel_number(requester, self._lists.get(member, ()), int(target))
         items = self._store.list_for(member)
         if not target:
             return self._choose(requester, items) if items else "You have no reminders."
@@ -288,18 +301,20 @@ class ReminderTalk(Topic):
         return self._cancel(requester, matches[0]) if matches else _MISSING
 
     def _cancel(self, requester: Requester, item: Reminder) -> str:
-        if item.repeat:
+        saved = self._store.list_for(requester.known_member_id)
+        current = next((reminder for reminder in saved if reminder.id == item.id), None)
+        if current is None:
+            return _MISSING
+        if current.repeat:
             if reason := self._gate.refusal(requester, "cancel a reminder.", verb="cancel"):
                 return reason
-            if item not in self._store.list_for(requester.known_member_id):
-                return _MISSING
             question = Question(
                 text=_NEXT,
                 asked=requester,
-                words=partial(self._repeat_choice, item),
+                words=partial(self._repeat_choice, current),
             )
             return self._waiting.ask(question, requester)
-        return self._finish_cancel(requester, item)
+        return self._finish_cancel(requester, current)
 
     def _repeat_choice(self, item: Reminder, text: str, requester: Requester) -> str | None:
         answer = clean(text)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import partial
 
-from mavis.actions import Action, ActionService, Stage
+from mavis.actions import Action, ActionNotWaitingError, ActionService, Stage
 from mavis.capabilities import Requester
 from mavis.conversation.just_now import JustNow, Turns
 from mavis.conversation.waiting import Question, WaitingPlace
@@ -92,7 +92,12 @@ class HomeTalk:
 
     def _note_change(self, action: Action, requester: Requester) -> None:
         """Let "it" mean this device next, if exactly one was changed."""
-        if action.stage is Stage.SUCCEEDED and action.changes_state and len(action.steps) == 1:
+        if (
+            action.stage is Stage.SUCCEEDED
+            and action.request.action != "apply-scene"
+            and action.changes_state
+            and len(action.steps) == 1
+        ):
             self._changed.set(action.steps[0].target, requester)
 
     def _ask_to_approve(self, action: Action, requester: Requester) -> str:
@@ -106,11 +111,20 @@ class HomeTalk:
             self._note_change(answered, approver)
             return answered.message
 
+        def decline(
+            person: Requester, *, expired: str = "That request had already run out."
+        ) -> str:
+            try:
+                return self._actions.cancel(request_id, person).message
+            except ActionNotWaitingError:
+                return expired
+
         question = Question(
             text=action.message,
             asked=requester,
             yes=approve,
-            no=lambda person: self._actions.cancel(request_id, person).message,
+            no=decline,
+            moved_on=partial(decline, expired=""),
             is_shared=True,
             answer_by=action.answer_by,
         )

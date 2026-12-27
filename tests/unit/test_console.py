@@ -1,7 +1,7 @@
 """The console answers, survives errors, stops cleanly and keeps typed text private."""
 
 import logging
-from threading import Event
+from threading import Event, Thread
 
 import pytest
 
@@ -70,7 +70,7 @@ def test_an_announcement_appears_while_input_is_blocked(monkeypatch, capsys):
         return "exit"
 
     def announce():
-        return [("Reminder: buy milk.", shown.set)] if reading.is_set() else []
+        return [(1, "Reminder: buy milk.", shown.set)] if reading.is_set() else []
 
     monkeypatch.setattr("builtins.input", read)
 
@@ -87,7 +87,7 @@ def test_a_line_that_was_not_printed_is_not_confirmed_and_only_the_first_failure
     def fail(*args, **kwargs):
         raise OSError("secret")
 
-    announcer = Announcer(lambda: [("secret", lambda: confirmed.append(1))], reports.append)
+    announcer = Announcer(lambda: [(1, "secret", lambda: confirmed.append(1))], reports.append)
     with monkeypatch.context() as broken:
         broken.setattr("builtins.print", fail)
         announcer.step()
@@ -115,3 +115,43 @@ def test_nothing_appears_between_a_message_and_its_reply(monkeypatch, capsys):
     run_console(respond, Announcer(lambda: checks.append(1) or []))
 
     assert "MAVIS: HELLO" in capsys.readouterr().out
+
+
+def test_console_joins_the_worker_on_exit(monkeypatch, type_lines):
+    joined = []
+
+    class RecordingThread(Thread):
+        def join(self):
+            super().join(timeout=2)
+            joined.append(not self.is_alive())
+
+    monkeypatch.setattr("mavis.console.Thread", RecordingThread)
+    type_lines("exit")
+
+    run_console(str.upper, Announcer(lambda: []))
+
+    assert joined == [True]
+
+
+def test_a_failed_confirmation_retries_without_printing_again_or_blocking_others(capsys):
+    reports = []
+    pending = {1, 2}
+    attempts = []
+
+    def confirm_first():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise OSError
+        pending.remove(1)
+
+    def due():
+        lines = [(1, "first", confirm_first), (2, "second", lambda: pending.remove(2))]
+        return [line for line in lines if line[0] in pending]
+
+    announcer = Announcer(due, reports.append)
+    for _ in range(3):
+        announcer.step(show_prompt=False)
+
+    assert capsys.readouterr().out.splitlines() == ["", "MAVIS: first", "MAVIS: second"]
+    assert reports == [False, False, True]
+    assert not pending

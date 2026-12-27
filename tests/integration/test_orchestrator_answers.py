@@ -4,12 +4,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from mavis.actions import ActionService
 from mavis.app import create_orchestrator
 from mavis.capabilities import Requester
 from mavis.clock import ManualClock
 from mavis.config import Settings
 from mavis.home import HomeSimulator
 from mavis.language import ScriptedProvider
+from tests.support.talk import MEMBER
+from tests.support.talk import Talk as HouseholdTalk
 
 OWNER = Requester("mavis-owner", "typed", 1.0)
 STRANGER = Requester()
@@ -99,7 +102,9 @@ def test_a_stranger_does_not_hear_what_the_owner_was_asked(talk):
     for message in ("blah", "yes", "waiting", "why", "status", "cancel"):
         assert "Entrance" not in talk(message, STRANGER)
     assert talk("turn on the lamp", STRANGER).startswith("I have cancelled an earlier request.\n")
-    assert talk("yes").startswith("Nothing is waiting")
+    assert talk("yes") == (
+        "Your earlier question was dropped, because someone else asked for something."
+    )
     assert talk.locked
 
     question = {"type": "clarification", "question": "Your sister Rosa, or someone else?"}
@@ -182,3 +187,38 @@ def test_waiting_shows_a_question_only_to_the_person_who_was_asked(talk):
     assert talk("waiting", Requester("mavis-guest", "typed", 1.0)) == (
         "Only people who live here can ask about that."
     )
+
+
+def test_a_yes_for_a_dropped_question_does_not_approve_another_persons_request(tmp_path):
+    talk = HouseholdTalk(tmp_path)
+    talk("remember that I like tea", MEMBER)
+    talk("what do you know about me?", MEMBER)
+    talk("forget 1", MEMBER)
+    assert talk("unlock the front door") == UNLOCK
+
+    assert talk("yes", MEMBER) == (
+        "Your earlier question was dropped, because someone else asked for something.\n" + UNLOCK
+    )
+    assert talk("yes", MEMBER) == "Unlocked the Entrance Door Lock."
+
+
+@pytest.mark.parametrize(
+    ("answer", "reply"),
+    [
+        ("no", "That request had already run out."),
+        ("remind me to call Rosa at 7pm", "I will remind you today at 19:00: call Rosa."),
+    ],
+)
+def test_an_approval_expiring_during_decline_keeps_the_reply(tmp_path, monkeypatch, answer, reply):
+    talk = HouseholdTalk(tmp_path)
+    assert talk("unlock the front door") == UNLOCK
+    talk.clock.advance(seconds=119)
+    cancel = ActionService.cancel
+
+    def expire_then_cancel(service, request_id, requester):
+        talk.clock.advance(seconds=1)
+        return cancel(service, request_id, requester)
+
+    monkeypatch.setattr(ActionService, "cancel", expire_then_cancel)
+
+    assert talk(answer) == reply

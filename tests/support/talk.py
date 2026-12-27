@@ -55,7 +55,7 @@ class Talk:
 
     def due(self, requester=OWNER):
         """Return the lines that are due for this person, without showing them."""
-        return [line for line, _ in self.mavis.announcements(requester)]
+        return [line for _, line, _ in self.mavis.announcements(requester)]
 
     def announce(self, requester=OWNER):
         """Print what is due, as the console does every second."""
