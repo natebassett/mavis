@@ -1,14 +1,15 @@
-"""The one path every action takes: plan, judge, approve, run."""
+"""The one path every action takes: plan, judge, approve, run and record."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
-from enum import StrEnum
+from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 
-from mavis.actions.policy import Decision, SafetyPolicy, Verdict
+from mavis.actions.audit import AuditTrail
+from mavis.actions.contracts import Action, Stage
+from mavis.actions.policy import SafetyPolicy, Verdict
 from mavis.capabilities import (
     CapabilityNotFoundError,
     CapabilityPreview,
@@ -29,59 +30,21 @@ class ActionNotWaitingError(LookupError):
     """Raised when an action to approve or cancel is not waiting for an answer."""
 
 
-class Stage(StrEnum):
-    """Where an action has got to."""
-
-    PLANNED = "planned"
-    WAITING = "waiting"
-    APPROVED = "approved"
-    RUNNING = "running"
-    # An action ends in one of these.
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    REFUSED = "refused"
-    CANCELLED = "cancelled"
-    DRY_RUN = "dry-run"
-
-
-@dataclass(frozen=True, slots=True)
-class Action:
-    """One request and everything decided about it so far. ``message`` can be shown to the user."""
-
-    request: CapabilityRequest
-    stage: Stage
-    message: str
-    at: datetime
-    steps: tuple[PlannedStep, ...] = ()
-    decision: Decision | None = None
-    result: CapabilityResult | None = None
-    answer_by: datetime | None = None
-
-    @property
-    def changes_state(self) -> bool:
-        """Whether any step does more than read."""
-        return any(not step.read_only for step in self.steps)
-
-    @property
-    def summary(self) -> str:
-        """The steps in words, such as "turn off the Bedroom Light and lock the Front Door"."""
-        *others, last = [step.summary for step in self.steps] or [self.request.action]
-        return f"{', '.join(others)} and {last}" if others else last
-
-
 class ActionService:
-    """Plans, judges and runs actions. Nothing else may execute a capability."""
+    """Plans, judges, runs and records actions. Nothing else may execute a capability."""
 
     def __init__(
         self,
         registry: CapabilityRegistry,
         policy: SafetyPolicy,
+        audit: AuditTrail,
         *,
         clock: Clock = system_clock,
         new_id: IdSource = random_id,
     ) -> None:
         self._registry = registry
         self._policy = policy
+        self._audit = audit
         self._clock = clock
         self._new_id = new_id
         self._waiting: dict[str, Action] = {}
@@ -111,7 +74,7 @@ class ActionService:
         held = judged.changes_state and (self.stopped or self.dry_run)
         if decision.verdict is Verdict.CONFIRM and not held:
             judged = replace(judged, answer_by=self._clock() + APPROVAL_LIFETIME)
-            question = f"This would {judged.summary}. {decision.reason} Shall I go ahead?"
+            question = f"This would {judged.summary}, which is high risk. Shall I go ahead?"
             waiting = self._move(judged, Stage.WAITING, question)
             self._waiting[request.request_id] = waiting
             return waiting
@@ -126,14 +89,15 @@ class ActionService:
         action = self._find_waiting(request_id)
         decision = self._policy.decide_approval(approver, action.steps)
         if decision.verdict is not Verdict.ALLOW:
-            return self._move(action, Stage.WAITING, decision.reason)
+            return self._move(action, Stage.WAITING, decision.reason, by=approver)
 
         del self._waiting[request_id]
         # What was approved must be exactly what runs.
         if _commands(self._preview(action.request).steps) != _commands(action.steps):
             reason = "What this would do has changed since I asked. Please ask me again."
-            return self._move(action, Stage.REFUSED, reason)
-        return self._run(self._move(action, Stage.APPROVED, decision.reason))
+            return self._move(action, Stage.REFUSED, reason, by=approver)
+        approved = replace(action, decision=decision)
+        return self._run(self._move(approved, Stage.APPROVED, decision.reason, by=approver))
 
     def cancel(self, request_id: str, requester: Requester) -> Action:
         """Drop a waiting action. Anyone may, because it only makes Mavis do less.
@@ -144,7 +108,7 @@ class ActionService:
         action = self._find_waiting(request_id)
         del self._waiting[request_id]
         message = f"Cancelled. I will not {action.summary}."
-        return self._move(action, Stage.CANCELLED, message)
+        return self._move(action, Stage.CANCELLED, message, by=requester)
 
     def waiting(self) -> tuple[Action, ...]:
         """Return the actions waiting for approval, oldest first, after dropping expired ones."""
@@ -160,29 +124,35 @@ class ActionService:
         for action in self.waiting():
             self.cancel(action.request.request_id, requester)
         message = "Emergency stop is on. I will not change anything until the owner says resume."
-        return self._note("emergency-stop", requester, Stage.SUCCEEDED, message)
+        return self._note("stop-making-changes", requester, Stage.SUCCEEDED, message)
 
     def resume(self, requester: Requester) -> Action:
         """End an emergency stop, if the owner asks."""
         if not self._policy.may_lift_limits(requester):
             message = "Only the owner can end an emergency stop, and not by voice."
-            return self._note("resume", requester, Stage.REFUSED, message)
+            return self._note("make-changes-again", requester, Stage.REFUSED, message)
+        # Lifted only once recorded. Limits are the other way round: applied first.
+        message = "I can make changes again."
+        note = self._note("make-changes-again", requester, Stage.SUCCEEDED, message)
         self.stopped = False
-        return self._note("resume", requester, Stage.SUCCEEDED, "I can make changes again.")
+        return note
 
     def set_dry_run(self, on: bool, requester: Requester) -> Action:
         """Turn practice mode on for anyone, or off for the owner."""
-        name = f"dry-run-{'on' if on else 'off'}"
+        name = "start-a-dry-run" if on else "end-the-dry-run"
         if not on and not self._policy.may_lift_limits(requester):
             message = "Only the owner can end a dry run, and not by voice."
             return self._note(name, requester, Stage.REFUSED, message)
-        self.dry_run = on
+        if on:
+            self.dry_run = True
         message = (
             "Dry run is on. I will say what I would do, without doing it."
             if on
             else "Dry run is off. I can make changes again."
         )
-        return self._note(name, requester, Stage.SUCCEEDED, message)
+        note = self._note(name, requester, Stage.SUCCEEDED, message)
+        self.dry_run = on
+        return note
 
     def _run(self, action: Action) -> Action:
         """Execute a judged action. The only place a capability is run."""
@@ -194,7 +164,8 @@ class ActionService:
             message = f"Dry run: nothing changed. I would {first}{action.summary}."
             return self._move(action, Stage.DRY_RUN, message)
 
-        running = self._move(action, Stage.RUNNING, "Started.")
+        # Recorded before it runs, so nothing can happen without leaving a trace.
+        running = self._move(action, Stage.RUNNING, action.decision.reason)
         try:
             result = self._registry.execute(action.request)
         except Exception:
@@ -210,9 +181,13 @@ class ActionService:
         }.get(result.status, Stage.REFUSED)
         return self._move(replace(action, result=result), stage, result.message)
 
-    def _move(self, action: Action, stage: Stage, message: str) -> Action:
-        """Return the action at a new stage."""
-        return replace(action, stage=stage, message=message, at=self._clock())
+    def _move(
+        self, action: Action, stage: Stage, message: str, by: Requester | None = None
+    ) -> Action:
+        """Record that an action reached a stage, because of ``by`` or whoever asked for it."""
+        moved = replace(action, stage=stage, message=message, at=self._clock())
+        self._audit.record(moved, by or action.request.requester)
+        return moved
 
     def _note(self, name: str, requester: Requester, stage: Stage, message: str) -> Action:
         """Treat a change to the service itself as an action, so it is recorded like one."""

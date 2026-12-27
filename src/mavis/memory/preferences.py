@@ -1,6 +1,6 @@
 """Named settings the user has chosen."""
 
-from mavis.memory.database import Database
+from mavis.database import Database
 
 
 class PreferenceStore:

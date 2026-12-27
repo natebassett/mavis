@@ -24,11 +24,12 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `orchestrator.py` | Decides how to answer | |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
+| `database.py` | Opens the SQLite file and creates its tables | |
 | `validation.py` | Checks shared by the packages below | |
-| `memory/` | Saves and searches memories and preferences | |
+| `memory/` | Saves and searches memories and preferences | database |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
-| `actions/` | Judges, approves and runs every action | capabilities, home, clock |
+| `actions/` | Judges, approves and runs every action | capabilities, home, clock, database |
 | `language/` | The language model contract, and what meets it | validation |
 
 Each package's `__init__.py` lists its public names, so other code imports from `mavis.home` rather than from a file inside it.
@@ -84,7 +85,8 @@ Dependencies point one way, so each part can be read and tested on its own. `cap
 ## 3. Memory
 
 ```python
-from mavis.memory import Database, MemoryStore, PreferenceStore
+from mavis.database import Database
+from mavis.memory import MemoryStore, PreferenceStore
 
 database = Database(settings.database_path)
 memories = MemoryStore(database)
@@ -94,7 +96,7 @@ memories.search_text("spicy")
 
 ### `database.py`
 
-`Database` creates the file and its two tables, `memories` and `preferences`. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows.
+This sits outside `memory/` because the record of actions uses the same file. `Database` creates the file and its tables: `memories`, `preferences` and `action_events`. `connect()` saves the changes if the block succeeds, undoes them if it fails, and always closes the connection. SQLite's own `with connection` does not close it, which can keep the file locked on Windows.
 
 ### `memories.py`
 
@@ -281,24 +283,30 @@ Unexpected errors are not turned into results, so real bugs stay visible.
 `actions/` is the one path from a request to something happening.
 
 ```python
-from mavis.actions import ActionService, SafetyPolicy
+from mavis.actions import ActionService, AuditTrail, SafetyPolicy
 from mavis.capabilities import CapabilityRegistry, Requester
+from mavis.database import Database
 from mavis.home import HomeCapability, HomeSimulator
 
 house = HomeSimulator.with_default_fixture()
-actions = ActionService(CapabilityRegistry([HomeCapability(house)]), SafetyPolicy(house.home))
+registry = CapabilityRegistry([HomeCapability(house)])
+audit = AuditTrail(Database(settings.database_path))
+actions = ActionService(registry, SafetyPolicy(house.home), audit)
 owner = Requester("mavis-owner", "typed", 1.0)
 
 door = {"device_id": "entrance-door-lock", "locked": False}
 action = actions.submit("home", "set-lock-state", door, owner)
 print(action.stage, action.message)  # waiting This would unlock the Entrance Door Lock. ...
 print(actions.approve(action.request.request_id, owner).message)
+print(audit.explain(action.request.request_id))
 ```
 
 | File | Contents |
 | --- | --- |
 | `policy.py` | `SafetyPolicy`: who may do what, and what needs approval |
-| `service.py` | `ActionService`: plans, judges and runs each `Action` |
+| `contracts.py` | `Action`, and the `Stage` it has reached |
+| `service.py` | `ActionService`: plans, judges, runs and records each action |
+| `audit.py` | `AuditTrail`: the permanent record |
 
 ### Risk
 
@@ -325,6 +333,14 @@ Low and medium risk go straight from planned to running. An action can also end 
 - **Approval lasts two minutes and works once.** A late "yes" could be meant for something else.
 - **What was approved is exactly what runs.** The steps are worked out again after approval, and the action is refused if they have changed.
 - **Unexpected errors are recorded as failed and then raised,** so a bug is never reported as a success.
+
+### The record
+
+Every stage of every action is added to the `action_events` table: when, who and how they were identified, the steps and their risk, and the reason. `explain(request_id)` turns that into a few plain sentences, and `recent()` lists how the latest requests ended.
+
+- **`running` is saved before the action runs.** If it cannot be saved, the action does not happen.
+- **Nothing in the code changes or deletes an event.**
+- **What the user typed is never saved,** only the action it led to.
 
 ### Emergency stop and dry run
 

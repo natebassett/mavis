@@ -14,6 +14,7 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 | [#22](https://github.com/natebassett/mavis/issues/22) | A strict contract for language models, and a scripted stand-in for tests |
 | [#19](https://github.com/natebassett/mavis/issues/19) | Safety rules based on risk and household role |
 | [#18](https://github.com/natebassett/mavis/issues/18) | One service plans, judges, approves and runs every action |
+| [#20](https://github.com/natebassett/mavis/issues/20) | A permanent record of every action, which Mavis can explain in plain English |
 
 **Decisions**
 
