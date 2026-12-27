@@ -17,9 +17,10 @@ from mavis.home.errors import (
     UnknownSceneError,
 )
 from mavis.home.fixtures import DigitalHomeFixture, create_default_fixture
-from mavis.home.models import Device, DeviceAction, DeviceState, Home, Room, _as_tuple
+from mavis.home.models import Device, DeviceAction, DeviceState, Home, Room
 from mavis.home.rules import DeviceActionRules, DeviceCommand
 from mavis.home.scenes import Scene
+from mavis.validation import as_tuple, freeze_mapping, set_fields
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,11 +45,7 @@ class StateTransition:
         ):
             raise InvalidStateChangeError("A state transition must refer to one matching device.")
 
-        object.__setattr__(
-            self,
-            "changed_fields",
-            tuple(sorted(set(self.changed_fields))),
-        )
+        set_fields(self, changed_fields=tuple(sorted(set(self.changed_fields))))
 
     @property
     def changed(self) -> bool:
@@ -111,10 +108,7 @@ class SceneResult:
         if not isinstance(self.scene, Scene):
             raise InvalidSceneError("SceneResult requires a Scene.")
 
-        try:
-            results = _as_tuple(self.results, "results")
-        except InvalidHomeModelError as error:
-            raise InvalidSceneError(str(error)) from error
+        results = as_tuple(self.results, "results", InvalidSceneError)
 
         if not all(isinstance(result, DeviceActionResult) for result in results):
             raise InvalidSceneError("Scene results must contain DeviceActionResult values.")
@@ -122,7 +116,7 @@ class SceneResult:
         if tuple(result.command for result in results) != self.scene.commands:
             raise InvalidSceneError("Scene results must match every command in scene order.")
 
-        object.__setattr__(self, "results", results)
+        set_fields(self, results=results)
 
     @property
     def changed(self) -> bool:
@@ -138,25 +132,14 @@ class SceneResult:
 
 
 class HomeSimulator:
-    """Own isolated in-memory state for one digital-home fixture.
-
-    The simulator accepts typed device commands and enforces device-specific
-    action rules before changing state. Safety policy, persistence, resets, and
-    fault injection are intentionally handled by later Phase 2 sections.
-    """
+    """Manage isolated in-memory state for a home fixture."""
 
     def __init__(self, fixture: DigitalHomeFixture):
         if not isinstance(fixture, DigitalHomeFixture):
             raise InvalidHomeModelError("HomeSimulator requires a DigitalHomeFixture.")
 
         self._fixture = fixture
-        self._states = {
-            device_id: DeviceState(
-                device_id=state.device_id,
-                values=dict(state.values),
-            )
-            for device_id, state in fixture.initial_states.items()
-        }
+        self._states = dict(fixture.initial_states)
 
     @classmethod
     def with_default_fixture(cls) -> HomeSimulator:
@@ -223,13 +206,7 @@ class HomeSimulator:
         return scene
 
     def perform_scene(self, scene: Scene) -> SceneResult:
-        """Prepare all commands on copied state, then commit the whole scene.
-
-        No live state is changed until every command, resulting state, and
-        scene outcome has been validated. Any exception during preparation
-        leaves the original state intact. This guarantee applies to this
-        synchronous in-memory simulator, not to future physical devices.
-        """
+        """Validate and stage each command before committing the whole scene."""
         if not isinstance(scene, Scene):
             raise InvalidSceneError("HomeSimulator requires a Scene.")
 
@@ -262,7 +239,6 @@ class HomeSimulator:
 
         device = self.device_for(command.device_id)
         current_state = states[device.device_id]
-        DeviceActionRules.validate_state(device, current_state)
         state_changes = DeviceActionRules.state_changes_for(device, command)
 
         if command.action is DeviceAction.READ_STATE:
@@ -282,27 +258,17 @@ class HomeSimulator:
         previous_state: DeviceState,
         changes: Mapping[str, Any],
     ) -> StateTransition:
-        """Merge a validated state patch without mutating runtime state.
-
-        This internal primitive is reachable only after device-action rules
-        have produced a validated state patch.
-        """
+        """Merge a state patch without mutating stored state."""
         device_id = previous_state.device_id
 
         if not isinstance(changes, Mapping) or not changes:
             raise InvalidStateChangeError("State changes must be a non-empty mapping.")
 
         try:
-            validated_changes = DeviceState(
-                device_id=device_id,
-                values=changes,
-            ).values
-            new_values = dict(previous_state.values)
-            new_values.update(validated_changes)
-            current_state = DeviceState(
-                device_id=device_id,
-                values=new_values,
+            validated_changes = freeze_mapping(
+                changes, "values", InvalidHomeModelError, normalise_keys=True, deep=False
             )
+            current_state = DeviceState(device_id, {**previous_state.values, **validated_changes})
         except InvalidHomeModelError as error:
             raise InvalidStateChangeError(
                 f"Invalid state change for device '{device_id}'."

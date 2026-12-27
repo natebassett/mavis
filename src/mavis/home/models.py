@@ -1,89 +1,21 @@
-"""Immutable domain models for MAVIS's simulated digital home.
-
-These models describe *what exists* in a household. They intentionally do not
-perform an action, mutate state, or decide whether an action is safe. Those
-behaviours belong to later Phase 2 components.
-"""
+"""Immutable domain models for the simulated home."""
 
 from __future__ import annotations
 
-import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
 from mavis.home.errors import InvalidHomeModelError
-
-_IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
-_EMPTY_MAPPING: Mapping[str, Any] = MappingProxyType({})
-
-
-def _normalise_identifier(value: str, field_name: str) -> str:
-    """Return a canonical domain identifier or raise a useful model error."""
-    if not isinstance(value, str):
-        raise InvalidHomeModelError(f"{field_name} must be a string, not {type(value).__name__}.")
-
-    identifier = value.strip().lower()
-
-    if not _IDENTIFIER_PATTERN.fullmatch(identifier):
-        raise InvalidHomeModelError(
-            f"{field_name} must start with a letter and contain only letters, "
-            "numbers, underscores, or hyphens."
-        )
-
-    return identifier
-
-
-def _normalise_name(value: str, field_name: str) -> str:
-    """Return a trimmed display name or reject an empty/non-string value."""
-    if not isinstance(value, str) or not value.strip():
-        raise InvalidHomeModelError(f"{field_name} must be a non-empty string.")
-
-    return value.strip()
-
-
-def _freeze_mapping(value: Mapping[str, Any], field_name: str) -> Mapping[str, Any]:
-    """Make a shallow immutable copy of state or metadata values."""
-    if not isinstance(value, Mapping):
-        raise InvalidHomeModelError(f"{field_name} must be a mapping.")
-
-    if not value:
-        return _EMPTY_MAPPING
-
-    frozen_value: dict[str, Any] = {}
-
-    for key, item in value.items():
-        normalised_key = _normalise_identifier(key, f"{field_name} key")
-
-        if normalised_key in frozen_value:
-            raise InvalidHomeModelError(f"{field_name} must not contain duplicate normalised keys.")
-
-        frozen_value[normalised_key] = item
-
-    return MappingProxyType(frozen_value)
-
-
-def _as_tuple(value: Iterable[Any], field_name: str) -> tuple[Any, ...]:
-    """Convert an iterable to an immutable tuple with a clear error on misuse."""
-    if isinstance(value, (str, bytes)):
-        raise InvalidHomeModelError(f"{field_name} must be an iterable of models.")
-
-    try:
-        return tuple(value)
-    except TypeError as error:
-        raise InvalidHomeModelError(f"{field_name} must be an iterable of models.") from error
-
-
-def _ensure_unique_identifiers(
-    models: Iterable[Any], identifier_attribute: str, field_name: str
-) -> None:
-    """Reject duplicate identifiers in one household collection."""
-    identifiers = [getattr(model, identifier_attribute) for model in models]
-
-    if len(identifiers) != len(set(identifiers)):
-        raise InvalidHomeModelError(f"{field_name} must not contain duplicate IDs.")
+from mavis.validation import (
+    as_tuple,
+    freeze_mapping,
+    normalise_identifier,
+    normalise_name,
+    set_fields,
+)
 
 
 class DeviceType(StrEnum):
@@ -96,11 +28,7 @@ class DeviceType(StrEnum):
 
 
 class DeviceAction(StrEnum):
-    """Actions a device may declare as supported.
-
-    Whether an action is permitted for a specific type is enforced by the
-    device-action rules section, not by this static domain model.
-    """
+    """Actions a device may declare as supported."""
 
     READ_STATE = "read-state"
     SET_POWER = "set-power"
@@ -124,12 +52,11 @@ class Room:
     name: str
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "room_id",
-            _normalise_identifier(self.room_id, "room_id"),
+            room_id=normalise_identifier(self.room_id, "room_id", InvalidHomeModelError),
+            name=normalise_name(self.name, "name", InvalidHomeModelError),
         )
-        object.__setattr__(self, "name", _normalise_name(self.name, "name"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,15 +68,10 @@ class HouseholdMember:
     role: HouseholdRole = HouseholdRole.MEMBER
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "member_id",
-            _normalise_identifier(self.member_id, "member_id"),
-        )
-        object.__setattr__(
-            self,
-            "display_name",
-            _normalise_name(self.display_name, "display_name"),
+            member_id=normalise_identifier(self.member_id, "member_id", InvalidHomeModelError),
+            display_name=normalise_name(self.display_name, "display_name", InvalidHomeModelError),
         )
 
         try:
@@ -159,7 +81,7 @@ class HouseholdMember:
                 f"role must be a HouseholdRole, not {self.role!r}."
             ) from error
 
-        object.__setattr__(self, "role", role)
+        set_fields(self, role=role)
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,16 +95,11 @@ class Device:
     supported_actions: frozenset[DeviceAction] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "device_id",
-            _normalise_identifier(self.device_id, "device_id"),
-        )
-        object.__setattr__(self, "name", _normalise_name(self.name, "name"))
-        object.__setattr__(
-            self,
-            "room_id",
-            _normalise_identifier(self.room_id, "room_id"),
+            device_id=normalise_identifier(self.device_id, "device_id", InvalidHomeModelError),
+            name=normalise_name(self.name, "name", InvalidHomeModelError),
+            room_id=normalise_identifier(self.room_id, "room_id", InvalidHomeModelError),
         )
 
         try:
@@ -199,8 +116,7 @@ class Device:
                 "supported_actions must contain DeviceAction values."
             ) from error
 
-        object.__setattr__(self, "device_type", device_type)
-        object.__setattr__(self, "supported_actions", supported_actions)
+        set_fields(self, device_type=device_type, supported_actions=supported_actions)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,12 +127,13 @@ class DeviceState:
     values: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "device_id",
-            _normalise_identifier(self.device_id, "device_id"),
+            device_id=normalise_identifier(self.device_id, "device_id", InvalidHomeModelError),
+            values=freeze_mapping(
+                self.values, "values", InvalidHomeModelError, normalise_keys=True, deep=False
+            ),
         )
-        object.__setattr__(self, "values", _freeze_mapping(self.values, "values"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,18 +145,19 @@ class Home:
     rooms: tuple[Room, ...] = field(default_factory=tuple)
     members: tuple[HouseholdMember, ...] = field(default_factory=tuple)
     devices: tuple[Device, ...] = field(default_factory=tuple)
+    _rooms_by_id: Mapping[str, Room] = field(init=False, repr=False, compare=False)
+    _devices_by_id: Mapping[str, Device] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "home_id",
-            _normalise_identifier(self.home_id, "home_id"),
+            home_id=normalise_identifier(self.home_id, "home_id", InvalidHomeModelError),
+            name=normalise_name(self.name, "name", InvalidHomeModelError),
         )
-        object.__setattr__(self, "name", _normalise_name(self.name, "name"))
 
-        rooms = _as_tuple(self.rooms, "rooms")
-        members = _as_tuple(self.members, "members")
-        devices = _as_tuple(self.devices, "devices")
+        rooms = as_tuple(self.rooms, "rooms", InvalidHomeModelError)
+        members = as_tuple(self.members, "members", InvalidHomeModelError)
+        devices = as_tuple(self.devices, "devices", InvalidHomeModelError)
 
         if not all(isinstance(room, Room) for room in rooms):
             raise InvalidHomeModelError("rooms must contain Room values.")
@@ -250,13 +168,17 @@ class Home:
         if not all(isinstance(device, Device) for device in devices):
             raise InvalidHomeModelError("devices must contain Device values.")
 
-        _ensure_unique_identifiers(rooms, "room_id", "rooms")
-        _ensure_unique_identifiers(members, "member_id", "members")
-        _ensure_unique_identifiers(devices, "device_id", "devices")
+        rooms_by_id = {room.room_id: room for room in rooms}
+        devices_by_id = {device.device_id: device for device in devices}
+        if len(rooms_by_id) != len(rooms):
+            raise InvalidHomeModelError("rooms must not contain duplicate IDs.")
+        if len({member.member_id for member in members}) != len(members):
+            raise InvalidHomeModelError("members must not contain duplicate IDs.")
+        if len(devices_by_id) != len(devices):
+            raise InvalidHomeModelError("devices must not contain duplicate IDs.")
 
-        known_room_ids = {room.room_id for room in rooms}
         unknown_room_ids = {
-            device.room_id for device in devices if device.room_id not in known_room_ids
+            device.room_id for device in devices if device.room_id not in rooms_by_id
         }
 
         if unknown_room_ids:
@@ -265,22 +187,23 @@ class Home:
                 f"Every device must belong to a known room; unknown: {unknown_rooms}."
             )
 
-        object.__setattr__(self, "rooms", rooms)
-        object.__setattr__(self, "members", members)
-        object.__setattr__(self, "devices", devices)
+        set_fields(
+            self,
+            rooms=rooms,
+            members=members,
+            devices=devices,
+            _rooms_by_id=MappingProxyType(rooms_by_id),
+            _devices_by_id=MappingProxyType(devices_by_id),
+        )
 
     def room_by_id(self, room_id: str) -> Room | None:
-        """Return a room by canonical identifier, if the household contains it."""
-        normalised_room_id = _normalise_identifier(room_id, "room_id")
-        return next(
-            (room for room in self.rooms if room.room_id == normalised_room_id),
-            None,
+        """Return a room by ID if it exists."""
+        return self._rooms_by_id.get(
+            normalise_identifier(room_id, "room_id", InvalidHomeModelError)
         )
 
     def device_by_id(self, device_id: str) -> Device | None:
-        """Return a device by canonical identifier, if the household contains it."""
-        normalised_device_id = _normalise_identifier(device_id, "device_id")
-        return next(
-            (device for device in self.devices if device.device_id == normalised_device_id),
-            None,
+        """Return a device by ID if it exists."""
+        return self._devices_by_id.get(
+            normalise_identifier(device_id, "device_id", InvalidHomeModelError)
         )

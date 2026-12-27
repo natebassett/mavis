@@ -6,47 +6,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from types import MappingProxyType
+from functools import partial
 from typing import Any
 from uuid import uuid4
 
 from mavis.capabilities.errors import InvalidCapabilityRequestError
+from mavis.validation import (
+    copy_result_data,
+    freeze_mapping,
+    normalise_identifier,
+    normalise_name,
+    set_fields,
+)
 
-_EMPTY_MAPPING: Mapping[str, Any] = MappingProxyType({})
-
-
-def _normalise_identifier(value: str, field_name: str) -> str:
-    """Return a canonical capability/action identifier or raise a clear error."""
-    if not isinstance(value, str):
-        raise InvalidCapabilityRequestError(
-            f"{field_name} must be a string, not {type(value).__name__}."
-        )
-
-    normalised = value.strip().lower()
-
-    if not normalised:
-        raise InvalidCapabilityRequestError(f"{field_name} must not be empty.")
-
-    if not normalised[0].isalpha() or not all(
-        character.isalnum() or character in {"_", "-"} for character in normalised
-    ):
-        raise InvalidCapabilityRequestError(
-            f"{field_name} must start with a letter and contain only letters, "
-            "numbers, underscores, or hyphens."
-        )
-
-    return normalised
-
-
-def _freeze_mapping(value: Mapping[str, Any], field_name: str) -> Mapping[str, Any]:
-    """Make a shallow immutable copy of a mapping supplied to a contract."""
-    if not isinstance(value, Mapping):
-        raise InvalidCapabilityRequestError(f"{field_name} must be a mapping.")
-
-    if not value:
-        return _EMPTY_MAPPING
-
-    return MappingProxyType(dict(value))
+_identifier = partial(normalise_identifier, error=InvalidCapabilityRequestError, report_empty=True)
 
 
 def _normalise_timestamp(value: datetime, field_name: str) -> datetime:
@@ -75,23 +48,11 @@ class CapabilityConfiguration:
 
     capability: str
     enabled: bool = True
-    settings: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "capability",
-            _normalise_identifier(self.capability, "capability"),
-        )
-
+        set_fields(self, capability=_identifier(self.capability, "capability"))
         if not isinstance(self.enabled, bool):
             raise InvalidCapabilityRequestError("enabled must be a boolean.")
-
-        object.__setattr__(
-            self,
-            "settings",
-            _freeze_mapping(self.settings, "settings"),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,39 +67,14 @@ class CapabilityRequest:
     requested_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
-        object.__setattr__(
+        set_fields(
             self,
-            "capability",
-            _normalise_identifier(self.capability, "capability"),
-        )
-        object.__setattr__(
-            self,
-            "action",
-            _normalise_identifier(self.action, "action"),
-        )
-        object.__setattr__(
-            self,
-            "parameters",
-            _freeze_mapping(self.parameters, "parameters"),
-        )
-        object.__setattr__(
-            self,
-            "context",
-            _freeze_mapping(self.context, "context"),
-        )
-
-        if not isinstance(self.request_id, str) or not self.request_id.strip():
-            raise InvalidCapabilityRequestError("request_id must be a non-empty string.")
-
-        object.__setattr__(
-            self,
-            "request_id",
-            self.request_id.strip(),
-        )
-        object.__setattr__(
-            self,
-            "requested_at",
-            _normalise_timestamp(self.requested_at, "requested_at"),
+            capability=_identifier(self.capability, "capability"),
+            action=_identifier(self.action, "action"),
+            parameters=freeze_mapping(self.parameters, "parameters", InvalidCapabilityRequestError),
+            context=freeze_mapping(self.context, "context", InvalidCapabilityRequestError),
+            request_id=normalise_name(self.request_id, "request_id", InvalidCapabilityRequestError),
+            requested_at=_normalise_timestamp(self.requested_at, "requested_at"),
         )
 
 
@@ -156,20 +92,9 @@ class CapabilityResult:
     completed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
-        if not isinstance(self.request_id, str) or not self.request_id.strip():
-            raise InvalidCapabilityRequestError("request_id must be a non-empty string.")
-
-        object.__setattr__(self, "request_id", self.request_id.strip())
-        object.__setattr__(
-            self,
-            "capability",
-            _normalise_identifier(self.capability, "capability"),
-        )
-        object.__setattr__(
-            self,
-            "action",
-            _normalise_identifier(self.action, "action"),
-        )
+        request_id = normalise_name(self.request_id, "request_id", InvalidCapabilityRequestError)
+        capability = _identifier(self.capability, "capability")
+        action = _identifier(self.action, "action")
 
         try:
             status = CapabilityStatus(self.status)
@@ -178,25 +103,19 @@ class CapabilityResult:
                 f"status must be a CapabilityStatus, not {self.status!r}."
             ) from error
 
-        object.__setattr__(self, "status", status)
-
-        if not isinstance(self.message, str) or not self.message.strip():
-            raise InvalidCapabilityRequestError("message must be a non-empty string.")
-
-        object.__setattr__(self, "message", self.message.strip())
-        object.__setattr__(self, "data", _freeze_mapping(self.data, "data"))
-        object.__setattr__(
+        set_fields(
             self,
-            "completed_at",
-            _normalise_timestamp(self.completed_at, "completed_at"),
+            request_id=request_id,
+            capability=capability,
+            action=action,
+            status=status,
+            message=normalise_name(self.message, "message", InvalidCapabilityRequestError),
+            data=copy_result_data(self.data, "data", InvalidCapabilityRequestError),
+            completed_at=_normalise_timestamp(self.completed_at, "completed_at"),
+            error_code=None
+            if self.error_code is None
+            else _identifier(self.error_code, "error_code"),
         )
-
-        if self.error_code is not None:
-            object.__setattr__(
-                self,
-                "error_code",
-                _normalise_identifier(self.error_code, "error_code"),
-            )
 
         if self.status is CapabilityStatus.SUCCEEDED and self.error_code:
             raise InvalidCapabilityRequestError(
@@ -216,14 +135,7 @@ class CapabilityResult:
         data: Mapping[str, Any] | None = None,
     ) -> CapabilityResult:
         """Create a successful result linked to a request."""
-        return cls(
-            request_id=request.request_id,
-            capability=request.capability,
-            action=request.action,
-            status=CapabilityStatus.SUCCEEDED,
-            message=message,
-            data={} if data is None else data,
-        )
+        return cls._build(request, CapabilityStatus.SUCCEEDED, message, data=data)
 
     @classmethod
     def rejected(
@@ -233,14 +145,7 @@ class CapabilityResult:
         error_code: str = "action_rejected",
     ) -> CapabilityResult:
         """Create a result for an action rejected by policy or configuration."""
-        return cls(
-            request_id=request.request_id,
-            capability=request.capability,
-            action=request.action,
-            status=CapabilityStatus.REJECTED,
-            message=message,
-            error_code=error_code,
-        )
+        return cls._build(request, CapabilityStatus.REJECTED, message, error_code=error_code)
 
     @classmethod
     def failed(
@@ -250,14 +155,7 @@ class CapabilityResult:
         error_code: str = "execution_failed",
     ) -> CapabilityResult:
         """Create a result for an attempted action that did not complete."""
-        return cls(
-            request_id=request.request_id,
-            capability=request.capability,
-            action=request.action,
-            status=CapabilityStatus.FAILED,
-            message=message,
-            error_code=error_code,
-        )
+        return cls._build(request, CapabilityStatus.FAILED, message, error_code=error_code)
 
     @classmethod
     def unsupported(
@@ -267,11 +165,24 @@ class CapabilityResult:
         error_code: str = "action_unsupported",
     ) -> CapabilityResult:
         """Create a result for an action the selected capability does not support."""
+        return cls._build(request, CapabilityStatus.UNSUPPORTED, message, error_code=error_code)
+
+    @classmethod
+    def _build(
+        cls,
+        request: CapabilityRequest,
+        status: CapabilityStatus,
+        message: str,
+        *,
+        data: Mapping[str, Any] | None = None,
+        error_code: str | None = None,
+    ) -> CapabilityResult:
         return cls(
             request_id=request.request_id,
             capability=request.capability,
             action=request.action,
-            status=CapabilityStatus.UNSUPPORTED,
+            status=status,
             message=message,
+            data={} if data is None else data,
             error_code=error_code,
         )

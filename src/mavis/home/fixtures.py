@@ -16,25 +16,20 @@ from mavis.home.models import (
     HouseholdMember,
     HouseholdRole,
     Room,
-    _as_tuple,
-    _normalise_identifier,
 )
 from mavis.home.rules import DeviceActionRules, DeviceCommand
 from mavis.home.scenes import Scene
+from mavis.validation import as_tuple, normalise_identifier, set_fields
 
 
 @dataclass(frozen=True, slots=True)
 class DigitalHomeFixture:
-    """A validated household, complete state baseline, and named scene catalog.
-
-    Each call to :func:`create_default_fixture` returns a fresh fixture. This
-    makes test setup repeatable while leaving state changes to the later
-    simulator component.
-    """
+    """A household with validated initial states and named scenes."""
 
     home: Home
     initial_states: Mapping[str, DeviceState]
     scenes: tuple[Scene, ...] = field(default_factory=tuple)
+    _scenes_by_id: Mapping[str, Scene] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.home, Home):
@@ -80,32 +75,28 @@ class DigitalHomeFixture:
             )
 
         for device in self.home.devices:
-            DeviceActionRules.validate_device(device)
             DeviceActionRules.validate_state(
                 device,
                 normalised_states[device.device_id],
             )
 
-        try:
-            scenes = _as_tuple(self.scenes, "scenes")
-        except InvalidHomeModelError as error:
-            raise InvalidSceneError(str(error)) from error
+        scenes = as_tuple(self.scenes, "scenes", InvalidSceneError)
 
         if not all(isinstance(scene, Scene) for scene in scenes):
             raise InvalidSceneError("Fixture scenes must contain Scene values.")
 
-        scene_ids = [scene.scene_id for scene in scenes]
-        if len(scene_ids) != len(set(scene_ids)):
+        scenes_by_id = {scene.scene_id: scene for scene in scenes}
+        if len(scenes_by_id) != len(scenes):
             raise InvalidSceneError("Fixture scenes must have unique identifiers.")
 
         for scene in scenes:
             scene.validate_for_home(self.home)
 
-        object.__setattr__(self, "scenes", scenes)
-        object.__setattr__(
+        set_fields(
             self,
-            "initial_states",
-            MappingProxyType(normalised_states),
+            scenes=scenes,
+            initial_states=MappingProxyType(normalised_states),
+            _scenes_by_id=MappingProxyType(scenes_by_id),
         )
 
     def state_for(self, device_id: str) -> DeviceState | None:
@@ -117,20 +108,13 @@ class DigitalHomeFixture:
 
     def scene_for(self, scene_id: str) -> Scene | None:
         """Look up an immutable scene by its canonical identifier."""
-        normalised_id = _normalise_identifier(scene_id, "scene_id")
-        return next(
-            (scene for scene in self.scenes if scene.scene_id == normalised_id),
-            None,
+        return self._scenes_by_id.get(
+            normalise_identifier(scene_id, "scene_id", InvalidHomeModelError)
         )
 
 
 def create_default_fixture() -> DigitalHomeFixture:
-    """Create the standard deterministic MAVIS sandbox household.
-
-    The household is intentionally fictional and compact. Its rooms and device
-    types are sufficient to exercise the first simulator without modelling a
-    real user's home.
-    """
+    """Create the standard MAVIS sandbox household."""
     rooms = (
         Room(room_id="kitchen", name="Kitchen"),
         Room(room_id="living-room", name="Living Room"),

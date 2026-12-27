@@ -8,12 +8,7 @@ from mavis.capabilities.contracts import CapabilityRequest, CapabilityResult
 
 
 class Capability(ABC):
-    """A named adapter that executes a bounded family of actions.
-
-    Capability implementations must not perform policy decisions. They receive
-    a validated request and return a terminal result. The action lifecycle and
-    safety policy layers are introduced separately in Phase 2.
-    """
+    """Execute a bounded family of capability actions."""
 
     @property
     @abstractmethod

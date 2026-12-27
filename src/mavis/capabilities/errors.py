@@ -17,9 +17,5 @@ class CapabilityNotFoundError(CapabilityError, LookupError):
     """Raised when an action targets an unregistered capability."""
 
 
-class CapabilityExecutionError(CapabilityError):
-    """Raised when a capability cannot execute the requested action."""
-
-
 class CapabilityContractError(CapabilityError):
     """Raised when a capability returns a result that breaks the contract."""

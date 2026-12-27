@@ -40,6 +40,17 @@ class DeviceActionRulesTests(unittest.TestCase):
         self.assertIsInstance(command.parameters, MappingProxyType)
         self.assertEqual({"power": True}, dict(command.parameters))
 
+    def test_command_freezes_nested_parameter_values(self) -> None:
+        values = [{" Nested Key ": {1}}]
+        command = DeviceCommand("kitchen-main-light", DeviceAction.SET_POWER, {" Power ": values})
+        values[0][" Nested Key "].add(2)
+
+        self.assertIsInstance(command.parameters["power"], tuple)
+        nested = command.parameters["power"][0]
+        self.assertIsInstance(nested, MappingProxyType)
+        self.assertIsInstance(nested[" Nested Key "], frozenset)
+        self.assertEqual(frozenset({1}), nested[" Nested Key "])
+
     def test_allowed_actions_are_specific_to_device_type(self) -> None:
         self.assertIn(
             DeviceAction.SET_BRIGHTNESS,
