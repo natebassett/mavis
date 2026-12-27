@@ -2,6 +2,27 @@
 
 What was finished, when, and the decisions behind it. Planned work is in [GitHub issues](https://github.com/natebassett/mavis/issues).
 
+## Phase 3: Mind
+
+**Planned on 27 December 2026.** Work has not started. The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
+
+Two plans were written separately, compared and merged, and then reviewed for safety before any code was written.
+
+**What the planning found**
+
+- **The database was in a folder that OneDrive copies to the internet.** Moving it is the first issue.
+- **A failed database upgrade would have been only half undone,** because of how SQLite is opened today. Upgrades get their own explicit transaction.
+- **Deleted text stays readable in the file** unless SQLite is told to clear it on every connection, and its word search needs a separate setting.
+- **A reminder could have come between "Shall I unlock the door?" and "yes".** Reminders now wait until nothing else does.
+- **The language model could have started a taught routine,** because it is told about every scene. Each action will record what chose it, and code will refuse this.
+
+**Changes to the roadmap**
+
+- Database upgrades moved from Phase 5 to Phase 3, because there is already data to protect.
+- Memories get no confidence score. Only confirmed facts are saved, so every score would be the same.
+- Changing devices on a timer moved to Phase 6. Nobody may be home, and Mavis is not always running yet.
+- Plans and to-do lists were dropped until something needs them.
+
 ## Phase 2: Sandbox
 
 **Released as version 0.2.0 on 27 December 2026.**
