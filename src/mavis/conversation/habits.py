@@ -15,7 +15,7 @@ from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.home import DeviceCommand
 from mavis.routines import Answer, Habits, Suggestion
 
-_NOT_YOURS = "Only the owner can turn this on, and only by typing."
+_NOT_YOURS = "Only the owner can turn this on, and not by voice."
 _STARTED = (
     "I will look at which lights and switches you change, in the last 28 days of my record and "
     "from now on. If you often change the same ones together, I will offer to make it a routine. "

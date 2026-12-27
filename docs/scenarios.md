@@ -557,7 +557,7 @@ mavis: "sure" already means something to me. Please choose another phrase.
 you: when I say goodnight, turn off the lamp at 9pm
 mavis: I cannot use "turn off the lamp at 9pm". I can only act right now, not later or on a condition. Nothing was changed. Please teach me the whole routine again.
 stranger: when I say goodnight, turn off the lamp
-mavis: Only the owner can teach or change routines, and only by typing.
+mavis: Only the owner can teach or change routines, and not by voice.
 ```
 
 ### 39. Words the language model understood become instant

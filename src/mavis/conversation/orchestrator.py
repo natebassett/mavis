@@ -64,7 +64,7 @@ class Orchestrator:
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
         self._commands = exact(
             {
-                "no|n|nope|no don't|don't|don't do it": self._cancel,
+                "no|n|nah|nope|no don't|don't|don't do it": self._cancel,
                 "cancel|cancel it|cancel that": self._cancel_that,
                 "never mind|nevermind|forget it|forget about it": self._cancel,
                 "stop": self._stop_or_cancel,
@@ -98,7 +98,7 @@ class Orchestrator:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
         self._upkeep()
         try:
-            notices = "".join(topic.notice(text) for topic in self._topics)
+            notices = "".join(topic.notice(text, requester) for topic in self._topics)
             reply = notices + self._reply(text, requester)
         except ActionNotWaitingError:
             # The two minutes ran out while this message was being handled.

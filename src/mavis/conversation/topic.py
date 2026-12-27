@@ -27,7 +27,7 @@ class Topic:
         """Reply to a message about this subject, or return None if it is about something else."""
         return None
 
-    def notice(self, text: str) -> str:
+    def notice(self, text: str, requester: Requester) -> str:
         """Return a line to show before the reply to any message, or nothing."""
         return ""
 

@@ -36,6 +36,8 @@ class Question:
     is_shared: bool = False
     # Mavis brought it up, so "stop" is about Mavis itself and not about this question.
     is_offer: bool = False
+    # Any words may be the answer, so not even the phrase of a routine means anything else.
+    takes_anything: bool = False
     # None means the usual time from now.
     answer_by: datetime | None = None
 

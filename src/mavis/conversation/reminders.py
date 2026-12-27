@@ -162,6 +162,7 @@ class ReminderTalk(Topic):
                     requester,
                     "What should I remind you about?",
                     partial(self._get_words, when),
+                    takes_anything=True,
                 )
             question = "When should I remind you?"
         return self._ask(requester, question, partial(self._get_time, words, parts))
@@ -171,10 +172,15 @@ class ReminderTalk(Topic):
         requester: Requester,
         question: str,
         answer: Callable[[str, Requester], str | None],
+        *,
+        takes_anything: bool = False,
     ) -> str:
-        return self._gate.refusal(requester, "set a reminder.") or self._waiting.ask(
-            Question(text=question, asked=requester, words=answer), requester
+        if reason := self._gate.refusal(requester, "set a reminder."):
+            return reason
+        asked = Question(
+            text=question, asked=requester, words=answer, takes_anything=takes_anything
         )
+        return self._waiting.ask(asked, requester)
 
     def _get_time(
         self,

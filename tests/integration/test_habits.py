@@ -171,7 +171,7 @@ def test_only_the_owner_can_turn_it_on_and_nobody_else_sees_it(talk, person):
     live(talk, 4)
     talk("no")
 
-    assert talk(ON, person) == "Only the owner can turn this on, and only by typing."
+    assert talk(ON, person) == "Only the owner can turn this on, and not by voice."
     assert "Kitchen" not in talk("habits", person)
     talk("forget my habits", person)
     assert "(you said no)" in talk("habits")

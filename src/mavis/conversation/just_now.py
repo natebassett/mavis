@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 
 from mavis.actions import APPROVAL_LIFETIME
 from mavis.capabilities import Requester
@@ -26,17 +27,18 @@ class Turns:
 
 
 class JustNow[T]:
-    """Holds what one person just did. It is gone after their next message or two minutes."""
+    """Holds what each person just did. It is gone after their next message or two minutes."""
 
     def __init__(self, turns: Turns) -> None:
         self._turns = turns
-        self._held: tuple[T, Requester, int] | None = None
+        # By member: what they did, with which message, and until when it counts.
+        self._held: dict[str, tuple[T, int, datetime]] = {}
 
     def set(self, value: T, requester: Requester) -> None:
         """Hold something for this person, unless Mavis is not sure who they are."""
-        if requester.known_member_id is not None:
-            self._held = (value, requester, self._turns.number(requester))
-            self._until = self._turns.clock() + APPROVAL_LIFETIME
+        if (member := requester.known_member_id) is not None:
+            until = self._turns.clock() + APPROVAL_LIFETIME
+            self._held[member] = (value, self._turns.number(requester), until)
 
     def get(self, requester: Requester) -> T | None:
         """Return what this person did with their last message, if it is recent."""
@@ -47,9 +49,9 @@ class JustNow[T]:
         return self._from(requester, 0)
 
     def _from(self, requester: Requester, messages_ago: int) -> T | None:
-        if self._held is None or self._turns.clock() >= self._until:
+        held = self._held.get(requester.known_member_id)
+        if held is None:
             return None
-        value, owner, number = self._held
-        is_theirs = owner.known_member_id == requester.known_member_id
+        value, number, until = held
         is_from_then = self._turns.number(requester) == number + messages_ago
-        return value if is_theirs and is_from_then else None
+        return value if is_from_then and self._turns.clock() < until else None
