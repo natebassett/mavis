@@ -1,10 +1,11 @@
 """The console answers, survives errors, stops cleanly and keeps typed text private."""
 
 import logging
+from threading import Event
 
 import pytest
 
-from mavis.console import run_console
+from mavis.console import Announcer, run_console
 
 
 @pytest.fixture
@@ -57,3 +58,60 @@ def test_an_error_does_not_end_the_session_or_log_typed_text(type_lines, capsys,
     assert "Something went wrong" in capsys.readouterr().out
     assert "RuntimeError" in caplog.text
     assert "secret" not in caplog.text
+
+
+def test_an_announcement_appears_while_input_is_blocked(monkeypatch, capsys):
+    reading = Event()
+    shown = Event()
+
+    def read():
+        reading.set()
+        assert shown.wait(2.5)
+        return "exit"
+
+    def announce():
+        return [("Reminder: buy milk.", shown.set)] if reading.is_set() else []
+
+    monkeypatch.setattr("builtins.input", read)
+
+    run_console(str.upper, Announcer(announce))
+
+    assert "You: \nMAVIS: Reminder: buy milk.\nYou: " in capsys.readouterr().out
+
+
+def test_a_line_that_was_not_printed_is_not_confirmed_and_only_the_first_failure_is_logged(
+    monkeypatch, caplog
+):
+    confirmed, reports = [], []
+
+    def fail(*args, **kwargs):
+        raise OSError("secret")
+
+    announcer = Announcer(lambda: [("secret", lambda: confirmed.append(1))], reports.append)
+    with monkeypatch.context() as broken:
+        broken.setattr("builtins.print", fail)
+        announcer.step()
+        announcer.step()
+    announcer.step()
+
+    assert confirmed == [1]
+    assert reports == [False, False, True]
+    assert caplog.text.count("OSError while showing what is due.") == 1
+    assert "secret" not in caplog.text
+
+
+def test_nothing_appears_between_a_message_and_its_reply(monkeypatch, capsys):
+    messages = iter(["hello"])
+    checks = []
+
+    def respond(text):
+        # The other thread gets a chance to run, and must not take it.
+        checks.clear()
+        Event().wait(1.2)
+        return "late" if checks else "HELLO"
+
+    monkeypatch.setattr("builtins.input", lambda: next(messages, "exit"))
+
+    run_console(respond, Announcer(lambda: checks.append(1) or []))
+
+    assert "MAVIS: HELLO" in capsys.readouterr().out

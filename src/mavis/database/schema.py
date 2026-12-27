@@ -76,4 +76,19 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         # Holds a row while erased text may still be somewhere in the files.
         "CREATE TABLE erasing (id INTEGER PRIMARY KEY CHECK (id = 1))",
     ),
+    # 4: reminders. Repeating ones also keep the time on the clock, because the UTC time of
+    # "every day at 8" moves when the clocks change.
+    (
+        """
+        CREATE TABLE reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id TEXT NOT NULL,
+            text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 200),
+            due TEXT NOT NULL,
+            repeat TEXT,
+            wall TEXT
+        )
+        """,
+        "CREATE INDEX reminders_by_member_and_due ON reminders (member_id, due, id)",
+    ),
 )

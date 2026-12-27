@@ -21,15 +21,18 @@ You: no
 MAVIS: Cancelled. I will not unlock the Entrance Door Lock.
 You: remember that my sister is called Rosa
 MAVIS: I will remember that: my sister is called Rosa
+You: remind me every weekday at 7:30am to take my tablets
+MAVIS: I will remind you every weekday at 07:30, starting tomorrow: take my tablets.
 ```
 
 - **Understanding:** fixed phrases for the home, memories and controls, then an optional language model on your own computer for freer wording. It asks when a request is unclear.
 - **Safety:** every action is previewed, judged by risk and by who is asking, approved if needed, and recorded. There is a dry run and an emergency stop.
 - **Explanations:** `why` and `history` say what was done, for whom and why.
-- **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
+- **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning. You can see, correct and forget them, and each can have an end date.
+- **Reminders:** once or repeating, shown while you use Mavis. One you missed appears the next time you start it.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 33 examples, each run as a test. Still to come: taught routines, reminders, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 36 examples, each run as a test. Still to come: taught routines, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 

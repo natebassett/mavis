@@ -10,9 +10,11 @@ from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
 from mavis.conversation import (
     HomeTalk,
+    JustNow,
     MemoryTalk,
     Orchestrator,
     RecordTalk,
+    ReminderTalk,
     SaveGate,
     Turns,
     WaitingPlace,
@@ -22,6 +24,7 @@ from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
+from mavis.reminders import ReminderStore
 from mavis.upkeep import DailyUpkeep
 from mavis.when import to_local
 
@@ -61,16 +64,21 @@ def create_orchestrator(
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
     provider = provider or _choose_provider(settings, simulator, model_timeout_seconds)
-    diagnostics = Diagnostics(settings, database, registry, actions, provider, clock=clock)
-
     waiting = WaitingPlace(clock, policy.may_see_records)
     turns = Turns(clock)
-    memory_talk = MemoryTalk(
-        memories,
-        SaveGate(policy, actions, database.has_traces),
-        waiting,
+    gate = SaveGate(policy, actions, database.has_traces)
+    memory_talk = MemoryTalk(memories, gate, waiting, clock=clock, zone=zone)
+    reminders = ReminderTalk(
+        ReminderStore(database), gate, waiting, JustNow(turns), clock=clock, zone=zone
+    )
+    diagnostics = Diagnostics(
+        settings,
+        database,
+        registry,
+        actions,
+        provider,
+        reminders_work=lambda: reminders.is_working,
         clock=clock,
-        zone=zone,
     )
     home = HomeTalk(
         actions,
@@ -81,7 +89,7 @@ def create_orchestrator(
         model_timeout_seconds=model_timeout_seconds,
     )
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
-    return Orchestrator(actions, waiting, turns, home, records, [memory_talk], upkeep)
+    return Orchestrator(actions, waiting, turns, home, records, reminders, [memory_talk], upkeep)
 
 
 def _choose_provider(

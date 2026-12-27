@@ -5,13 +5,14 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 - [1. Overview](#1-overview)
 - [2. Starting up and talking](#2-starting-up-and-talking)
 - [3. Memory](#3-memory)
-- [4. Shared validation](#4-shared-validation)
-- [5. Capabilities](#5-capabilities)
-- [6. Digital home](#6-digital-home)
-- [7. Taking action safely](#7-taking-action-safely)
-- [8. Understanding messages](#8-understanding-messages)
-- [9. Tests](#9-tests)
-- [10. Common changes](#10-common-changes)
+- [4. Reminders and time](#4-reminders-and-time)
+- [5. Shared validation](#5-shared-validation)
+- [6. Capabilities](#6-capabilities)
+- [7. Digital home](#7-digital-home)
+- [8. Taking action safely](#8-taking-action-safely)
+- [9. Understanding messages](#9-understanding-messages)
+- [10. Tests](#10-tests)
+- [11. Common changes](#11-common-changes)
 
 ## 1. Overview
 
@@ -31,6 +32,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `errors.py` | The error that stops Mavis from starting | |
 | `validation.py` | Checks shared by the packages below | |
 | `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
+| `reminders/` | Saves reminders | database, when |
 | `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking), when |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
@@ -84,7 +86,13 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 
 ### `console.py`
 
-`run_console(respond)` reads a line, passes it to `respond` and prints the reply. Taking a function rather than an orchestrator means a test can pass its own.
+`run_console(respond, announcer)` reads a line, passes it to `respond` and prints the reply. Taking a function rather than an orchestrator means a test can pass its own.
+
+`Announcer` prints what becomes due, such as a reminder. `input()` blocks until someone presses Enter, so a second thread calls `Announcer.step()` every second.
+
+- **Nothing can appear between a message and its reply.** One lock is held from the moment a message arrives until the next prompt is printed. If a reply is on its way, the announcer tries again a second later.
+- **A line is confirmed only after it was printed.** After a crash it may be shown twice, but never lost.
+- **What was half typed is kept,** because the terminal holds it until Enter is pressed.
 
 - **It stops on** `exit`, `quit`, `shutdown`, Ctrl+C, or the end of the input (Ctrl+Z, or a piped file finishing).
 - **An error does not end the session.** The user sees a short apology. The log gets the error type and where it happened, but not the error message, which could repeat what the user typed.
@@ -98,7 +106,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
 | `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
-| `memories.py`, `records.py` | One subject each |
+| `memories.py`, `reminders.py`, `records.py` | One subject each |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
@@ -166,7 +174,7 @@ This sits outside `memory/` because the record of actions uses the same file.
 - A database made by a newer Mavis is refused before anything is written.
 - The backup holds old private data, so it is deleted after seven days. `status` says if that fails.
 
-**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Everything that removes private text therefore uses `erasing()` in place of `connect()`:
+**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Forgetting, correcting and end dates therefore use `erasing()` in place of `connect()`:
 
 1. The change and a note that traces are left are saved in one transaction.
 2. The backup is deleted, and `VACUUM` writes the file again without its unused parts. Its working copy stays in memory, not on the disk.
@@ -221,7 +229,29 @@ Lists are ordered by importance, then newest first.
 
 `LocalEmbedder` loads `all-MiniLM-L6-v2` from this computer the first time it is used. If the package or model is missing, `EmbeddingUnavailableError` says what to install. Only `python -m mavis.memory.embeddings` downloads anything. Any object with an `embed` method can replace it, which is how the tests avoid needing the model.
 
-## 4. Shared validation
+## 4. Reminders and time
+
+```python
+from datetime import datetime
+
+from mavis.when import find_when
+
+find_when("call Rosa tomorrow at 9am", datetime(2026, 1, 2, 12, 0))
+# When(at=datetime(2026, 1, 3, 9, 0), rest="call Rosa")
+```
+
+`when.py` finds the time in a sentence by fixed rules, and returns the rest of the words. It never guesses: "at 7" gets the question "Do you mean 7am or 7pm?", as an `UnclearTimeError` whose text is ready to show.
+
+`ReminderStore` in `reminders/` saves each person's reminders. `ReminderTalk` in `conversation/reminders.py` makes, lists and cancels them, and says which lines are due.
+
+- **A reminder only ever says something.** It has no way to reach a device, so "remind me to unlock the door" shows those words.
+- **Due times are kept in UTC,** which has no clock changes. A repeating reminder also keeps the time on the wall clock, and each next one is worked out from that, so "every day at 8" stays at 8.
+- **A time the clocks skip** moves forward by the size of the gap. One that happens twice uses the first.
+- **It waits while any question is open,** even someone else's. Otherwise a "yes" could look like an answer to the reminder.
+- **Showing one is upkeep, not a change someone asks for,** so it still works during an emergency stop. Making and cancelling go through `SaveGate`.
+- **A reminder that has been shown is overwritten in the file,** but the backup from before an upgrade is left alone. Otherwise the first reminder would throw the safety copy away.
+
+## 5. Shared validation
 
 `validation.py` holds the checks used by both `capabilities` and `home`. Each function takes the error class to raise, so each package still raises its own errors.
 
@@ -238,7 +268,7 @@ Lists are ordered by importance, then newest first.
 
 **Result data is copied, not frozen inside.** Python can turn plain dictionaries into JSON, but not read-only ones, and results will be saved in the audit trail.
 
-## 5. Capabilities
+## 6. Capabilities
 
 A capability is anything Mavis can operate: the simulated house now, real devices later. The rest of Mavis only uses this interface, so one can be swapped for another.
 
@@ -279,9 +309,9 @@ CapabilityRequest  ->  CapabilityRegistry  ->  Capability  ->  CapabilityPreview
 | `unsupported` | That device or capability cannot do this |
 | `failed` | Tried, but did not finish |
 
-**Capabilities do not decide what is allowed.** A registry will do whatever it is asked, including unlocking the simulated door. Only `ActionService` may call `execute`, because it applies the safety rules first. See [Taking action safely](#7-taking-action-safely).
+**Capabilities do not decide what is allowed.** A registry will do whatever it is asked, including unlocking the simulated door. Only `ActionService` may call `execute`, because it applies the safety rules first. See [Taking action safely](#8-taking-action-safely).
 
-## 6. Digital home
+## 7. Digital home
 
 A made-up house held in memory. It lets the assistant and its safety rules be built and tested with nothing real at risk.
 
@@ -375,7 +405,7 @@ Unexpected errors are not turned into results, so real bugs stay visible.
 
 **A friendly scene name cannot hide a door being unlocked.** The safety rules judge every command inside a scene before any of them runs.
 
-## 7. Taking action safely
+## 8. Taking action safely
 
 `actions/` is the one path from a request to something happening.
 
@@ -451,7 +481,7 @@ Every stage of every action is added to the `action_events` table: when, who and
 
 Anyone may make Mavis do less. Only the owner may let it do more again.
 
-## 8. Understanding messages
+## 9. Understanding messages
 
 `language/` is the only place a language model touches Mavis. A model suggests; it never acts.
 
@@ -503,7 +533,7 @@ To use another kind of model, write one class with a `name`, `respond` and `prob
 
 **Is the model good enough?** `uv run python trials/score.py qwen3.5:4b` asks for the meaning of two sets of messages, and reports how many were right, the speed, the memory used and every wrong action. `practice.json` was used to improve Mavis, so only `unseen.json` is a fair score. It is a measurement, so it is not one of the automatic checks. The results are in the [language model trial](model-trial.md).
 
-## 9. Tests
+## 10. Tests
 
 | Folder | Covers |
 | --- | --- |
@@ -514,7 +544,7 @@ To use another kind of model, write one class with a `name`, `respond` and `prob
 
 Tests never use the internet, a real model, or your private data folder. Memory tests use a temporary database and a fake model.
 
-## 10. Common changes
+## 11. Common changes
 
 **Add a device action**
 

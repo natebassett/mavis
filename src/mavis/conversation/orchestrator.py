@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable, Sequence
+from functools import partial
 
 from mavis.actions import ActionNotWaitingError, ActionService
 from mavis.capabilities import Requester
 from mavis.conversation.home import HomeTalk
 from mavis.conversation.just_now import Turns
 from mavis.conversation.records import RecordTalk
+from mavis.conversation.reminders import ReminderTalk
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
@@ -56,6 +58,7 @@ class Orchestrator:
         turns: Turns,
         home: HomeTalk,
         records: RecordTalk,
+        reminders: ReminderTalk,
         topics: Sequence[Topic],
         upkeep: Callable[[], None],
     ) -> None:
@@ -64,13 +67,15 @@ class Orchestrator:
         self._turns = turns
         self._home = home
         self._records = records
-        self._topics = tuple(topics)
+        self._reminders = reminders
+        self._topics = (reminders, *topics)
         self._upkeep = upkeep
 
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
         self._commands = exact(
             {
-                "no|n|nope|no don't|don't|don't do it|cancel|cancel it|cancel that": self._cancel,
+                "no|n|nope|no don't|don't|don't do it": self._cancel,
+                "cancel|cancel it|cancel that": self._cancel_that,
                 "never mind|nevermind|forget it|forget about it": self._cancel,
                 "stop": self._stop_or_cancel,
                 "emergency stop|stop everything|stop all": self._stop,
@@ -94,10 +99,10 @@ class Orchestrator:
         text = text.encode("utf-8", "replace").decode("utf-8").strip()
         if not text:
             return "I didn't catch that."
+        self._turns.begin(requester)
         if len(text) > _LONGEST_MESSAGE:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
         self._upkeep()
-        self._turns.begin(requester)
         try:
             reply = self._reply(text, requester)
         except ActionNotWaitingError:
@@ -109,6 +114,22 @@ class Orchestrator:
         if question is None or question.yes is None or question.text in reply:
             return reply
         return f"{reply}\n{question.text}"
+
+    def announcements(self, requester: Requester) -> list[tuple[str, Callable[[], None]]]:
+        """Return each line that is due for this person, and what to call once it was shown.
+
+        There are none while a question is open, or an answer could look like it was meant for
+        the line instead.
+        """
+        self._upkeep()
+        due = self._reminders.due(requester)
+        if not self._waiting.is_empty:
+            return []
+        return [(line, partial(self._reminders.shown, requester, item)) for line, item in due]
+
+    def report_announcements(self, is_working: bool) -> None:
+        """Note whether the last attempt to show what was due worked, for ``status``."""
+        self._reminders.is_working = is_working
 
     def _reply(self, text: str, requester: Requester) -> str:
         # Looking closes and records any action that nobody approved in time.
@@ -170,6 +191,12 @@ class Orchestrator:
             return "There is nothing to cancel."
         self._waiting.close()
         return question.no(requester)
+
+    def _cancel_that(self, requester: Requester) -> str:
+        """Drop the open question, or else the reminder that was just made."""
+        if not self._waiting.is_empty:
+            return self._cancel(requester)
+        return self._reminders.cancel_that(requester) or "There is nothing to cancel."
 
     def _stop_or_cancel(self, requester: Requester) -> str:
         question = self._waiting.question_for(requester)

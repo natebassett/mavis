@@ -34,6 +34,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#31](https://github.com/natebassett/mavis/issues/31) | Every action records whether a phrase, a routine or the model chose it, and `why` says when it was the model |
 | [#32](https://github.com/natebassett/mavis/issues/32) | Each memory belongs to one person, says how Mavis was told, and can end on a day such as "until Friday" |
 | [#33](https://github.com/natebassett/mavis/issues/33) | "What do you know about me?", "correct 2 to ..." and "forget 2", with the old text cleared from every file |
+| [#36](https://github.com/natebassett/mavis/issues/36), [#39](https://github.com/natebassett/mavis/issues/39) | Reminders, once and repeating, which appear by themselves but never between a question and its answer |
 
 ## Phase 2: Sandbox
 

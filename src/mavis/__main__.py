@@ -10,7 +10,7 @@ from pathlib import Path
 from mavis.app import create_orchestrator
 from mavis.capabilities import IdentificationMethod, Requester
 from mavis.config import Settings, load_settings
-from mavis.console import run_console
+from mavis.console import Announcer, run_console
 from mavis.database import move_private_data, only_user_of, refuse_to_start_without
 from mavis.errors import StartupError
 from mavis.logs import configure_logging
@@ -48,7 +48,11 @@ def _talk(settings: Settings) -> None:
     refuse_to_start_without(settings)
     with only_user_of(settings.database_path):
         configure_logging(settings)
-        run_console(partial(create_orchestrator(settings).process, requester=CONSOLE_USER))
+        mavis = create_orchestrator(settings)
+        run_console(
+            partial(mavis.process, requester=CONSOLE_USER),
+            Announcer(partial(mavis.announcements, CONSOLE_USER), mavis.report_announcements),
+        )
 
 
 if __name__ == "__main__":
