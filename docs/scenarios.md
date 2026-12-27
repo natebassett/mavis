@@ -201,7 +201,7 @@ mavis: I cannot find "the garage light". The devices are: Kitchen Main Light, Ki
 you: turn on the living room sensor
 mavis: The Living Room Sensor cannot do that.
 you: dim the living room lamp to 150
-mavis: The brightness must be a whole number from 0 to 100.
+mavis: Brightness must be a whole number from 0 to 100.
 state: The Living Room Lamp is off, at 0% brightness.
 ```
 

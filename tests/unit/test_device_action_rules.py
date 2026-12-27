@@ -109,7 +109,7 @@ class DeviceActionRulesTests(unittest.TestCase):
                 ),
             )
 
-        with self.assertRaisesRegex(InvalidActionParametersError, "boolean"):
+        with self.assertRaisesRegex(InvalidActionParametersError, "true or false"):
             DeviceActionRules.state_changes_for(
                 self.lock,
                 DeviceCommand(

@@ -171,7 +171,7 @@ class DeviceActionRules:
         cls._require_parameters(command, expected_keys=frozenset({key}))
         if not cls._valid_field(key, command.parameters[key]):
             expected = "a whole number from 0 to 100" if key == "brightness" else "true or false"
-            raise InvalidActionParametersError(f"The {key} must be {expected}.")
+            raise InvalidActionParametersError(f"{key.capitalize()} must be {expected}.")
         return command.parameters
 
     @staticmethod
