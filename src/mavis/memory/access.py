@@ -110,6 +110,33 @@ class MemoryGate:
         self._store.add(member_id, content, memory_type, source=requester.method, ends_on=ends_on)
         return True
 
+    def correct(
+        self, memory: Memory, content: str, requester: Requester, *, ends_on: date | None = None
+    ) -> bool:
+        """Write new content over one of this person's memories, and erase the old content.
+
+        Returns:
+            False if it has changed or gone since it was read, or was never theirs.
+
+        Raises:
+            MemoryAccessError: This part of Mavis or this person may not change it.
+            ValueError: The content is blank.
+        """
+        return self._is_theirs(memory, requester) and self._store.replace(
+            memory, content.strip(), source=requester.method, ends_on=ends_on
+        )
+
+    def forget(self, memory: Memory, requester: Requester) -> bool:
+        """Erase one of this person's memories. Returns False if it has changed or gone.
+
+        Raises:
+            MemoryAccessError: This part of Mavis or this person may not erase it.
+        """
+        return self._is_theirs(memory, requester) and self._store.erase(memory)
+
+    def _is_theirs(self, memory: Memory, requester: Requester) -> bool:
+        return memory.member_id == self._check(self._grant.write, requester, memory.memory_type)
+
     def _check(
         self, granted: frozenset[str], requester: Requester, memory_type: str | None = None
     ) -> str:

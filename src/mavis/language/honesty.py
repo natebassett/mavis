@@ -21,7 +21,7 @@ _STATE = r"(?:on|off|locked|unlocked|dimmed|secure|running)"
 _ACT = (
     r"(?:turn|switch|sett?|dimm?|brighten|lock|unlock|start|stopp?|check|chang|adjust|activat|"
     r"remind|remember|sav|add|schedul|wait|send|sent|order|book|call|let you know|tell you|"
-    r"keep an eye)"
+    r"keep an eye|delet|eras|remov|clear|wip|cancell?|forg[eo]t(?:ten)?)"
     r"(?:e|ed|ing)?"
 )
 # Each one is matched against a single sentence.
@@ -30,9 +30,11 @@ _ACTED = re.compile(
     rf"\b(?:i(?:'ll|'ve|'m| will| have| am| just)?|let me)(?! (?:can|could|not|never|do not)\b)"
     rf"(?: (?!not\b|can|could)[\w']+){{0,4}}? {_ACT}\b|"
     # "Turning it off now", "Locked the door", "Done".
-    r"^(?:done|(?:turn|switch|dimm|lock|unlock)(?:ed|ing)|sett?ing)\b"
+    r"^(?:done|forgotten|(?:turn|switch|dimm|lock|unlock|delet|eras|remov|cancell?)(?:ed|ing)|"
+    r"sett?ing)\b"
     r"(?=$|[.!,]| (?:it|that|them|the|your|on|off|now)\b)|"
-    r"\b(?:has|have) been \w+|\b(?:reminder|timer|alarm) is\b",
+    r"\b(?:has|have|(?:it|that)'s) been \w+|\b(?:reminder|timer|alarm) is\b|"
+    r"\b(?:is|are|'s|'re)(?: now| all)? (?:gone|deleted|erased|removed|forgotten|cancell?ed)\b",
     re.IGNORECASE,
 )
 _STATED = re.compile(

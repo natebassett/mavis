@@ -209,6 +209,8 @@ Lists are ordered by importance, then newest first.
 - **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and change. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
 - **Who is asking.** People who live here each have their own memories, and reach only those. Guests and strangers have none.
 
+**A question never changes anything by itself.** `MemoryTalk` numbers the memories it shows, and keeps that list for each person, so "forget 2" means the one they were looking at. It asks first, checks emergency stop, dry run and the person again when the "yes" arrives, and then `correct` or `forget` compares the memory with what was shown.
+
 `recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. The first such search takes several seconds while the model loads. `remember` skips something it already knows, unless its last day is new.
 
 ### `preferences.py`
@@ -442,7 +444,7 @@ Every stage of every action is added to the `action_events` table: when, who and
 
 | | Emergency stop | Dry run |
 | --- | --- | --- |
-| Effect | Refuses every change, saves no memories and cancels anything waiting | Says what would happen, without doing or saving it |
+| Effect | Refuses every change, saves and erases nothing, and cancels anything waiting | Says what would happen, without doing or saving it |
 | Reading | Still works | Still works |
 | Who can start it | Anyone | Anyone |
 | Who can end it | The owner, not by voice | The owner, not by voice |

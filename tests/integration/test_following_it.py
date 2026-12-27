@@ -1,49 +1,25 @@
 """ "It" means the one device this person just changed, and nothing else."""
 
-from datetime import UTC, datetime
-
 import pytest
 
-from mavis.app import create_orchestrator
-from mavis.capabilities import Requester
-from mavis.clock import ManualClock
-from mavis.config import Settings
-from mavis.home import HomeSimulator
-from mavis.language import ActionProposal, LayeredProvider, PhraseProvider, ScriptedProvider
+from mavis.language import ActionProposal, ScriptedProvider
+from tests.support.talk import OWNER, STRANGER, Talk
 
-OWNER = Requester("mavis-owner", "typed", 1.0)
-STRANGER = Requester()
 WHICH = "Which device do you mean?"
 
 
-class Talk:
-    """A conversation whose language model fails the test if it is asked anything."""
-
-    def __init__(self, folder):
-        self.settings = Settings("INFO", folder / "mavis.log", folder / "mavis.sqlite3")
-        self.home = HomeSimulator.with_default_fixture()
-        self.clock = ManualClock(datetime(2026, 1, 1, tzinfo=UTC))
-        self.model = ScriptedProvider([])
-        self.start()
-
-    def start(self):
-        phrases = PhraseProvider(self.home.home, self.home.scenes)
-        self.mavis = create_orchestrator(
-            self.settings,
-            simulator=self.home,
-            provider=LayeredProvider(phrases, self.model),
-            clock=self.clock,
-        )
+class ExactTalk(Talk):
+    """A conversation in which the language model must never be asked."""
 
     def __call__(self, text, requester=OWNER):
-        reply = self.mavis.process(text, requester)
+        reply = super().__call__(text, requester)
         assert not self.model.prompts
         return reply
 
 
 @pytest.fixture
 def talk(tmp_path):
-    return Talk(tmp_path)
+    return ExactTalk(tmp_path)
 
 
 @pytest.mark.parametrize(

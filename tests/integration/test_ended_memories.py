@@ -1,57 +1,22 @@
 """A memory with an end date disappears from conversation, and then from every file."""
 
 import sqlite3
-from datetime import UTC, datetime
 
 import pytest
 
-from mavis.app import create_orchestrator
-from mavis.capabilities import Requester
-from mavis.clock import ManualClock
-from mavis.config import Settings
 from mavis.database import backup_path_for
-from mavis.home import HomeSimulator
-from mavis.language import LayeredProvider, PhraseProvider, Reply, ScriptedProvider
+from mavis.language import Reply
 from tests.support.old_database import make_old_database
+from tests.support.talk import STRANGER, Talk
 
-OWNER = Requester("mavis-owner", "typed", 1.0)
 # "The spare key is under the blue pot" is also in the database from version 0.2.0.
 SECRET = b"blue pot"
 
 
-class Talk:
-    """An assistant on Friday 2 January 2026, with an older database and a scripted model."""
-
-    def __init__(self, folder):
-        self.folder = folder
-        self.settings = Settings("INFO", folder / "mavis.log", folder / "mavis.sqlite3")
-        make_old_database(self.settings.database_path)
-        self.settings.log_path.touch()
-        self.home = HomeSimulator.with_default_fixture()
-        self.clock = ManualClock(datetime(2026, 1, 2, 12, tzinfo=UTC))
-        self.model = ScriptedProvider([Reply("Hm.")] * 9)
-        self.start()
-
-    def start(self):
-        self.mavis = create_orchestrator(
-            self.settings,
-            simulator=self.home,
-            provider=LayeredProvider(PhraseProvider(self.home.home, self.home.scenes), self.model),
-            clock=self.clock,
-            zone=UTC,
-        )
-
-    def __call__(self, text, requester=OWNER):
-        return self.mavis.process(text, requester)
-
-    def files_with(self, text):
-        files = [path for path in self.folder.rglob("*") if path.is_file()]
-        return [path.name for path in files if text in path.read_bytes()]
-
-
 @pytest.fixture
 def talk(tmp_path):
-    return Talk(tmp_path)
+    make_old_database(tmp_path / "mavis.sqlite3")
+    return Talk(tmp_path, [Reply("Hm.")] * 9)
 
 
 @pytest.mark.parametrize(
@@ -139,7 +104,7 @@ def test_a_database_that_cannot_be_tidied_is_tried_again_at_the_next_start(monke
 def test_the_model_gets_only_the_memories_of_the_person_asking(talk):
     talk("remember that the parcel is behind the red door")
 
-    talk("I wonder about the parcel", Requester())
+    talk("I wonder about the parcel", STRANGER)
     assert talk.model.prompts[-1].memories == ()
     talk("I wonder about the parcel")
     assert talk.model.prompts[-1].memories == ("the parcel is behind the red door",)

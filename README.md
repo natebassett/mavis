@@ -29,7 +29,7 @@ MAVIS: I will remember that: my sister is called Rosa
 - **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 32 examples, each run as a test. Still to come: taught routines, reminders, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 33 examples, each run as a test. Still to come: taught routines, reminders, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 

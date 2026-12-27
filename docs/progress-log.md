@@ -33,6 +33,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#30](https://github.com/natebassett/mavis/issues/30) | "Turn it off" straight after a change means that device, without the language model |
 | [#31](https://github.com/natebassett/mavis/issues/31) | Every action records whether a phrase, a routine or the model chose it, and `why` says when it was the model |
 | [#32](https://github.com/natebassett/mavis/issues/32) | Each memory belongs to one person, says how Mavis was told, and can end on a day such as "until Friday" |
+| [#33](https://github.com/natebassett/mavis/issues/33) | "What do you know about me?", "correct 2 to ..." and "forget 2", with the old text cleared from every file |
 
 ## Phase 2: Sandbox
 

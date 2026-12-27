@@ -56,7 +56,7 @@ def create_orchestrator(
     registry = CapabilityRegistry([HomeCapability(simulator)], clock=clock)
     memories = MemoryGate(
         store,
-        MemoryGrant(read=ALL_TYPES, write=frozenset({"general"})),
+        MemoryGrant(read=ALL_TYPES, write=ALL_TYPES),
         policy.may_keep_personal_data,
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
@@ -65,7 +65,13 @@ def create_orchestrator(
 
     waiting = WaitingPlace(clock, policy.may_see_records)
     turns = Turns(clock)
-    memory_talk = MemoryTalk(memories, SaveGate(policy, actions), today)
+    memory_talk = MemoryTalk(
+        memories,
+        SaveGate(policy, actions, database.has_traces),
+        waiting,
+        clock=clock,
+        zone=zone,
+    )
     home = HomeTalk(
         actions,
         provider,
