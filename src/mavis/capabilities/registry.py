@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from mavis.capabilities.base import Capability
 from mavis.capabilities.contracts import (
@@ -16,13 +17,17 @@ from mavis.capabilities.errors import (
     CapabilityRegistrationError,
     InvalidCapabilityRequestError,
 )
+from mavis.clock import Clock, system_clock
 from mavis.validation import normalise_identifier
 
 
 class CapabilityRegistry:
     """Manage the capability adapters available to one MAVIS runtime."""
 
-    def __init__(self, capabilities: Iterable[Capability] | None = None):
+    def __init__(
+        self, capabilities: Iterable[Capability] | None = None, *, clock: Clock = system_clock
+    ):
+        self._clock = clock
         self._capabilities: dict[str, Capability] = {}
         self._configurations: dict[str, CapabilityConfiguration] = {}
 
@@ -116,11 +121,12 @@ class CapabilityRegistry:
         configuration = self.configuration_for(request.capability)
 
         if not configuration.enabled:
-            return CapabilityResult.rejected(
+            result = CapabilityResult.rejected(
                 request,
                 f"Capability '{request.capability}' is disabled.",
                 error_code="capability_disabled",
             )
+            return replace(result, completed_at=self._clock())
 
         result = capability.execute(request)
 
@@ -138,4 +144,5 @@ class CapabilityRegistry:
                 f"Capability '{request.capability}' returned a result for a different request."
             )
 
-        return result
+        # Stamped here so that every capability uses the same clock.
+        return replace(result, completed_at=self._clock())
