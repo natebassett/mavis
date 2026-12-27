@@ -26,10 +26,12 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `diagnostics.py` | Checks that every part is working | everything it checks |
 | `intent.py` | Recognises the kind of request | |
 | `clock.py` | Supplies the time and new IDs | |
+| `when.py` | Reads times and dates in plain English, and describes them | |
+| `upkeep.py` | Erases what has reached its end date, once a day | |
 | `errors.py` | The error that stops Mavis from starting | |
 | `validation.py` | Checks shared by the packages below | |
 | `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
-| `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking) |
+| `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking), when |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
 | `actions/` | Judges, approves and runs every action | capabilities, home, clock, database |
@@ -140,8 +142,8 @@ from mavis.memory import MemoryStore, PreferenceStore
 
 database = Database(settings.database_path)
 memories = MemoryStore(database)
-memories.add("Likes spicy food", memory_type="preference", importance=3)
-memories.search_text("spicy")
+memories.add("mavis-owner", "Likes spicy food", memory_type="preference", importance=3)
+memories.all("mavis-owner")
 ```
 
 ### `database/`
@@ -164,6 +166,12 @@ This sits outside `memory/` because the record of actions uses the same file.
 - A database made by a newer Mavis is refused before anything is written.
 - The backup holds old private data, so it is deleted after seven days. `status` says if that fails.
 
+**Erased text leaves every file.** Deleting a row normally leaves its text in the unused parts of the file, and in the backup. Everything that removes private text therefore uses `erasing()` in place of `connect()`:
+
+1. The change and a note that traces are left are saved in one transaction.
+2. The backup is deleted, and `VACUUM` writes the file again without its unused parts. Its working copy stays in memory, not on the disk.
+3. The note is removed. If anything failed, the note stays, `status` says so, and Mavis tries again at every start.
+
 **Moving is safe to interrupt.** The copy gets a temporary name, is compared with the original, and only then gets its real name. The original is deleted last. If both files exist and are the same, only the last step is left to do. If they differ, Mavis changes nothing and asks you to choose.
 
 **Mavis will not start without your data by mistake.** While an old database is still in the project, starting stops and says how to move it.
@@ -173,13 +181,19 @@ This sits outside `memory/` because the record of actions uses the same file.
 | Method | What it does |
 | --- | --- |
 | `add` | Saves a memory and returns its ID |
-| `all` | Lists memories, optionally only important or permanent ones |
-| `search_text` | Finds memories containing a term; `%` and `_` are ordinary characters |
-| `search_meaning` | Returns the closest memories in meaning, with scores |
-| `update` | Replaces the text |
-| `delete` | Deletes a memory; permanent ones need `include_permanent=True` |
+| `all` | Lists one person's memories |
+| `search_meaning` | Returns one person's closest memories in meaning, with scores |
+| `replace` | Writes new text over a memory, and erases the old text |
+| `erase` | Erases a memory |
+| `erase_ended` | Erases every memory whose last day is over |
 
 Lists are ordered by importance, then newest first.
+
+**Each memory says whose it is,** how Mavis was told and, if wanted, its last day. Every read names a person and leaves out what has ended, in one place (`THEIRS`), so a new method cannot forget to.
+
+**`replace` and `erase` need the memory as it was read,** and do nothing if it has changed since. A "yes" therefore only ever changes what the person was looking at. Older versions could save the same thing twice, so any copies go too.
+
+**An end date** is found in words such as "until Friday" or "just for a week" at the end of what was typed. The memory lasts to the end of that day, then `DailyUpkeep` in `upkeep.py` erases it, at the next start or the first message of a new day.
 
 **How search by meaning works.** A model turns each text into a list of numbers, called an embedding, so that similar meanings give similar numbers. `cosine_similarity` compares two of them.
 
@@ -192,10 +206,10 @@ Lists are ordered by importance, then newest first.
 
 `MemoryGate` is how everything else reaches memories. It checks two things each time:
 
-- **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and add. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
-- **Who is asking.** Only the owner, for now, because memories do not yet say whose they are.
+- **What is asking.** A `MemoryGrant` lists the types of memory that part of Mavis may read and change. The default is none, so personal data reaches an action only on purpose. A capability that needs memories is given a gate, never the store.
+- **Who is asking.** People who live here each have their own memories, and reach only those. Guests and strangers have none.
 
-`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. The first such search takes several seconds while the model loads. `remember` skips something it already knows.
+`recall(topic, requester)` returns the memories sharing most words with the topic. If there are none, it tries search by meaning, when the model is installed. The first such search takes several seconds while the model loads. `remember` skips something it already knows, unless its last day is new.
 
 ### `preferences.py`
 

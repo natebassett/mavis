@@ -70,6 +70,7 @@ class Stage:
             provider=self.model,
             clock=self.clock,
             new_id=self.ids,
+            zone=UTC,
             model_timeout_seconds=0.5,
         )
 
@@ -92,8 +93,8 @@ class Stage:
         return replies
 
     def make_happen(self, event: str) -> None:
-        if match := re.fullmatch(r"(\d+) minutes pass", event):
-            self.clock.advance(minutes=int(match[1]))
+        if match := re.fullmatch(r"(\d+) (minutes|days) pass", event):
+            self.clock.advance(**{match[2]: int(match[1])})
         elif match := re.fullmatch(r"the (\S+) breaks", event):
             self.home.break_device(match[1])
         elif match := re.fullmatch(r"the (\S+) is repaired", event):

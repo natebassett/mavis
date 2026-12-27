@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 
 from mavis.capabilities import Requester
 from mavis.memory.embeddings import EmbeddingUnavailableError
@@ -25,14 +26,14 @@ class MemoryAccessError(PermissionError):
 
 @dataclass(frozen=True, slots=True)
 class MemoryGrant:
-    """The types of memory that one part of Mavis may read and add. By default, none."""
+    """The types of memory that one part of Mavis may read and change. By default, none."""
 
     read: frozenset[str] = frozenset()
     write: frozenset[str] = frozenset()
 
 
 class MemoryGate:
-    """Reads and adds memories within a grant, for people who may use them.
+    """Reads and changes memories within a grant, and only those of the person asking.
 
     A capability is given a gate and never the store, so it cannot reach more than it was granted.
     """
@@ -60,8 +61,8 @@ class MemoryGate:
         Raises:
             MemoryAccessError: This part of Mavis or this person may not read memories.
         """
-        self._check(self._grant.read, requester)
-        everything = self._store.all()
+        member_id = self._check(self._grant.read, requester)
+        everything = self._store.all(member_id)
         # The first of any repeated memories is the most important or newest.
         unique: dict[str, Memory] = {}
         for memory in everything:
@@ -78,33 +79,47 @@ class MemoryGate:
         if not by_meaning or not memories:
             return ()
         try:
-            scored = self._store.search_meaning(topic, limit=len(everything))
+            scored = self._store.search_meaning(member_id, topic, limit=len(everything))
         except EmbeddingUnavailableError:
             return ()
         close = [memory for memory, score in scored if score >= MINIMUM_SIMILARITY]
         return tuple(memory for memory in close if memory in memories)[:limit]
 
-    def remember(self, content: str, requester: Requester, memory_type: str = "general") -> bool:
-        """Add a memory. Returns False if the same one is already there.
+    def remember(
+        self,
+        content: str,
+        requester: Requester,
+        memory_type: str = "general",
+        *,
+        ends_on: date | None = None,
+    ) -> bool:
+        """Add a memory, or give the same one a new last day. Returns False if nothing is new.
 
         Raises:
             MemoryAccessError: This part of Mavis or this person may not add this type.
             ValueError: The content is blank.
         """
-        self._check(self._grant.write, requester, memory_type)
+        member_id = self._check(self._grant.write, requester, memory_type)
         content = content.strip()
-        if any(memory.content.casefold() == content.casefold() for memory in self._store.all()):
-            return False
-        self._store.add(content, memory_type)
+        said = content.casefold()
+        for memory in self._store.all(member_id):
+            if memory.content.casefold() == said:
+                return memory.ends_on != ends_on and self._store.replace(
+                    memory, content, source=requester.method, ends_on=ends_on
+                )
+        self._store.add(member_id, content, memory_type, source=requester.method, ends_on=ends_on)
         return True
 
     def _check(
         self, granted: frozenset[str], requester: Requester, memory_type: str | None = None
-    ) -> None:
+    ) -> str:
+        """Return whose memories may be used, or raise if they are off limits."""
         if not granted or (memory_type is not None and not _allows(granted, memory_type)):
             raise MemoryAccessError("This part of Mavis was not given access to these memories.")
-        if not self._may_use(requester):
+        member_id = requester.known_member_id
+        if member_id is None or not self._may_use(requester):
             raise MemoryAccessError("I only keep personal things for people who live here.")
+        return member_id
 
 
 def _allows(granted: frozenset[str], memory_type: str) -> bool:

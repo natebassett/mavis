@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, tzinfo
+
 from mavis.actions import ActionService, AuditTrail, SafetyPolicy
 from mavis.capabilities import CapabilityRegistry
 from mavis.clock import Clock, IdSource, random_id, system_clock
@@ -20,6 +22,8 @@ from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
+from mavis.upkeep import DailyUpkeep
+from mavis.when import to_local
 
 
 def create_orchestrator(
@@ -29,24 +33,31 @@ def create_orchestrator(
     provider: ModelProvider | None = None,
     clock: Clock = system_clock,
     new_id: IdSource = random_id,
+    zone: tzinfo | None = None,
     model_timeout_seconds: float = 30,
 ) -> Orchestrator:
     """Build an orchestrator around the configured database.
 
     By default it controls a new simulated home and understands typed phrases, then asks the
-    language model in the settings, if there is one. Tests replace the home, provider, clock and
-    IDs to make a conversation repeatable.
+    language model in the settings, if there is one. Tests replace the home, provider, clock, IDs
+    and time zone, which is otherwise this computer's, to make a conversation repeatable.
     """
+
+    def today() -> date:
+        return to_local(clock(), zone).date()
+
     simulator = simulator or HomeSimulator.with_default_fixture()
     database = Database(settings.database_path)
-    database.tidy(clock())
+    store = MemoryStore(database, clock=clock, zone=zone)
+    upkeep = DailyUpkeep(today, store.erase_ended, lambda: database.tidy(clock()))
+    upkeep()
     policy = SafetyPolicy(simulator.home)
     audit = AuditTrail(database)
     registry = CapabilityRegistry([HomeCapability(simulator)], clock=clock)
     memories = MemoryGate(
-        MemoryStore(database),
+        store,
         MemoryGrant(read=ALL_TYPES, write=frozenset({"general"})),
-        policy.may_use_memories,
+        policy.may_keep_personal_data,
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
     provider = provider or _choose_provider(settings, simulator, model_timeout_seconds)
@@ -54,7 +65,7 @@ def create_orchestrator(
 
     waiting = WaitingPlace(clock, policy.may_see_records)
     turns = Turns(clock)
-    memory_talk = MemoryTalk(memories, SaveGate(policy, actions))
+    memory_talk = MemoryTalk(memories, SaveGate(policy, actions), today)
     home = HomeTalk(
         actions,
         provider,
@@ -64,7 +75,7 @@ def create_orchestrator(
         model_timeout_seconds=model_timeout_seconds,
     )
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
-    return Orchestrator(actions, waiting, turns, home, records, [memory_talk])
+    return Orchestrator(actions, waiting, turns, home, records, [memory_talk], upkeep)
 
 
 def _choose_provider(

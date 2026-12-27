@@ -1,10 +1,14 @@
 import json
 import sqlite3
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
+from mavis.clock import ManualClock
 from mavis.database import Database
 from mavis.memory import MemoryStore, PreferenceStore
+
+ME = "olive"
 
 
 class FakeEmbedder:
@@ -29,8 +33,13 @@ def embedder():
 
 
 @pytest.fixture
-def store(database, embedder):
-    return MemoryStore(database, embedder)
+def clock():
+    return ManualClock(datetime(2026, 1, 1, 12, tzinfo=UTC))
+
+
+@pytest.fixture
+def store(database, embedder, clock):
+    return MemoryStore(database, embedder, clock=clock, zone=UTC)
 
 
 def stored_embedding(database, memory_id):
@@ -53,31 +62,14 @@ def test_preferences(database):
     assert preferences.delete("voice") is False
 
 
-def test_saving_and_text_search_need_no_embedder(database):
-    store = MemoryStore(database)
-    memory_id = store.add("Buy Milk")
-    store.update(memory_id, "Buy oat Milk")
-
-    assert [memory.content for memory in store.search_text("milk")] == ["Buy oat Milk"]
-    assert stored_embedding(database, memory_id) is None
-
-
-@pytest.mark.parametrize("wildcard", ["%", "_"])
-def test_wildcards_are_literal(store, wildcard):
-    store.add("plain text")
-    store.add(f"has {wildcard} sign")
-
-    assert [m.content for m in store.search_text(wildcard)] == [f"has {wildcard} sign"]
-
-
 @pytest.mark.parametrize("content", ["", "  \n"])
 def test_blank_content_is_rejected(store, content):
-    memory_id = store.add("kept")
+    store.add(ME, "kept")
 
     with pytest.raises(ValueError):
-        store.add(content)
+        store.add(ME, content)
     with pytest.raises(ValueError):
-        store.update(memory_id, content)
+        store.replace(store.all(ME)[0], content)
 
 
 def test_connection_is_closed_after_use(database):
@@ -88,67 +80,102 @@ def test_connection_is_closed_after_use(database):
         connection.execute("SELECT 1")
 
 
-def test_error_rolls_back_and_closes(database, store):
+def test_error_rolls_back_and_closes(database):
     with pytest.raises(RuntimeError), database.connect() as connection:
-        connection.execute("INSERT INTO memories (content) VALUES ('lost')")
+        connection.execute("INSERT INTO preferences VALUES (1, 'voice', 'calm', '', '')")
         raise RuntimeError
 
-    assert store.all() == []
+    assert PreferenceStore(database).all() == {}
     with pytest.raises(sqlite3.ProgrammingError):
         connection.execute("SELECT 1")
 
 
-def test_ordering_and_filters(store):
-    low = store.add("low", importance=1)
-    high = store.add("high", importance=5)
-    kept = store.add("kept", importance=3, is_permanent=True)
-    newer_low = store.add("newer low", importance=1)
+def test_the_most_important_and_newest_come_first(store, clock):
+    low = store.add(ME, "low", importance=1)
+    high = store.add(ME, "high", importance=5)
+    clock.advance(minutes=1)
+    newer_low = store.add(ME, "newer low", importance=1)
 
-    assert [m.id for m in store.all()] == [high, kept, newer_low, low]
-    assert [m.id for m in store.all(minimum_importance=3)] == [high, kept]
-    assert [m.id for m in store.all(permanent_only=True)] == [kept]
-    assert store.all(minimum_importance=4, permanent_only=True) == []
+    assert [memory.id for memory in store.all(ME)] == [high, newer_low, low]
 
 
-def test_permanent_memories_need_permission_to_delete(store):
-    memory_id = store.add("birthday", is_permanent=True)
+def test_a_memory_that_changed_since_it_was_read_is_left_alone(store, clock):
+    store.add(ME, "likes tea")
+    [old] = store.all(ME)
+    clock.advance(minutes=1)
+    assert store.replace(old, "likes coffee")
 
-    assert store.delete(memory_id) is False
-    assert store.all()[0].is_permanent is True
-    assert store.delete(memory_id, include_permanent=True) is True
-    assert store.delete(memory_id, include_permanent=True) is False
+    assert not store.replace(old, "likes milk")
+    assert not store.erase(old)
+
+    [memory] = store.all(ME)
+    assert memory.content == "likes coffee"
+    assert (memory.created_at, memory.updated_at) == (old.created_at, clock.now)
 
 
-def test_update_reports_missing_memory(store):
-    assert store.update(99, "nothing") is False
+@pytest.mark.parametrize("change", ["erase", "replace"])
+def test_copies_of_a_memory_go_with_it(store, change):
+    for content in ("Likes tea", "likes TEA", "likes milk"):
+        store.add(ME, content)
+    store.add("max", "likes tea")
+    tea = next(memory for memory in store.all(ME) if memory.content == "Likes tea")
+
+    assert store.erase(tea) if change == "erase" else store.replace(tea, "likes coffee")
+
+    left = {memory.content for memory in store.all(ME)}
+    assert left == ({"likes milk"} if change == "erase" else {"likes milk", "likes coffee"})
+    assert len(store.all("max")) == 1
+
+
+@pytest.mark.parametrize(("hour", "is_known"), [(23, True), (24, False)])
+def test_a_memory_lasts_to_the_end_of_its_last_day(store, clock, hour, is_known):
+    store.add(ME, "aaa", ends_on=date(2026, 1, 2))
+    clock.now = datetime(2026, 1, 2, tzinfo=UTC) + timedelta(hours=hour)
+
+    assert bool(store.all(ME)) is is_known
+    assert bool(store.search_meaning(ME, "a")) is is_known
+    store.erase_ended()
+    with store.database.connect() as connection:
+        left = connection.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+    assert left == is_known
+
+
+def test_the_last_day_is_the_one_where_the_person_lives(database, clock):
+    store = MemoryStore(database, clock=clock, zone=timezone(timedelta(hours=-5)))
+    store.add(ME, "on holiday", ends_on=date(2026, 1, 2))
+
+    clock.now = datetime(2026, 1, 3, 4, 59, tzinfo=UTC)
+    assert store.all(ME)
+    clock.advance(minutes=1)
+    assert not store.all(ME)
 
 
 def test_meaning_search_fills_missing_embeddings_once(database, store, embedder):
-    first = store.add("aaa")
-    second = store.add("bbb")
+    first = store.add(ME, "aaa")
+    second = store.add(ME, "bbb")
     assert embedder.calls == []
 
-    results = store.search_meaning("b", limit=1)
+    results = store.search_meaning(ME, "b", limit=1)
 
     assert [(memory.id, score) for memory, score in results] == [(second, 1.0)]
     assert json.loads(stored_embedding(database, first)) == [3.0, 0.0, 0.0]
-    store.search_meaning("a")
+    store.search_meaning(ME, "a")
     assert embedder.calls[-1] == ["a"]
 
 
-def test_updated_memory_is_embedded_again(database, store):
-    memory_id = store.add("aaa")
-    store.search_meaning("a")
+def test_a_changed_memory_is_embedded_again(database, store):
+    memory_id = store.add(ME, "aaa")
+    store.search_meaning(ME, "a")
 
-    store.update(memory_id, "ccc")
+    store.replace(store.all(ME)[0], "ccc")
     assert stored_embedding(database, memory_id) is None
-    [(_, score)] = store.search_meaning("c")
+    [(_, score)] = store.search_meaning(ME, "c")
 
     assert score == 1.0
 
 
 def test_empty_store_never_calls_the_model(store, embedder):
-    assert store.search_meaning("anything") == []
+    assert store.search_meaning(ME, "anything") == []
     assert embedder.calls == []
 
 
@@ -177,10 +204,12 @@ def test_existing_database_still_opens(tmp_path):
     embedder = FakeEmbedder()
     store = MemoryStore(Database(path), embedder)
 
-    [(memory, score)] = store.search_meaning("a")
+    [(memory, score)] = store.search_meaning("mavis-owner", "a")
 
     assert (memory.id, memory.content, memory.memory_type) == (7, "old", "note")
     assert (memory.importance, memory.is_permanent) == (2, True)
-    assert (memory.created_at, memory.updated_at) == ("2025-01-01 10:00:00", "2025-01-02 10:00:00")
+    assert memory.created_at == datetime(2025, 1, 1, 10, tzinfo=UTC)
+    assert memory.updated_at == datetime(2025, 1, 2, 10, tzinfo=UTC)
+    assert (memory.source, memory.ends_on) == ("unknown", None)
     assert score == 1.0
     assert embedder.calls == [["a"]]

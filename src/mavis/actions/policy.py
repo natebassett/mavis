@@ -73,13 +73,6 @@ class SafetyPolicy:
         """
         return self._home.role_of(requester) is not HouseholdRole.GUEST
 
-    def may_use_memories(self, requester: Requester) -> bool:
-        """Whether this person may read or add memories.
-
-        Memories do not yet say whose they are, so only the owner may.
-        """
-        return self._home.role_of(requester) is HouseholdRole.OWNER
-
     def may_see_records(self, requester: Requester) -> bool:
         """Whether this person may ask what Mavis has done, which can show who was home."""
         return self._home.role_of(requester) is not HouseholdRole.GUEST

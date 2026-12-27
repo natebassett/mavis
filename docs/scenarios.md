@@ -9,7 +9,7 @@ Every conversation below is a test. `tests/acceptance/test_assistant_scenarios.p
 | `state:` | How a device must be at this point |
 | `*` | Something that happens, such as a device breaking or time passing |
 
-Each conversation starts with the simulated home in its starting state: the door locked and everything off.
+Each conversation starts at noon on Thursday 1 January 2026, with the simulated home in its starting state: the door locked and everything off.
 
 ## Everyday requests
 
@@ -407,9 +407,23 @@ mavis: I will remember that: I like the front door unlocked
 state: The Entrance Door Lock is locked.
 ```
 
+### 31. A memory can end
+
+```text
+you: remember that Anna has the spare key until Sunday
+mavis: I will remember that until the end of Sunday 4 January: Anna has the spare key
+* 3 days pass
+you: what do you know about the spare key?
+mavis: I remember:
+    Anna has the spare key
+* 1 days pass
+you: what do you know about the spare key?
+mavis: I do not remember anything about that.
+```
+
 ## Following what was said
 
-### 31. "It" is the device that was just changed
+### 32. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light
