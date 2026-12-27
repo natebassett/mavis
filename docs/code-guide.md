@@ -95,6 +95,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `waiting.py` | `WaitingPlace` holds the one question that is waiting for an answer |
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
+| `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
 | `memories.py`, `records.py` | One subject each |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
@@ -113,6 +114,8 @@ To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`.
 **Every save goes through one gate.** `SaveGate.save()` checks who is asking, emergency stop and dry run at that moment, even if the question was asked earlier. A topic that asks before it saves calls `refusal()` first, so it never asks in vain.
 
 **A question keeps its context.** The messages that led to it are passed back to the provider as `Prompt.earlier`, so "the kitchen one" completes "turn on the light".
+
+**"It" means the one device you just changed.** It lasts for your very next message, within two minutes. A failure, a refusal, a scene or any other message clears it, and Mavis then asks which device you mean. This is an exact rule, so the language model never guesses what "it" is.
 
 ### `diagnostics.py`
 

@@ -148,6 +148,7 @@ class PhraseProvider:
     def __init__(self, home: Home, scenes: Iterable[Scene]) -> None:
         self._rooms = {room.room_id: _words(_normalise(room.name)) for room in home.rooms}
         self._devices = home.devices
+        self._names = {device.device_id: _normalise(device.name) for device in home.devices}
         self._labels = {
             device.device_id: (
                 _words(_normalise(device.name)),
@@ -175,7 +176,7 @@ class PhraseProvider:
     def respond(self, prompt: Prompt) -> Output | None:
         """Understand the message alone, or as an answer that completes an earlier command."""
         message = clean(prompt.message)
-        alone = self._understand(message)
+        alone = self._understand(message, prompt.it)
         changes = isinstance(alone, ActionProposal) and alone.action != "read-state"
         if changes and "?" in prompt.message and (question := _only_asks(prompt.message)):
             return question
@@ -183,15 +184,17 @@ class PhraseProvider:
             return alone
         # Start from the first question, and drop the oldest messages if they do not lead here.
         earlier = [clean(text) for text in prompt.earlier]
-        attempts = (self._complete(earlier[start:], message) for start in range(len(earlier)))
+        attempts = (
+            self._complete(earlier[start:], message, prompt.it) for start in range(len(earlier))
+        )
         return next(filter(None, attempts), alone)
 
     def problem(self) -> None:
         """Fixed phrases always work."""
 
-    def _understand(self, message: str) -> Output | None:
+    def _understand(self, message: str, it: str) -> Output | None:
         """Answer one message, checking every reason not to act before proposing anything."""
-        command, scene_id = _parse(message), self._scene_in(message)
+        command, scene_id = self._command_in(message, it), self._scene_in(message)
         mentions_scene = not _QUESTION.match(message) and any(
             re.search(rf"\b{re.escape(label)}\b", message) for label in self._scenes
         )
@@ -214,14 +217,21 @@ class PhraseProvider:
             return Reply(f"I do not know that scene. The scenes are: {self._scene_names}.")
         return self._resolve(command, self._devices) if command else None
 
-    def _complete(self, earlier: Sequence[str], message: str) -> Output | None:
+    def _command_in(self, message: str, it: str) -> _Command | None:
+        """Return the command a whole message gives, with "it" replaced by the device it means."""
+        command = _parse(message)
+        if command and command.target == "it" and it in self._names:
+            return replace(command, target=self._names[it])
+        return command
+
+    def _complete(self, earlier: Sequence[str], message: str, it: str) -> Output | None:
         """Fill in an unclear command from short answers, or return None if they do not fit.
 
         An answer may only name a device or give a number, so it can never change the command.
         """
         original, *answers = earlier
-        command, devices = _parse(original), self._devices
-        if command is None or not isinstance(self._understand(original), Clarification):
+        command, devices = self._command_in(original, it), self._devices
+        if command is None or not isinstance(self._understand(original, it), Clarification):
             return None
         known = set().union(*self._vocabulary.values())
         for answer in (*answers, message):

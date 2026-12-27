@@ -12,6 +12,7 @@ from mavis.conversation import (
     Orchestrator,
     RecordTalk,
     SaveGate,
+    Turns,
     WaitingPlace,
 )
 from mavis.database import Database
@@ -52,16 +53,18 @@ def create_orchestrator(
     diagnostics = Diagnostics(settings, database, registry, actions, provider, clock=clock)
 
     waiting = WaitingPlace(clock, policy.may_see_records)
+    turns = Turns(clock)
     memory_talk = MemoryTalk(memories, SaveGate(policy, actions))
     home = HomeTalk(
         actions,
         provider,
         waiting,
+        turns,
         memory_talk.related_to,
         model_timeout_seconds=model_timeout_seconds,
     )
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
-    return Orchestrator(actions, waiting, home, records, [memory_talk])
+    return Orchestrator(actions, waiting, turns, home, records, [memory_talk])
 
 
 def _choose_provider(

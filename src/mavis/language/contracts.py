@@ -31,12 +31,14 @@ class Prompt:
     ``question`` is one that Mavis asked and is still waiting on, and ``earlier`` holds the
     messages that led to it.
     ``memories`` holds only what the person asking is allowed to know.
+    ``it`` is the ID of the one device this person just changed, if there is one.
     """
 
     message: str
     earlier: tuple[str, ...] = ()
     memories: tuple[str, ...] = ()
     question: str = ""
+    it: str = ""
 
 
 @dataclass(frozen=True, slots=True)

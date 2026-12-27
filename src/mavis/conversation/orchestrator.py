@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from mavis.actions import ActionNotWaitingError, ActionService
 from mavis.capabilities import Requester
 from mavis.conversation.home import HomeTalk
+from mavis.conversation.just_now import Turns
 from mavis.conversation.records import RecordTalk
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
@@ -51,12 +52,14 @@ class Orchestrator:
         self,
         actions: ActionService,
         waiting: WaitingPlace,
+        turns: Turns,
         home: HomeTalk,
         records: RecordTalk,
         topics: Sequence[Topic],
     ) -> None:
         self._actions = actions
         self._waiting = waiting
+        self._turns = turns
         self._home = home
         self._records = records
         self._topics = tuple(topics)
@@ -90,6 +93,7 @@ class Orchestrator:
             return "I didn't catch that."
         if len(text) > _LONGEST_MESSAGE:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
+        self._turns.begin(requester)
         try:
             reply = self._reply(text, requester)
         except ActionNotWaitingError:
