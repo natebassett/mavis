@@ -30,6 +30,7 @@ HELP = """You can say things like:
   when I say film night, dim the lamp to 20 and turn off the kitchen light
   reminders, routines, preferences  what I keep for you
   learn my habits                   notice what could be a routine
+  add my notes from ~/notes         search my notes for boiler
 When I ask first, answer 'yes' or 'no'.
   why, history, waiting             what I did, and what needs an answer
   status                            whether everything is working

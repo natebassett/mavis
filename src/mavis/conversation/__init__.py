@@ -1,5 +1,6 @@
 """The conversation: one waiting place for questions, and a module for each subject."""
 
+from mavis.conversation.documents import DocumentTalk
 from mavis.conversation.habits import HabitTalk
 from mavis.conversation.home import Change, HomeTalk
 from mavis.conversation.just_now import JustNow, Turns
@@ -14,6 +15,7 @@ from mavis.conversation.waiting import Question, WaitingPlace
 
 __all__ = [
     "Change",
+    "DocumentTalk",
     "HabitTalk",
     "HomeTalk",
     "JustNow",

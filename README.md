@@ -32,6 +32,7 @@ MAVIS: I will remind you every weekday at 07:30, starting tomorrow: take my tabl
 - **Reminders:** once or repeating, shown while you use Mavis. One you missed appears the next time you start it.
 - **Preferences:** what to call you, and how far to dim a light when you do not say.
 - **Routines:** "when I say film night, dim the lamp to 20 and turn off the kitchen light" teaches a phrase of your own. If you turn it on, Mavis also notices what you often do together and offers to make it one.
+- **Your documents:** "add my notes from ~/notes", then "what do my notes say about the boiler?" shows the passages and which file each came from.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
 [Conversations Mavis must get right](docs/scenarios.md) has 41 examples, each run as a test. Still to come: voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
@@ -102,6 +103,9 @@ src/mavis/
   home/            The simulated house
   language/        Typed phrases, the local language model and its limits
   memory/          Memories, preferences and search
+  reminders/       Saved reminders
+  routines/        Taught routines, and habits that could become one
+  documents/       Search in text files that a person chose
 tests/             Unit, integration and acceptance tests
 trials/            Measures how well a language model understands commands
 docs/              Code guide, scenarios, roadmap, Phase 3 plan, ways of working, progress log

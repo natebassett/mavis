@@ -40,6 +40,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#35](https://github.com/natebassett/mavis/issues/35) | "When I say film night, ..." teaches a routine, after reading it back |
 | [#37](https://github.com/natebassett/mavis/issues/37) | If turned on, notices changes often made together and offers to make them a routine |
 | [#38](https://github.com/natebassett/mavis/issues/38) | "Do that whenever I say that" makes words the language model understood instant |
+| [#43](https://github.com/natebassett/mavis/issues/43) | Finds passages in text files that a person chose, without showing them to the language model |
 
 ## Phase 2: Sandbox
 
