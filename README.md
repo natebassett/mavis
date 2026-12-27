@@ -8,17 +8,28 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-Phase 2 of 7 is in progress. The parts below work and are tested, but they are not joined into an assistant yet: the console currently repeats back what you type.
+Phases 1 and 2 of 7 are complete, apart from an optional trial of a local language model. You can type to Mavis, and it controls a simulated house safely:
 
-Working today:
+```text
+You: turn on the light
+MAVIS: Which one do you mean: Kitchen Main Light, Living Room Lamp or Bedroom Light?
+You: the kitchen one
+MAVIS: Turned on the Kitchen Main Light.
+You: unlock the front door
+MAVIS: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+You: no
+MAVIS: Cancelled. I will not unlock the Entrance Door Lock.
+You: remember that my sister is called Rosa
+MAVIS: I will remember that: my sister is called Rosa
+```
 
-- **Console:** starts Mavis and accepts typed input.
-- **Intents:** recognises greetings, help, status, remember and recall requests.
-- **Memory:** saves memories and preferences on your computer, with text search and optional search by meaning.
-- **Capabilities:** one shared interface for anything Mavis can operate.
+- **Understanding:** fixed phrases for the home, memories and controls. It asks when a request is unclear. A language model can replace the phrases later without changing the rest.
+- **Safety:** every action is previewed, judged by risk and by who is asking, approved if needed, and recorded. There is a dry run and an emergency stop.
+- **Explanations:** `why` and `history` say what was done, for whom and why.
+- **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-Still to come: joining these into an assistant, permissions and approvals, a local language model, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 30 examples, each run as a test. Still to come: personal routines, a local language model, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
@@ -31,7 +42,7 @@ MAVIS is intended to become:
 - **Software-first:** simulated interfaces and automated checks are built before physical hardware is required.
 - **Evolvable:** code, prompts, tools, model configurations, and future fine-tuning adapters can be versioned, evaluated, upgraded, and rolled back.
 
-The eventual home deployment will use a replaceable local model runtime. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch. Phase 2 first builds a safe assistant loop using a scripted model substitute, with an optional lightweight local-model trial after those boundaries are tested. Deterministic CI does not require a downloaded model.
+The eventual home deployment will use a replaceable local model runtime. MAVIS will own the assistant experience around a chosen model—its tools, memory, policies, knowledge, and update process—rather than depend on training a frontier language model from scratch. The safe assistant loop came first, tested with a scripted model substitute, so a real model can be added without trusting it.
 
 ## Development milestones
 
@@ -52,13 +63,15 @@ Input adapters (typed now; voice later)
                 |
           MAVIS runtime
                 |
-   Orchestration and intent routing
-          |                 |
-     Memory layer      Capability adapters
-     (SQLite +         (simulated now; real
-      semantic search)  devices/models later)
-                |
-       Logs, settings, and audit records
+      Conversation (orchestrator)
+       |            |            |
+  Memory gate   Language     Action service
+  (SQLite,      provider     (preview, safety rules,
+   search)      (phrases      approval, audit trail)
+                now; model        |
+                later)       Capability adapters
+                             (simulated now; real
+                              devices later)
 ```
 
 The central rule is simple: MAVIS core code talks to capability interfaces, not directly to a microphone, model, light, lock, or cloud service. A simulated implementation can therefore be used during development and replaced by a real adapter later.
@@ -68,17 +81,24 @@ The central rule is simple: MAVIS core code talks to capability interfaces, not 
 ```text
 src/mavis/
   __main__.py      Starts Mavis
+  app.py           Puts the parts together
   config.py        Settings
   logs.py          Logging setup
   console.py       Typed conversation loop
-  orchestrator.py  Decides how to answer
+  orchestrator.py  Holds the conversation
+  diagnostics.py   Checks that every part is working
   intent.py        Recognises the kind of request
-  validation.py    Checks shared by capabilities and home
+  clock.py         The time and new IDs, replaceable in tests
+  database.py      The SQLite file
+  validation.py    Checks shared by the packages below
+  actions/         Safety rules, approval and the audit trail
   capabilities/    The interface for anything Mavis can operate
   home/            The simulated house
+  language/        The language model contract and typed phrases
   memory/          Memories, preferences and search
 tests/             Unit, integration and acceptance tests
-docs/              Code guide, roadmap, ways of working, progress log
+trials/            Measures how well a language model understands commands
+docs/              Code guide, scenarios, roadmap, ways of working, progress log
 ```
 
 The [code guide](docs/code-guide.md) explains how each part works and why.
@@ -92,7 +112,7 @@ uv sync
 uv run mavis
 ```
 
-Type `exit`, `quit` or `shutdown` to stop.
+Type `help` to see what you can say, and `exit` to stop.
 
 Search by meaning is optional because it installs PyTorch, which is very large. The second command downloads the model once; after that it works offline.
 
@@ -110,9 +130,9 @@ The defaults work without any setup. To change them, copy `.env.example` to `.en
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `LOG_LEVEL` | How much detail goes in the log | `INFO` |
-| `DATABASE_PATH` | Where memories and preferences are saved | `data/mavis.sqlite3` |
+| `DATABASE_PATH` | Where memories and the record of actions are saved | `data/mavis.sqlite3` |
 
-Relative paths start from the folder containing `.env`. Your memories stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
+Relative paths start from the folder containing `.env`. Your memories and the record of actions stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
 
 ## Scope discipline
 

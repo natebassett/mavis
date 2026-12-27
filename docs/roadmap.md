@@ -31,7 +31,7 @@ Each phase is a GitHub milestone, split into issues. Branches, checks and the de
 - [x] Repository setup, `.gitignore`, and environment configuration.
 - [x] Application logging and configuration manager.
 - [x] Console background runtime.
-- [x] Orchestrator shell. Connecting it to intents and memory is [#17](https://github.com/natebassett/mavis/issues/17).
+- [x] Orchestrator, connected to intents and memory ([#17](https://github.com/natebassett/mavis/issues/17)).
 - [x] Intent types, routing, and unknown-intent fallback.
 - [x] SQLite memory database and preference storage.
 - [x] Semantic embeddings and semantic memory search.
@@ -49,19 +49,19 @@ Each phase is a GitHub milestone, split into issues. Branches, checks and the de
 
 ### Scope
 
-- [x] Define capability interfaces for action execution, device state, and structured execution results. The model-response contract is a separate unfinished stream below.
+- [x] Define capability interfaces for action execution, device state, and structured execution results.
 - [x] Implement a capability registry, shared error types, and configuration validation.
 - [x] Implement a simulated household: rooms, users, lights, locks, scenes, and routine device states.
-- [ ] Add an action lifecycle: plan, validate, request approval, execute, and record a result.
-- [ ] Add risk classification, permission rules, confirmation flows, dry-run mode, and an emergency stop.
-- [ ] Add a timestamped audit/event trail with human-readable explanations and correlation identifiers.
-- [ ] Add resettable simulation state, deterministic time, scenario fixtures, and simulated failure modes.
-- [ ] Define a `ModelProvider` boundary with a fake scripted implementation for deterministic development and CI. A real local runtime is optional only after the safe assistant loop is complete.
-- [ ] Define the memory-context boundary needed by actions; richer personal memory remains Phase 3 work.
-- [ ] Build an end-to-end assistant loop connecting conversation, intent/model proposals, memory context, clarification, permission decisions, simulated capabilities, and result explanations.
+- [x] Add an action lifecycle: plan, validate, request approval, execute, and record a result.
+- [x] Add risk classification, permission rules, confirmation flows, dry-run mode, and an emergency stop.
+- [x] Add a timestamped audit/event trail with human-readable explanations and correlation identifiers.
+- [x] Add resettable simulation state, deterministic time, scenario fixtures, and simulated failure modes.
+- [x] Define a `ModelProvider` boundary with a fake scripted implementation for deterministic development and CI.
+- [x] Define the memory-context boundary needed by actions; richer personal memory remains Phase 3 work.
+- [x] Build an end-to-end assistant loop connecting conversation, intent/model proposals, memory context, clarification, permission decisions, simulated capabilities, and result explanations.
 - [x] Create a formal automated unit, integration, and acceptance test suite.
 - [x] Add continuous integration for deterministic automated tests.
-- [ ] Extend the existing console input loop with useful help, status, pending-approval, cancellation, and diagnostic output.
+- [x] Extend the console with useful help, status, pending-approval, cancellation, and diagnostic output.
 - [ ] Optionally evaluate a lightweight local model on existing hardware; keep this outside the required Phase 2 exit gate.
 
 ### Planned delivery streams
@@ -73,14 +73,14 @@ Phase 2 is split into streams. Each one includes its own tests and documentation
 | 1 | Capability framework ([#4](https://github.com/natebassett/mavis/issues/4)) | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
 | 2 | Test harness ([#5](https://github.com/natebassett/mavis/issues/5)) | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
 | 3 | Digital home ([#6](https://github.com/natebassett/mavis/issues/6)) | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | Complete |
-| 4 | Action lifecycle ([#18](https://github.com/natebassett/mavis/issues/18)) | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
-| 5 | Safety policy ([#19](https://github.com/natebassett/mavis/issues/19)) | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
-| 6 | Audit events ([#20](https://github.com/natebassett/mavis/issues/20)) | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
-| 7 | Simulation tools ([#21](https://github.com/natebassett/mavis/issues/21)) | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Planned |
-| 8 | Model-provider contract ([#22](https://github.com/natebassett/mavis/issues/22)) | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Planned |
-| 9 | Memory contract ([#23](https://github.com/natebassett/mavis/issues/23)) | Explicit action-to-memory context and storage boundary. | Capability framework | Planned |
-| 10 | Assistant loop ([#24](https://github.com/natebassett/mavis/issues/24)) | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Planned |
-| 11 | Diagnostics ([#25](https://github.com/natebassett/mavis/issues/25)) | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Planned |
+| 4 | Action lifecycle ([#18](https://github.com/natebassett/mavis/issues/18)) | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Complete |
+| 5 | Safety policy ([#19](https://github.com/natebassett/mavis/issues/19)) | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Complete |
+| 6 | Audit events ([#20](https://github.com/natebassett/mavis/issues/20)) | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Complete |
+| 7 | Simulation tools ([#21](https://github.com/natebassett/mavis/issues/21)) | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Complete |
+| 8 | Model-provider contract ([#22](https://github.com/natebassett/mavis/issues/22)) | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Complete |
+| 9 | Memory contract ([#23](https://github.com/natebassett/mavis/issues/23)) | Explicit action-to-memory context and storage boundary. | Capability framework | Complete |
+| 10 | Assistant loop ([#24](https://github.com/natebassett/mavis/issues/24)) | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Complete |
+| 11 | Diagnostics ([#25](https://github.com/natebassett/mavis/issues/25)) | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Complete |
 | 12 | Local-model pilot ([#26](https://github.com/natebassett/mavis/issues/26)) | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Optional; not an exit requirement |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
@@ -104,12 +104,14 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 
 ### Next steps
 
-1. Finish 2a.7 and 2a.8 ([#6](https://github.com/natebassett/mavis/issues/6)).
-2. Prepare for the action lifecycle: preview an action before running it ([#14](https://github.com/natebassett/mavis/issues/14)) and record who is asking ([#15](https://github.com/natebassett/mavis/issues/15)).
-3. Connect intents and memory to the orchestrator ([#17](https://github.com/natebassett/mavis/issues/17)), as a small early version of the assistant loop.
-4. Continue with streams 4 to 11.
+Everything Phase 2 requires is complete. Two things remain, and neither holds up Phase 3:
+
+1. The optional trial of a small local model ([#26](https://github.com/natebassett/mavis/issues/26)). The test phrases, the score to beat and the scoring script are ready in `trials/`. It still needs a model downloaded to the computer that will run it.
+2. Releasing Phase 2 by merging `development` into `main`.
 
 ### Exit criteria
+
+All met on 27 December 2026. The [conversations](scenarios.md) are the evidence.
 
 - MAVIS safely completes at least 20 documented text-command scenarios against simulated devices.
 - Every state-changing action has a recorded decision, approval state, result, and simulated target.
