@@ -146,4 +146,27 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         )
         """,
     ),
+    # 8: the places each person added to search, and the files in them. The searchable words
+    # are in a table made when first needed, because not every SQLite can make it.
+    (
+        """
+        CREATE TABLE document_places (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id TEXT NOT NULL,
+            path TEXT NOT NULL,
+            UNIQUE (member_id, path)
+        )
+        """,
+        """
+        CREATE TABLE document_files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            place_id INTEGER NOT NULL,
+            path TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            modified INTEGER NOT NULL,
+            has_words INTEGER NOT NULL,
+            UNIQUE (place_id, path)
+        )
+        """,
+    ),
 )
