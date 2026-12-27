@@ -4,42 +4,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from mavis.home.errors import (
-    DeviceActionValidationError,
-    InvalidHomeModelError,
-    InvalidSceneError,
-)
-from mavis.home.models import (
-    DeviceAction,
-    Home,
-    _as_tuple,
-    _normalise_identifier,
-    _normalise_name,
-)
+from mavis.home.errors import DeviceActionValidationError, InvalidSceneError
+from mavis.home.models import DeviceAction, Home
 from mavis.home.rules import DeviceActionRules, DeviceCommand
+from mavis.validation import as_tuple, normalise_identifier, normalise_name, set_fields
 
 
 @dataclass(frozen=True, slots=True)
 class Scene:
-    """An ordered collection of desired device changes, without scheduling.
-
-    Different actions may target the same device (power and brightness, for
-    example). Repeating an action on that device is rejected so a scene has
-    one unambiguous desired value per action. Device support and parameter
-    validation require the household and are checked separately.
-    """
+    """An ordered collection of device commands."""
 
     scene_id: str
     name: str
     commands: tuple[DeviceCommand, ...]
 
     def __post_init__(self) -> None:
-        try:
-            scene_id = _normalise_identifier(self.scene_id, "scene_id")
-            name = _normalise_name(self.name, "name")
-            commands = _as_tuple(self.commands, "commands")
-        except InvalidHomeModelError as error:
-            raise InvalidSceneError(str(error)) from error
+        scene_id = normalise_identifier(self.scene_id, "scene_id", InvalidSceneError)
+        name = normalise_name(self.name, "name", InvalidSceneError)
+        commands = as_tuple(self.commands, "commands", InvalidSceneError)
 
         if not commands or not all(isinstance(command, DeviceCommand) for command in commands):
             raise InvalidSceneError("A scene requires at least one DeviceCommand.")
@@ -51,9 +33,7 @@ class Scene:
         if len(targets) != len(set(targets)):
             raise InvalidSceneError("A scene must not repeat an action for the same device.")
 
-        object.__setattr__(self, "scene_id", scene_id)
-        object.__setattr__(self, "name", name)
-        object.__setattr__(self, "commands", commands)
+        set_fields(self, scene_id=scene_id, name=name, commands=commands)
 
     def validate_for_home(self, home: Home) -> None:
         """Validate every target and action before a fixture accepts a scene."""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from datetime import datetime
 from types import MappingProxyType
@@ -18,6 +19,7 @@ from mavis.capabilities import (
     CapabilityStatus,
     InvalidCapabilityRequestError,
 )
+from mavis.home import InvalidHomeModelError, Room
 
 
 class EchoCapability(Capability):
@@ -68,6 +70,44 @@ class CapabilityFrameworkTests(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             request.parameters["value"] = "changed"  # type: ignore[index]
+
+    def test_request_freezes_nested_parameters_and_context(self) -> None:
+        payload = {"items": [{"tags": {"quiet"}}]}
+        request = CapabilityRequest("echo", "say", payload, payload)
+        payload["items"][0]["tags"].add("changed")
+        payload["items"].clear()
+
+        for mapping in (request.parameters, request.context):
+            self.assertIsInstance(mapping["items"], tuple)
+            item = mapping["items"][0]
+            self.assertIsInstance(item["tags"], frozenset)
+            self.assertEqual(frozenset({"quiet"}), item["tags"])
+            with self.assertRaises(TypeError):
+                item["tags"] = frozenset()
+
+    def test_identifier_rule_is_ascii_in_both_packages(self) -> None:
+        accented_id = "\u00e9t\u00e9"
+        with self.assertRaises(InvalidCapabilityRequestError):
+            CapabilityRequest("echo", accented_id)
+        with self.assertRaises(InvalidHomeModelError):
+            Room(accented_id, "Summer Room")
+
+    def test_result_copies_nested_containers_and_serialises_read_only_input(self) -> None:
+        source = {"items": [{"count": 1}], "fixed": (MappingProxyType({"key": "value"}),)}
+        request = CapabilityRequest("echo", "say")
+        result = CapabilityResult.succeeded(request, "Completed.", MappingProxyType(source))
+        source["items"][0]["count"] = 2
+
+        self.assertIsInstance(result.data["items"], list)
+        self.assertIsInstance(result.data["fixed"], tuple)
+        self.assertEqual(
+            {"items": [{"count": 1}], "fixed": [{"key": "value"}]},
+            json.loads(json.dumps(dict(result.data))),
+        )
+        result.data["items"][0]["count"] = 3
+        self.assertEqual(2, source["items"][0]["count"])
+        with self.assertRaises(TypeError):
+            result.data["items"] = []
 
     def test_request_rejects_invalid_identifiers_and_naive_timestamps(self) -> None:
         with self.assertRaises(InvalidCapabilityRequestError):

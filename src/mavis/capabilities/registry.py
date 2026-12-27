@@ -16,15 +16,11 @@ from mavis.capabilities.errors import (
     CapabilityRegistrationError,
     InvalidCapabilityRequestError,
 )
+from mavis.validation import normalise_identifier
 
 
 class CapabilityRegistry:
-    """Owns the capability adapters available to one MAVIS runtime.
-
-    The registry has no knowledge of a specific device, model, or transport.
-    It only validates the shared contract and prevents accidentally routing an
-    action to an absent or disabled capability.
-    """
+    """Manage the capability adapters available to one MAVIS runtime."""
 
     def __init__(self, capabilities: Iterable[Capability] | None = None):
         self._capabilities: dict[str, Capability] = {}
@@ -41,18 +37,16 @@ class CapabilityRegistry:
         *,
         replace: bool = False,
     ) -> None:
-        """Register one capability and its validated configuration.
-
-        Replacing a registration is intentionally explicit so that an adapter
-        cannot silently displace another implementation.
-        """
+        """Register a capability and optionally replace an existing one."""
         if not isinstance(capability, Capability):
             raise CapabilityRegistrationError(
                 "A registered capability must inherit from Capability."
             )
 
         try:
-            name = CapabilityConfiguration(capability=capability.name).capability
+            name = normalise_identifier(
+                capability.name, "capability", InvalidCapabilityRequestError, report_empty=True
+            )
         except InvalidCapabilityRequestError as error:
             raise CapabilityRegistrationError("A capability must expose a valid name.") from error
 
@@ -90,7 +84,9 @@ class CapabilityRegistry:
     def _normalise_name(self, name: str) -> str:
         """Normalise a public registry lookup name to its canonical identifier."""
         try:
-            return CapabilityConfiguration(capability=name).capability
+            return normalise_identifier(
+                name, "capability", InvalidCapabilityRequestError, report_empty=True
+            )
         except InvalidCapabilityRequestError as error:
             raise CapabilityNotFoundError(
                 "A valid capability name is required for lookup."
