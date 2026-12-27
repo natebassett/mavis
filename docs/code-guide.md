@@ -376,6 +376,16 @@ Its members are one owner and one guest.
 
 A scene cannot contain `read-state`, or the same action twice for one device.
 
+### Saved scenes
+
+`routines/store.py` keeps the scenes that are taught while Mavis runs. `HomeCapability` finds one through the `saved_scene` function it is given, so the home itself knows nothing about the database.
+
+- **Each step keeps its device's name, type and risk.** `scene_for` compares them all with the home as it is now, before the first change. If anything differs, nothing runs and the reply asks for the routine to be taught again. Otherwise "film night" could one day switch on a heater that took over the lamp's ID.
+- **Unlocking is refused when saving,** and so is anything else a built-in scene could not do.
+- **Only a request with the source `ROUTINE` finds one.** Only Mavis's own code can set that source, so a language model that guesses `routine-1` gets "unknown scene".
+- **Teaching a phrase again gives it a new ID.** An approval that was waiting for the old one then finds nothing, rather than running steps that nobody saw.
+- **A damaged row has no commands.** It is still listed, so that it can be removed, and it never stops Mavis from starting.
+
 ### Using it through the capability
 
 ```python

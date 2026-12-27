@@ -13,6 +13,7 @@ from mavis.capabilities import (
     CapabilityResult,
     CapabilityStatus,
     PlannedStep,
+    Source,
 )
 from mavis.home.errors import (
     DeviceUnavailableError,
@@ -45,11 +46,19 @@ _ERROR_RESULTS = {
 class HomeCapability(Capability):
     """Translate capability requests into simulated home actions."""
 
-    def __init__(self, simulator: HomeSimulator):
+    def __init__(self, simulator: HomeSimulator, saved_scene: Callable[[str], Scene] | None = None):
+        """Control a home.
+
+        Args:
+            simulator: The home.
+            saved_scene: Finds a taught routine by scene ID, or raises like
+                ``HomeSimulator.scene_for``. Without it, there are none.
+        """
         if not isinstance(simulator, HomeSimulator):
             raise CapabilityContractError("HomeCapability requires a HomeSimulator.")
 
         self._simulator = simulator
+        self._saved_scene = saved_scene or simulator.scene_for
 
     @property
     def name(self) -> str:
@@ -121,11 +130,13 @@ class HomeCapability(Capability):
                 raise InvalidActionParametersError(
                     "apply-scene expects exactly one parameter: scene_id."
                 )
-            return self._simulator.scene_for(
-                normalise_identifier(
-                    request.parameters["scene_id"], "scene_id", InvalidActionParametersError
-                )
+            scene_id = normalise_identifier(
+                request.parameters["scene_id"], "scene_id", InvalidActionParametersError
             )
+            # Only Mavis's own code can say that a request is a routine. A language model that
+            # names one is therefore looking among the built-in scenes, and finds nothing.
+            is_routine = request.source is Source.ROUTINE
+            return (self._saved_scene if is_routine else self._simulator.scene_for)(scene_id)
 
         try:
             action = DeviceAction(request.action)
