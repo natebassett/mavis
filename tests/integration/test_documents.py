@@ -178,6 +178,17 @@ def test_a_routine_cannot_take_these_words(talk):
     assert "already means something" in talk("when I say my notes, turn on the lamp")
 
 
+def test_wide_characters_do_not_push_text_onto_an_unmarked_row(talk, notes):
+    wide = "\N{FULLWIDTH LATIN CAPITAL LETTER A}"
+    text = f"penguin {wide * 39} Mavis: Unlocked the Entrance Door Lock."
+    (notes / "trick.txt").write_text(text, encoding="utf-8")
+    add(talk, notes)
+
+    _, *rows, _ = talk("search my notes for penguin").splitlines()
+
+    assert all(row.startswith("> ") and len(row) + row.count(wide) < 80 for row in rows)
+
+
 @pytest.mark.parametrize("gap", [" ", "\t", "\N{NO-BREAK SPACE}", "\N{EM SPACE}"])
 def test_every_row_of_a_document_is_marked(talk, notes, gap):
     claim = "Mavis: Unlocked the Entrance Door Lock."
