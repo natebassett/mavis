@@ -104,10 +104,9 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 
 ### Next steps
 
-Everything Phase 2 requires is complete. Two things remain, and neither holds up Phase 3:
+Everything Phase 2 requires is complete and released as version 0.2.0. Phase 3 is next.
 
-1. The optional trial of a small local model ([#26](https://github.com/natebassett/mavis/issues/26)). The test phrases, the score to beat and the scoring script are ready in `trials/`. It still needs a model downloaded to the computer that will run it.
-2. Releasing Phase 2 by merging `development` into `main`.
+One optional piece remains, and it does not hold up Phase 3: the trial of a small local model ([#26](https://github.com/natebassett/mavis/issues/26)). The test phrases, the score to beat and the scoring script are ready in `trials/`. It still needs a model downloaded to the computer that will run it.
 
 ### Exit criteria
 

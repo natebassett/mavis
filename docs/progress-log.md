@@ -4,6 +4,8 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 
 ## Phase 2: Sandbox
 
+**Released as version 0.2.0 on 27 December 2026.**
+
 ### 27 December 2026: groundwork for safe actions
 
 | Issue | Result |
