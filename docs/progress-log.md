@@ -11,10 +11,17 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 | [#16](https://github.com/natebassett/mavis/issues/16) | The clock and request IDs can be replaced, so scenarios repeat exactly |
 | [#15](https://github.com/natebassett/mavis/issues/15) | Every request records who is asking, how they were identified and how sure Mavis is |
 | [#14](https://github.com/natebassett/mavis/issues/14) | Any request can be previewed, step by step, without changing anything |
+| [#22](https://github.com/natebassett/mavis/issues/22) | A strict contract for language models, and a scripted stand-in for tests |
+| [#19](https://github.com/natebassett/mavis/issues/19) | Safety rules based on risk and household role |
+| [#18](https://github.com/natebassett/mavis/issues/18) | One service plans, judges, approves and runs every action |
 
 **Decisions**
 
 - **A request never states a role.** The household decides it, so a request cannot give itself more rights.
+- **Unlocking always needs approval, and a voice cannot give it.** A recording could copy a voice.
+- **Reading locks and sensors is for the household only.** They can show whether anyone is home.
+- **Approval lasts two minutes, works once, and covers only the steps that were shown.**
+- **Anyone can stop Mavis; only the owner can start it again.**
 - **Someone is known only at 0.8 confidence or above.** The number is a starting point, to be checked with real voices in Phase 4.
 
 ### 27 December 2026: project restructure
