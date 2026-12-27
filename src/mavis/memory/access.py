@@ -45,7 +45,12 @@ class MemoryGate:
         self._may_use = may_use
 
     def recall(
-        self, topic: str, requester: Requester, *, limit: int = 5, by_meaning: bool = True
+        self,
+        topic: str,
+        requester: Requester,
+        *,
+        limit: int | None = None,
+        by_meaning: bool = True,
     ) -> tuple[Memory, ...]:
         """Return memories about a topic, best first, or the most important if it names nothing.
 
@@ -57,7 +62,12 @@ class MemoryGate:
         """
         self._check(self._grant.read, requester)
         everything = self._store.all()
-        memories = [m for m in everything if _allows(self._grant.read, m.memory_type)]
+        # The first of any repeated memories is the most important or newest.
+        unique: dict[str, Memory] = {}
+        for memory in everything:
+            if _allows(self._grant.read, memory.memory_type):
+                unique.setdefault(memory.content.casefold(), memory)
+        memories = list(unique.values())
         wanted = _words(topic)
         if not wanted:
             return tuple(memories[:limit])
@@ -71,8 +81,8 @@ class MemoryGate:
             scored = self._store.search_meaning(topic, limit=len(everything))
         except EmbeddingUnavailableError:
             return ()
-        close = (memory for memory, score in scored if score >= MINIMUM_SIMILARITY)
-        return tuple(m for m in close if _allows(self._grant.read, m.memory_type))[:limit]
+        close = [memory for memory, score in scored if score >= MINIMUM_SIMILARITY]
+        return tuple(memory for memory in close if memory in memories)[:limit]
 
     def remember(self, content: str, requester: Requester, memory_type: str = "general") -> bool:
         """Add a memory. Returns False if the same one is already there.

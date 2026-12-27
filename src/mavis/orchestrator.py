@@ -51,6 +51,7 @@ _TO_RECALL = re.compile(
     r"\b(?:know about|remember|recall|stored|memory)\b(?: about| that)?\b(.*)",
     re.IGNORECASE | re.DOTALL,
 )
+_MOST_SHOWN = 10
 # Enough to finish any question, without carrying an old conversation along.
 _LONGEST_EXCHANGE = 5
 
@@ -165,7 +166,7 @@ class Orchestrator:
     def _related_memories(self, text: str, requester: Requester) -> tuple[str, ...]:
         """Return what the provider may know about this message, or nothing for other people."""
         try:
-            found = self._memories.recall(text, requester, by_meaning=False)
+            found = self._memories.recall(text, requester, limit=5, by_meaning=False)
         except MemoryAccessError:
             return ()
         return tuple(memory.content for memory in found)
@@ -268,7 +269,10 @@ class Orchestrator:
         memories = self._memories.recall(topic, requester)
         if not memories:
             return f"I do not remember anything{' about that' if topic else ' yet'}."
-        return "\n".join(["I remember:", *(f"  {memory.content}" for memory in memories)])
+        lines = [f"  {memory.content}" for memory in memories[:_MOST_SHOWN]]
+        if hidden := len(memories) - len(lines):
+            lines.append(f"  ... and {hidden} more. Ask about something specific to see them.")
+        return "\n".join(["I remember:", *lines])
 
 
 def _after(pattern: re.Pattern[str], text: str) -> str:

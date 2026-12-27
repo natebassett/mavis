@@ -1,6 +1,7 @@
 """Turning text into vectors so memories can be compared by meaning."""
 
 import math
+import os
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -41,6 +42,9 @@ class LocalEmbedder:
         return self._model.encode(texts).tolist()
 
     def _load(self):
+        if not self.download:
+            # Otherwise a progress bar appears in the middle of the conversation.
+            os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError as error:

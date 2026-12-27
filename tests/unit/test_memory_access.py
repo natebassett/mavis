@@ -94,6 +94,14 @@ def test_recall_prefers_the_memory_sharing_most_words(gate, store):
     assert len(gate.recall("friday", OWNER, limit=1)) == 1
 
 
+def test_a_repeated_memory_is_returned_once(gate, store):
+    store.add("likes spicy FOOD")
+
+    for topic in ("spicy", "dinner", ""):
+        assert contents(gate.recall(topic, OWNER)).count("Likes spicy food") == 1
+        assert "likes spicy FOOD" not in contents(gate.recall(topic, OWNER))
+
+
 def test_a_grant_limits_what_is_read_even_by_meaning(store):
     gate = MemoryGate(store, MemoryGrant(read=frozenset({"event"})), POLICY.may_use_memories)
 
