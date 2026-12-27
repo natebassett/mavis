@@ -7,6 +7,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from textwrap import wrap
+from unicodedata import east_asian_width
 
 # Control characters, which can drive a terminal, and marks that reorder text on screen.
 _UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
@@ -52,8 +53,15 @@ def quoted(passages: Sequence[Passage]) -> Iterator[str]:
     """
     for passage in passages:
         for line in passage.text.splitlines():
-            yield from (f"> {row}" for row in wrap(_without_gaps(line), _WIDTH))
+            yield from (f"> {row}" for row in _rows(_without_gaps(line)))
         yield f"  {_without_gaps(passage.file)}"
+
+
+def _rows(line: str) -> list[str]:
+    """Wrap a line so that no row is wider than the usual terminal."""
+    # Chinese, Japanese and Korean characters and most emoji take up two columns each.
+    has_wide = any(east_asian_width(character) in {"W", "F"} for character in line)
+    return wrap(line, _WIDTH // 2 if has_wide else _WIDTH)
 
 
 def _without_gaps(text: str) -> str:

@@ -1,13 +1,16 @@
 """Habits are learned only from the one who asked for it, and only ever lead to a question."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from mavis.capabilities import IdentificationMethod
 from tests.support.talk import GUEST, MEMBER, OWNER, STRANGER, Talk
 
 ON = "learn my habits"
+OWNER_BY_VOICE = replace(OWNER, method=IdentificationMethod.VOICE)
 FIRST = "turn on the kitchen light"
 THEN = "turn on the kitchen coffee switch"
 OFFER = (
@@ -213,6 +216,28 @@ def test_an_open_offer_goes_when_habits_are_erased_or_stopped(talk, message):
     assert talk("yes").startswith("Nothing is waiting for a yes.")
     assert talk("no") == "There is nothing to cancel."
     assert "(you said" not in talk("habits")
+
+
+@pytest.mark.parametrize("answers", [["yes"], ["yes", "getting up"]], ids=["naming", "read back"])
+def test_a_routine_that_an_offer_is_becoming_goes_with_the_habits(talk, answers):
+    talk(ON)
+    live(talk, 4)
+    for answer in answers:
+        talk(answer)
+
+    assert "I have erased" in talk("forget my habits")
+
+    talk("getting up")
+    talk("yes")
+    assert talk("routines").startswith("There are no routines yet.")
+
+
+def test_a_voice_cannot_accept_an_offer(talk):
+    talk(ON)
+    live(talk, 4)
+
+    assert talk("yes", OWNER_BY_VOICE).startswith("Only the owner can make that a routine")
+    assert "(you said yes)" not in talk("habits")
 
 
 @pytest.mark.parametrize("answer", ["yes", "no"])

@@ -100,9 +100,8 @@ class RoutineTalk(Topic):
     def answer(self, text: str, requester: Requester) -> str | None:
         """Start the routine with this phrase, or teach or remove one."""
         question = self._waiting.question_for(requester)
-        if question and question.takes_anything:
-            return None
-        phrase = _phrase_of(text)
+        is_answer = question is not None and question.takes_anything
+        phrase = "" if is_answer else _phrase_of(text)
         routine = self._routines.find(phrase) if phrase and not self._is_taken(phrase) else None
         if routine:
             parameters = {"scene_id": routine.scene_id}
