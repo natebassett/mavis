@@ -36,6 +36,7 @@ from mavis.home.simulator import (
     SceneResult,
     StateTransition,
 )
+from mavis.home.wording import describe_command
 
 __all__ = [
     "Device",
@@ -70,4 +71,5 @@ __all__ = [
     "UnknownSceneError",
     "UnsupportedDeviceActionError",
     "create_default_fixture",
+    "describe_command",
 ]

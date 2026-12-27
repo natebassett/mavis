@@ -83,7 +83,7 @@ def test_a_saved_scene_runs_after_a_restart(scenes):
     result = scenes.run(scene_id)
 
     assert result.was_successful
-    assert result.message == "That routine is set. Changed: Living Room Lamp."
+    assert result.message == "The routine is set. Changed: Living Room Lamp."
     assert scenes.home.state_for("living-room-lamp").values == {"power": True, "brightness": 30}
 
 
@@ -145,9 +145,9 @@ def test_a_damaged_row_is_listed_but_does_nothing(scenes, steps):
 @pytest.mark.parametrize(
     ("commands", "reason"),
     [
-        ([], "A routine can have one to 5 steps."),
-        ([LAMP_ON] * 6, "A routine can have one to 5 steps."),
-        ([LAMP_ON, LAMP_ON], "A scene must not repeat an action for the same device."),
+        ([], "A scene requires at least one"),
+        ([LAMP_ON] * 6, "A routine can have at most 5 steps."),
+        ([LAMP_ON, LAMP_ON], "The same thing cannot be changed twice in one go."),
         ([replace(LOCK, parameters={"locked": False})], "I cannot put unlocking in a routine"),
         ([replace(LAMP_30, parameters={"brightness": 101})], "Brightness must be a whole number"),
         ([replace(LAMP_ON, device_id="attic-fan")], "Unknown device"),
