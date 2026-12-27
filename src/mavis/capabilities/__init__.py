@@ -15,6 +15,7 @@ from mavis.capabilities.errors import (
     InvalidCapabilityRequestError,
 )
 from mavis.capabilities.registry import CapabilityRegistry
+from mavis.capabilities.requester import IdentificationMethod, Requester
 
 __all__ = [
     "Capability",
@@ -27,5 +28,7 @@ __all__ = [
     "CapabilityRequest",
     "CapabilityResult",
     "CapabilityStatus",
+    "IdentificationMethod",
     "InvalidCapabilityRequestError",
+    "Requester",
 ]
