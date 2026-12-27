@@ -28,13 +28,15 @@ class InvalidModelOutputError(ModelError, ValueError):
 class Prompt:
     """One message to answer.
 
-    ``earlier`` holds the messages that led to a question Mavis asked and is still waiting on.
+    ``question`` is one that Mavis asked and is still waiting on, and ``earlier`` holds the
+    messages that led to it.
     ``memories`` holds only what the person asking is allowed to know.
     """
 
     message: str
     earlier: tuple[str, ...] = ()
     memories: tuple[str, ...] = ()
+    question: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +84,7 @@ Output = Reply | Clarification | ActionProposal
 
 
 class ModelProvider(Protocol):
-    """Anything that can answer a prompt: fixed phrases now, a local model later."""
+    """Anything that can answer a prompt, such as the fixed phrases or a local model."""
 
     name: str
 
@@ -92,6 +94,10 @@ class ModelProvider(Protocol):
         Raises:
             ModelError: The model is unavailable or gave an unusable answer.
         """
+        ...
+
+    def problem(self) -> str | None:
+        """Say why it cannot answer at the moment, or return None if it can."""
         ...
 
 

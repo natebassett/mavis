@@ -35,3 +35,6 @@ class ScriptedProvider:
         if callable(line):
             line = line()
         return parse_output(line) if isinstance(line, (str, Mapping)) else line
+
+    def problem(self) -> None:
+        """A script always works."""

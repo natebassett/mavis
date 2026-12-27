@@ -13,7 +13,7 @@ from mavis.language.contracts import (
     consult,
     parse_output,
 )
-from mavis.language.phrases import PhraseProvider, clean
+from mavis.language.phrases import PhraseProvider, agrees, clean
 from mavis.language.scripted import ScriptedProvider
 
 __all__ = [
@@ -28,6 +28,7 @@ __all__ = [
     "Prompt",
     "Reply",
     "ScriptedProvider",
+    "agrees",
     "clean",
     "consult",
     "parse_output",
