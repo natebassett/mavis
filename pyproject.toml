@@ -46,7 +46,6 @@ ignore = ["D105", "D107"]
 # Test names say what is being checked.
 "tests/**" = ["D"]
 # Rewritten in issues 8 to 10; remove each line as its issue is done.
-"src/mavis/intent.py" = ["D"]
 "src/mavis/memory/*.py" = ["D"]
 
 [tool.ruff.lint.pydocstyle]
