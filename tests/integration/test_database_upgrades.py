@@ -47,10 +47,15 @@ def test_nothing_in_a_version_0_2_0_database_is_lost(old):
         for row_before, row_after in zip(before[table], after[table], strict=True):
             shared = row_before.keys() & row_after.keys()
             assert {k: row_before[k] for k in shared} == {k: row_after[k] for k in shared}
-            assert "id" in shared
+            # Preferences are now known by whose they are and their key, not by a number.
+            assert ("preference_key" if table == "preferences" else "id") in shared
     assert [memory.id for memory in MemoryStore(database).all(OWNER)] == [4, 5, 3, 1]
     assert {row["source"] for row in after["memories"]} == {"unknown"}
-    assert PreferenceStore(database).get("voice") == "calm"
+    # "voice" is no longer a preference, so it is kept for the owner but never read.
+    [voice] = after["preferences"]
+    assert (voice["member_id"], voice["preference_value"]) == (OWNER, "calm")
+    with pytest.raises(ValueError):
+        PreferenceStore(database).get(OWNER, "voice")
     last = AuditTrail(database).events_for("request-1")[-1]
     assert last.message == "Turned on the Kitchen Main Light."
     assert last.source is Source.UNKNOWN

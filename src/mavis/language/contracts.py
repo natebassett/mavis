@@ -33,6 +33,7 @@ class Prompt:
     messages that led to it.
     ``memories`` holds only what the person asking is allowed to know.
     ``it`` is the ID of the one device this person just changed, if there is one.
+    ``dim_to`` is their usual dim level. Only Mavis's own rules use it.
     """
 
     message: str
@@ -40,6 +41,7 @@ class Prompt:
     memories: tuple[str, ...] = ()
     question: str = ""
     it: str = ""
+    dim_to: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

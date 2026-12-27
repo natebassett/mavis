@@ -8,7 +8,12 @@ from mavis.memory.embeddings import (
     cosine_similarity,
 )
 from mavis.memory.memories import Memory, MemoryStore
-from mavis.memory.preferences import PreferenceStore
+from mavis.memory.preferences import (
+    Preference,
+    PreferenceError,
+    PreferenceStore,
+    tidy_value,
+)
 
 __all__ = [
     "ALL_TYPES",
@@ -20,6 +25,9 @@ __all__ = [
     "MemoryGate",
     "MemoryGrant",
     "MemoryStore",
+    "Preference",
+    "PreferenceError",
     "PreferenceStore",
     "cosine_similarity",
+    "tidy_value",
 ]

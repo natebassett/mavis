@@ -13,6 +13,7 @@ from mavis.conversation import (
     JustNow,
     MemoryTalk,
     Orchestrator,
+    PreferenceTalk,
     RecordTalk,
     ReminderTalk,
     SaveGate,
@@ -23,7 +24,7 @@ from mavis.database import Database
 from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
-from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
+from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore, PreferenceStore
 from mavis.reminders import ReminderStore
 from mavis.upkeep import DailyUpkeep
 from mavis.when import to_local
@@ -71,6 +72,7 @@ def create_orchestrator(
     reminders = ReminderTalk(
         ReminderStore(database), gate, waiting, JustNow(turns), clock=clock, zone=zone
     )
+    preference_talk = PreferenceTalk(PreferenceStore(database, clock=clock), gate)
     diagnostics = Diagnostics(
         settings,
         database,
@@ -86,10 +88,21 @@ def create_orchestrator(
         waiting,
         turns,
         memory_talk.related_to,
+        preference_talk.dim_level_of,
         model_timeout_seconds=model_timeout_seconds,
     )
     records = RecordTalk(actions, policy, audit, waiting, diagnostics)
-    return Orchestrator(actions, waiting, turns, home, records, reminders, [memory_talk], upkeep)
+    return Orchestrator(
+        actions,
+        waiting,
+        turns,
+        home,
+        records,
+        reminders,
+        [memory_talk, preference_talk],
+        name_of=preference_talk.name_of,
+        upkeep=upkeep,
+    )
 
 
 def _choose_provider(

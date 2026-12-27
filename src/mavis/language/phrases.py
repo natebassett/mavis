@@ -98,7 +98,7 @@ _COMMANDS = tuple(
             rf"(?: {_X})?(?: brightness)? (?:to|at) {_NUMBER}",
         ),
         ("set-brightness", rf"dim(?: {_X})? {_NUMBER}"),
-        ("set-brightness", rf"(?:dim|brighten|turn (?:up|down))(?: {_X})?"),
+        ("set-brightness", rf"(?:(?P<dim>dim)|brighten|turn (?:up|down))(?: {_X})?"),
         ("set-brightness", rf"turn {_X} (?:up|down)"),
         ("set-power", rf"(?:turn|switch|put) (?P<power>on|off)(?: {_X})?"),
         ("set-power", rf"(?:turn|switch|put) {_X} (?P<power>on|off)"),
@@ -130,6 +130,8 @@ class _Command:
     action: str
     target: str
     value: bool | int | None = None
+    # Said "dim" without a number, so a usual dim level may stand in for one.
+    is_bare_dim: bool = False
 
     def propose(self, device: Device) -> ActionProposal:
         parameters: dict[str, str | bool | int] = {"device_id": device.device_id}
@@ -177,7 +179,7 @@ class PhraseProvider:
     def respond(self, prompt: Prompt) -> Output | None:
         """Understand the message alone, or as an answer that completes an earlier command."""
         message = clean(prompt.message)
-        alone = self._understand(message, prompt.it)
+        alone = self._understand(message, prompt)
         changes = isinstance(alone, ActionProposal) and alone.action != "read-state"
         if changes and "?" in prompt.message and (question := _only_asks(prompt.message)):
             return question
@@ -186,16 +188,16 @@ class PhraseProvider:
         # Start from the first question, and drop the oldest messages if they do not lead here.
         earlier = [clean(text) for text in prompt.earlier]
         attempts = (
-            self._complete(earlier[start:], message, prompt.it) for start in range(len(earlier))
+            self._complete(earlier[start:], message, prompt) for start in range(len(earlier))
         )
         return next(filter(None, attempts), alone)
 
     def problem(self) -> None:
         """Fixed phrases always work."""
 
-    def _understand(self, message: str, it: str) -> Output | None:
+    def _understand(self, message: str, prompt: Prompt) -> Output | None:
         """Answer one message, checking every reason not to act before proposing anything."""
-        command, scene_id = self._command_in(message, it), self._scene_in(message)
+        command, scene_id = self._command_in(message, prompt.it), self._scene_in(message)
         mentions_scene = not _QUESTION.match(message) and any(
             re.search(rf"\b{re.escape(label)}\b", message) for label in self._scenes
         )
@@ -216,7 +218,7 @@ class PhraseProvider:
             return ActionProposal("home", "apply-scene", {"scene_id": scene_id}, Source.PHRASE)
         if _SCENE_REQUEST.fullmatch(message) and re.search(r"\bscene\b", message):
             return Reply(f"I do not know that scene. The scenes are: {self._scene_names}.")
-        return self._resolve(command, self._devices) if command else None
+        return self._resolve(command, self._devices, prompt.dim_to) if command else None
 
     def _command_in(self, message: str, it: str) -> _Command | None:
         """Return the command a whole message gives, with "it" replaced by the device it means."""
@@ -225,14 +227,14 @@ class PhraseProvider:
             return replace(command, target=self._names[it])
         return command
 
-    def _complete(self, earlier: Sequence[str], message: str, it: str) -> Output | None:
+    def _complete(self, earlier: Sequence[str], message: str, prompt: Prompt) -> Output | None:
         """Fill in an unclear command from short answers, or return None if they do not fit.
 
         An answer may only name a device or give a number, so it can never change the command.
         """
         original, *answers = earlier
-        command, devices = self._command_in(original, it), self._devices
-        if command is None or not isinstance(self._understand(original, it), Clarification):
+        command, devices = self._command_in(original, prompt.it), self._devices
+        if command is None or not isinstance(self._understand(original, prompt), Clarification):
             return None
         known = set().union(*self._vocabulary.values())
         for answer in (*answers, message):
@@ -241,7 +243,7 @@ class PhraseProvider:
                 # "2" may mean the second choice, so it is a brightness only for a known device.
                 if not _words(command.target) or len(self._matches(command, devices)) != 1:
                     return None
-                command = replace(command, value=int(number["number"]))
+                command = replace(command, value=int(number["number"]), is_bare_dim=False)
                 continue
             words = _words(answer)
             if not words or not words <= known or _parse(answer):
@@ -249,10 +251,10 @@ class PhraseProvider:
             if _words(command.target):
                 devices = self._matches(command, devices)
             command = replace(command, target=answer)
-        outcome = self._resolve(command, devices)
+        outcome = self._resolve(command, devices, prompt.dim_to)
         return None if isinstance(outcome, Reply) else outcome
 
-    def _resolve(self, command: _Command, devices: Sequence[Device]) -> Output:
+    def _resolve(self, command: _Command, devices: Sequence[Device], dim_to: int | None) -> Output:
         """Turn a command into a proposal, or ask for whatever is missing."""
         if not _words(command.target):
             return Clarification("Which device do you mean?")
@@ -264,6 +266,8 @@ class PhraseProvider:
             names = _join_names([device.name for device in matches], "or")
             return Clarification(f"Which one do you mean: {names}?")
         device = matches[0]
+        if command.is_bare_dim:
+            command = replace(command, value=dim_to)
         if command.action == "set-brightness" and command.value is None:
             return Clarification(f"How bright should the {device.name} be, from 0 to 100?")
         return command.propose(device)
@@ -388,5 +392,5 @@ def _parse(message: str) -> _Command | None:
                 value = lock == "lock"
             elif sensor := found.get("sensor") or found.get("temperature") and "temperature":
                 target = f"{sensor} in {target}" if target else sensor
-            return _Command(action, target, value)
+            return _Command(action, target, value, is_bare_dim=bool(found.get("dim")))
     return None

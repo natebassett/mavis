@@ -106,7 +106,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
 | `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
-| `memories.py`, `reminders.py`, `records.py` | One subject each |
+| `memories.py`, `reminders.py`, `preferences.py`, `records.py` | One subject each |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
@@ -223,7 +223,12 @@ Lists are ordered by importance, then newest first.
 
 ### `preferences.py`
 
-`PreferenceStore` has `set`, `get`, `all` and `delete`. Values are text.
+`PreferenceStore` keeps each person's choices. `Preference` is the whole list: the name Mavis uses for them, and how far "dim the lamp" goes when they do not say. An unknown one is refused in code, so no setting can ever change what is allowed or needs a yes.
+
+- **Values are checked when they are saved and again when they are read,** and one that is no longer valid counts as not set.
+- **The dim level reaches the exact rules as `Prompt.dim_to`,** and a level in the message wins. The language model is not told about it.
+
+To add one, add it to `Preference` with its check, then say in `conversation/preferences.py` how people set it.
 
 ### `embeddings/`
 
