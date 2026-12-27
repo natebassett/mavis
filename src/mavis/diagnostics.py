@@ -9,7 +9,7 @@ from importlib.util import find_spec
 from mavis.actions import ActionService
 from mavis.capabilities import CapabilityRegistry
 from mavis.config import Settings
-from mavis.database import Database
+from mavis.database import Database, syncing_service
 from mavis.language import ModelProvider
 
 
@@ -48,6 +48,7 @@ class Diagnostics:
         return (
             self._check_database(),
             Check("Log", log_exists, str(log_path) if log_exists else f"missing: {log_path}"),
+            *self._check_privacy(),
             *(
                 Check(name.capitalize(), item.enabled, "on" if item.enabled else "turned off")
                 for name, item in enabled.items()
@@ -77,6 +78,18 @@ class Diagnostics:
                 f"  Waiting for approval: {len(self._actions.waiting())}",
             ]
         )
+
+    def _check_privacy(self) -> tuple[Check, ...]:
+        """Warn about private files in a folder that is copied to the internet."""
+        files = {"database": self._settings.database_path, "log": self._settings.log_path}
+        copied = [
+            f"{service} may copy the {name} to the internet"
+            for name, path in files.items()
+            if (service := syncing_service(path))
+        ]
+        if not copied:
+            return ()
+        return (Check("Privacy", False, f"{', and '.join(copied)}. See the README"),)
 
     def _check_database(self) -> Check:
         try:

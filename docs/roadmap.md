@@ -147,7 +147,7 @@ Each stream is one issue with its own tests and documentation, and is merged bef
 
 | Order | Stream | Outcome | Needs | Priority | Status |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | Keep private data out of synced folders ([#27](https://github.com/natebassett/mavis/issues/27)) | Database, backups and log leave the project folder, away from cloud sync. | - | Must | Planned |
+| 1 | Keep private data out of synced folders ([#27](https://github.com/natebassett/mavis/issues/27)) | Database, backups and log leave the project folder, away from cloud sync. | - | Must | Complete |
 | 2 | Upgrade the database without losing anything ([#28](https://github.com/natebassett/mavis/issues/28)) | Numbered, all-or-nothing upgrades with a checked backup. | 1 | Must | Planned |
 | 3 | One place for whatever waits for a yes, and one gate for every save ([#29](https://github.com/natebassett/mavis/issues/29)) | One pending question, and one check of emergency stop and dry run for every save. | - | Must | Planned |
 | 4 | Understand "turn it off" straight after an action ([#30](https://github.com/natebassett/mavis/issues/30)) | "Turn it off" means the device just changed. | 3 | Must | Planned |

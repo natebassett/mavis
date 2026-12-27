@@ -89,9 +89,10 @@ src/mavis/
   diagnostics.py   Checks that every part is working
   intent.py        Recognises the kind of request
   clock.py         The time and new IDs, replaceable in tests
-  database.py      The SQLite file
+  errors.py        The error that stops Mavis from starting
   validation.py    Checks shared by the packages below
   actions/         Safety rules, approval and the audit trail
+  database/        The SQLite file, its lock and moving it
   capabilities/    The interface for anything Mavis can operate
   home/            The simulated house
   language/        Typed phrases, the local language model and its limits
@@ -138,10 +139,29 @@ The defaults work without any setup. To change them, copy `.env.example` to `.en
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `LOG_LEVEL` | How much detail goes in the log | `INFO` |
-| `DATABASE_PATH` | Where memories and the record of actions are saved | `data/mavis.sqlite3` |
+| `DATABASE_PATH` | Another place for memories and the record of actions | your private data folder |
 | `LANGUAGE_MODEL` | A model in Ollama that understands freer wording | none |
 
-Relative paths start from the folder containing `.env`. Your memories and the record of actions stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
+Mavis keeps your memories, the record of actions and the log in your computer's own data folder, not in the project:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Mavis` |
+| Linux | `~/.local/share/mavis` |
+
+That folder is not normally copied to the internet, but a project on your desktop can be. The log never contains what you type. If you set `DATABASE_PATH`, a relative path starts from the folder containing `.env`, and `status` warns you if it is inside a synced folder.
+
+### Moving data from version 0.2.0
+
+Version 0.2.0 kept its data inside the project. To move it:
+
+1. Close Mavis.
+2. If `.env` has a `DATABASE_PATH` line, delete the line.
+3. Run `uv run mavis --move-data`. If your database was somewhere else, add its path to the end of the command.
+
+Nothing is replaced, and the old file is deleted only after its copy has been checked. If the command is interrupted, run it again.
+
+If the old folder was synced, the service may still have copies. Delete them on its website, then empty its recycle bin and check its version history. Mavis cannot do that for you.
 
 ## Scope discipline
 

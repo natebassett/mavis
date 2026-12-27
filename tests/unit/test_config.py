@@ -4,23 +4,48 @@ from pathlib import Path
 
 import pytest
 
-from mavis.config import load_settings
+from mavis.config import load_settings, private_folder
+from mavis.errors import StartupError
 
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch, tmp_path):
     for key in ("LOG_LEVEL", "DATABASE_PATH", "LANGUAGE_MODEL"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "private"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "private"))
     monkeypatch.chdir(tmp_path)
 
 
-def test_defaults_apply_without_an_env_file(tmp_path):
+def test_defaults_keep_private_data_out_of_the_project(tmp_path):
     settings = load_settings()
 
     assert settings.log_level == "INFO"
-    assert settings.log_path == tmp_path / "logs" / "mavis.log"
-    assert settings.database_path == tmp_path / "data" / "mavis.sqlite3"
+    assert private_folder().parent == tmp_path / "private"
+    assert settings.log_path == private_folder() / "logs" / "mavis.log"
+    assert settings.database_path == private_folder() / "mavis.sqlite3"
+    assert settings.uses_private_folder
     assert settings.language_model == ""
+
+
+@pytest.mark.parametrize(
+    ("platform", "variables", "expected"),
+    [
+        ("win32", {"LOCALAPPDATA": "/local"}, "/local/Mavis"),
+        ("win32", {}, "~/AppData/Local/Mavis"),
+        ("linux", {"XDG_DATA_HOME": "/data"}, "/data/mavis"),
+        ("linux", {"XDG_DATA_HOME": "relative"}, "~/.local/share/mavis"),
+        ("linux", {}, "~/.local/share/mavis"),
+    ],
+)
+def test_each_system_has_its_own_private_folder(monkeypatch, platform, variables, expected):
+    for name in ("LOCALAPPDATA", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr("sys.platform", platform)
+
+    assert private_folder() == Path(expected).expanduser()
 
 
 def test_environment_wins_over_the_env_file(monkeypatch, tmp_path):
@@ -58,7 +83,7 @@ def test_blank_values_use_the_default(monkeypatch):
 def test_unknown_log_level_is_refused(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "LOUD")
 
-    with pytest.raises(ValueError, match="LOG_LEVEL"):
+    with pytest.raises(StartupError, match="LOG_LEVEL"):
         load_settings()
 
 
@@ -76,5 +101,5 @@ def test_language_model_is_read(monkeypatch, tmp_path, source):
 def test_cloud_models_are_refused(monkeypatch, model):
     monkeypatch.setenv("LANGUAGE_MODEL", model)
 
-    with pytest.raises(ValueError, match="LANGUAGE_MODEL"):
+    with pytest.raises(StartupError, match="LANGUAGE_MODEL"):
         load_settings()
