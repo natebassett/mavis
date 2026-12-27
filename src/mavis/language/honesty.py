@@ -20,7 +20,8 @@ _PLACE = r"(?:room|kitchen|bedroom|lounge|house|home|here|outside|temperature|se
 _STATE = r"(?:on|off|locked|unlocked|dimmed|secure|running)"
 _ACT = (
     r"(?:turn|switch|sett?|dimm?|brighten|lock|unlock|start|stopp?|check|chang|adjust|activat|"
-    r"remind|remember|sav|add|schedul|wait|send|sent|order|book|call|let you know|tell you)"
+    r"remind|remember|sav|add|schedul|wait|send|sent|order|book|call|let you know|tell you|"
+    r"keep an eye)"
     r"(?:e|ed|ing)?"
 )
 # Each one is matched against a single sentence.

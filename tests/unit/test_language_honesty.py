@@ -38,6 +38,7 @@ from mavis.language.honesty import NOTE, NOTHING_CHANGED, make_honest
         "Everything is locked.",
         "I'll let you know when it changes.",
         "I have saved that for you.",
+        "I can't do that yet, but I'll keep an eye on the lights.",
         "I\N{RIGHT SINGLE QUOTATION MARK}ve locked the door.",
     ],
 )
