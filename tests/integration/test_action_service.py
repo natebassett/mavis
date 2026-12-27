@@ -5,9 +5,10 @@ from unittest.mock import patch
 
 import pytest
 
-from mavis.actions import ActionNotWaitingError, ActionService, SafetyPolicy, Stage
+from mavis.actions import ActionNotWaitingError, ActionService, AuditTrail, SafetyPolicy, Stage
 from mavis.capabilities import CapabilityConfiguration, CapabilityRegistry, Requester
 from mavis.clock import ManualClock, numbered_ids
+from mavis.database import Database
 from mavis.home import HomeCapability, HomeSimulator
 
 OWNER = Requester("mavis-owner", "typed", 1.0)
@@ -19,13 +20,15 @@ LAMP, LOCK = "living-room-lamp", "entrance-door-lock"
 class House:
     """An action service with everything it is built from, and shortcuts for common requests."""
 
-    def __init__(self):
+    def __init__(self, folder):
         self.clock = ManualClock(datetime(2026, 1, 1, tzinfo=UTC))
         self.simulator = HomeSimulator.with_default_fixture()
         self.registry = CapabilityRegistry([HomeCapability(self.simulator)], clock=self.clock)
+        self.audit = AuditTrail(Database(folder / "mavis.sqlite3"))
         self.service = ActionService(
             self.registry,
             SafetyPolicy(self.simulator.home),
+            self.audit,
             clock=self.clock,
             new_id=numbered_ids(),
         )
@@ -52,8 +55,8 @@ class House:
 
 
 @pytest.fixture
-def house():
-    return House()
+def house(tmp_path):
+    return House(tmp_path)
 
 
 def test_an_allowed_action_runs_at_once(house):
@@ -79,8 +82,7 @@ def test_a_high_risk_action_waits_for_approval(house):
 
     assert waiting.stage is Stage.WAITING
     assert waiting.message == (
-        "This would unlock the Entrance Door Lock. "
-        "It is high risk to unlock the Entrance Door Lock. Shall I go ahead?"
+        "This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?"
     )
     assert house.service.waiting() == (waiting,)
     assert house.locked
@@ -198,12 +200,116 @@ def test_a_bug_is_raised_and_not_reported_as_success(house):
     with patch.object(house.registry, "execute", side_effect=RuntimeError("bug")):
         with pytest.raises(RuntimeError):
             house.lamp_on()
+    assert house.audit.recent()[0].stage is Stage.FAILED
 
 
-def test_the_same_requests_give_the_same_actions_every_time():
+def test_the_same_requests_give_the_same_record_every_time(tmp_path):
     def play(house):
         waiting = house.unlock()
         house.clock.advance(seconds=5)
-        return [waiting, house.service.approve(waiting.request.request_id, OWNER), house.lamp_on()]
+        done = [house.service.approve(waiting.request.request_id, OWNER), house.lamp_on()]
+        return waiting, done, [house.audit.events_for(f"request-{number}") for number in (1, 2)]
 
-    assert play(House()) == play(House())
+    assert play(House(tmp_path / "first")) == play(House(tmp_path / "second"))
+
+
+def stages(house, action):
+    return [event.stage for event in house.audit.events_for(action.request.request_id)]
+
+
+def test_every_stage_is_recorded_against_its_request(house):
+    unlock, lamp = house.unlock(), house.lamp_on(STRANGER)
+    house.service.approve(unlock.request.request_id, OWNER_BY_VOICE)
+    house.service.approve(unlock.request.request_id, OWNER)
+
+    assert stages(house, unlock) == [
+        "planned",
+        "waiting",
+        "waiting",
+        "approved",
+        "running",
+        "succeeded",
+    ]
+    assert stages(house, lamp) == ["planned", "running", "succeeded"]
+    assert stages(house, house.unlock(STRANGER)) == ["planned", "refused"]
+    events = house.audit.events_for(unlock.request.request_id)
+    assert [event.by for event in events[1:4]] == [OWNER, OWNER_BY_VOICE, OWNER]
+    assert events[-1].steps == (
+        {
+            "action": "set-lock-state",
+            "target": "entrance-door-lock",
+            "parameters": {"locked": False},
+            "changes": {"locked": False},
+            "risk": "high",
+        },
+    )
+
+
+def test_an_action_can_be_explained_in_plain_english(house):
+    waiting = house.unlock(OWNER_BY_VOICE)
+    house.clock.advance(seconds=20)
+    done = house.service.approve(waiting.request.request_id, OWNER)
+
+    asked, finished = (f"{action.at.astimezone():%H:%M:%S}" for action in (waiting, done))
+    day = waiting.at.astimezone()
+    assert house.audit.explain(waiting.request.request_id).splitlines() == [
+        f"Mavis-owner (voice) asked me to unlock the Entrance Door Lock "
+        f"at {day:%H:%M} on {day.day} {day:%B %Y}.",
+        f"{asked} Waiting: This would unlock the Entrance Door Lock, which is high risk. "
+        "Shall I go ahead?",
+        f"{finished} Approved, by mavis-owner (typed): Approved.",
+        f"{finished} Running: Approved.",
+        f"{finished} Succeeded: Unlocked the Entrance Door Lock.",
+    ]
+    assert house.audit.explain("made-up") is None
+
+
+def test_recent_shows_how_each_request_ended_newest_first(house):
+    house.lamp_on()
+    house.unlock()
+    house.service.stop(STRANGER)
+    house.service.resume(OWNER)
+
+    recent = house.audit.recent()
+    assert [(event.summary, event.stage) for event in recent] == [
+        ("make changes again", "succeeded"),
+        ("stop making changes", "succeeded"),
+        ("unlock the Entrance Door Lock", "cancelled"),
+        ("turn on the Living Room Lamp", "succeeded"),
+    ]
+    assert house.audit.recent(limit=1) == recent[:1]
+    story = house.audit.explain(recent[1].request_id)
+    assert story.startswith("Someone I could not identify asked me to stop making changes at ")
+    assert "Emergency stop is on" in story
+
+
+def test_nothing_runs_if_it_cannot_be_recorded(house):
+    def fail_when_running(action, by):
+        if action.stage is Stage.RUNNING:
+            raise OSError("disk full")
+
+    with patch.object(house.audit, "record", side_effect=fail_when_running):
+        with pytest.raises(OSError):
+            house.lamp_on()
+    assert not house.lamp_is_on
+
+
+def test_limits_hold_even_if_they_cannot_be_recorded(house):
+    with patch.object(house.audit, "record", side_effect=OSError("disk full")):
+        for change in (
+            lambda: house.service.stop(OWNER),
+            lambda: house.service.set_dry_run(True, OWNER),
+            lambda: house.service.resume(OWNER),
+            lambda: house.service.set_dry_run(False, OWNER),
+        ):
+            with pytest.raises(OSError):
+                change()
+    assert (house.service.stopped, house.service.dry_run) == (True, True)
+
+
+def test_the_record_survives_a_restart(house, tmp_path):
+    house.lamp_on()
+
+    reopened = AuditTrail(Database(tmp_path / "mavis.sqlite3"))
+
+    assert reopened.recent() == house.audit.recent() != ()

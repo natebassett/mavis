@@ -27,6 +27,21 @@ SCHEMA = (
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS action_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id TEXT NOT NULL,
+        at TEXT NOT NULL,
+        stage TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        message TEXT NOT NULL,
+        steps TEXT NOT NULL,
+        member_id TEXT,
+        method TEXT NOT NULL,
+        confidence REAL NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS action_events_by_request ON action_events (request_id)",
 )
 
 
