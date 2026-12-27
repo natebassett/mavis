@@ -6,13 +6,13 @@ import json
 import unittest
 from unittest.mock import patch
 
-from app.capabilities import (
+from mavis.capabilities import (
     CapabilityConfiguration,
     CapabilityRegistry,
     CapabilityRequest,
     CapabilityStatus,
 )
-from app.home import (
+from mavis.home import (
     DeviceActionRules,
     HomeCapability,
     HomeSimulationError,
@@ -28,7 +28,9 @@ class HomeSceneCapabilityTests(unittest.TestCase):
 
     def test_named_scene_returns_ordered_correlated_json_friendly_outcomes(self) -> None:
         request = CapabilityRequest(
-            " HOME ", " APPLY-SCENE ", {"scene_id": " MOVIE-TIME "},
+            " HOME ",
+            " APPLY-SCENE ",
+            {"scene_id": " MOVIE-TIME "},
             request_id="movie-scene",
         )
 
@@ -46,7 +48,9 @@ class HomeSceneCapabilityTests(unittest.TestCase):
             ("set-power", "set-brightness", "set-power"),
             tuple(r["action"] for r in result.data["results"]),
         )
-        self.assertEqual({"power": False, "brightness": 0}, result.data["results"][0]["previous_state"])
+        self.assertEqual(
+            {"power": False, "brightness": 0}, result.data["results"][0]["previous_state"]
+        )
         self.assertEqual({"power": True, "brightness": 35}, result.data["results"][1]["state"])
         self.assertEqual("movie-time", json.loads(json.dumps(dict(result.data)))["scene_id"])
 
@@ -93,7 +97,9 @@ class HomeSceneCapabilityTests(unittest.TestCase):
         self.assertEqual("invalid_action_parameters", rejected.error_code)
         result = self.registry.execute(
             CapabilityRequest(
-                "home", "apply-scene", {"scene_id": "movie-time"},
+                "home",
+                "apply-scene",
+                {"scene_id": "movie-time"},
                 context={"scene_id": "bedtime", "commands": [], "approved": True},
             )
         )
@@ -115,7 +121,8 @@ class HomeSceneCapabilityTests(unittest.TestCase):
         request = CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"})
         before = self.simulator.snapshot()
         with patch.object(
-            DeviceActionRules, "state_changes_for",
+            DeviceActionRules,
+            "state_changes_for",
             side_effect=[{"power": True}, HomeSimulationError("private failure detail")],
         ):
             result = self.registry.execute(request)
@@ -128,7 +135,9 @@ class HomeSceneCapabilityTests(unittest.TestCase):
 
     def test_invalid_scene_is_rejected_and_programming_error_is_not_hidden(self) -> None:
         request = CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"})
-        with patch.object(self.simulator, "perform_scene", side_effect=InvalidSceneError("invalid scene")):
+        with patch.object(
+            self.simulator, "perform_scene", side_effect=InvalidSceneError("invalid scene")
+        ):
             result = self.registry.execute(request)
         self.assertEqual(CapabilityStatus.REJECTED, result.status)
         self.assertEqual("invalid_scene", result.error_code)

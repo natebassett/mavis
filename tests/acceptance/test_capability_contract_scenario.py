@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.capabilities import CapabilityRegistry, CapabilityRequest, CapabilityStatus
+from mavis.capabilities import CapabilityRegistry, CapabilityRequest, CapabilityStatus
 from tests.support.capabilities import EchoCapability
 
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from app.capabilities import CapabilityRegistry, CapabilityRequest
-from app.home import DeviceType, HomeCapability, HomeSimulator
+from mavis.capabilities import CapabilityRegistry, CapabilityRequest
+from mavis.home import DeviceType, HomeCapability, HomeSimulator
 
 
 class HomeSceneScenarioTests(unittest.TestCase):
@@ -28,16 +28,22 @@ class HomeSceneScenarioTests(unittest.TestCase):
             self.assertTrue(registry.execute(request).was_successful)
 
         movie = registry.execute(
-            CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"}, request_id="evening-movie")
+            CapabilityRequest(
+                "home", "apply-scene", {"scene_id": "movie-time"}, request_id="evening-movie"
+            )
         )
         self.assertTrue(movie.was_successful)
         self.assertEqual("evening-movie", movie.request_id)
-        self.assertEqual({"power": True, "brightness": 35}, dict(simulator.state_for("living-room-lamp").values))
+        self.assertEqual(
+            {"power": True, "brightness": 35}, dict(simulator.state_for("living-room-lamp").values)
+        )
         self.assertFalse(simulator.state_for("kitchen-main-light").values["power"])
         self.assertFalse(simulator.state_for("entrance-door-lock").values["locked"])
 
         bedtime = registry.execute(
-            CapabilityRequest("home", "apply-scene", {"scene_id": "bedtime"}, request_id="evening-bedtime")
+            CapabilityRequest(
+                "home", "apply-scene", {"scene_id": "bedtime"}, request_id="evening-bedtime"
+            )
         )
         self.assertTrue(bedtime.was_successful)
         self.assertEqual("evening-bedtime", bedtime.request_id)
@@ -55,9 +61,7 @@ class HomeSceneScenarioTests(unittest.TestCase):
         self.assertEqual(35, simulator.state_for("living-room-lamp").values["brightness"])
         self.assertEqual(sensor_before, simulator.state_for("living-room-sensor"))
 
-        repeat = registry.execute(
-            CapabilityRequest("home", "apply-scene", {"scene_id": "bedtime"})
-        )
+        repeat = registry.execute(CapabilityRequest("home", "apply-scene", {"scene_id": "bedtime"}))
         self.assertTrue(repeat.was_successful)
         self.assertFalse(repeat.data["changed"])
 

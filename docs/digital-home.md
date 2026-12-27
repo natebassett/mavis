@@ -240,9 +240,7 @@ from app.capabilities import CapabilityRegistry, CapabilityRequest
 from app.home import HomeCapability, HomeSimulator
 
 registry = CapabilityRegistry([HomeCapability(HomeSimulator.with_default_fixture())])
-result = registry.execute(
-    CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"})
-)
+result = registry.execute(CapabilityRequest("home", "apply-scene", {"scene_id": "movie-time"}))
 
 assert result.was_successful
 assert result.data["scene_id"] == "movie-time"

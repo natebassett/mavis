@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.home import (
+from mavis.home import (
     DeviceAction,
     DeviceCommand,
     HomeSimulator,

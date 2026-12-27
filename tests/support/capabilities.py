@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.capabilities import Capability, CapabilityRequest, CapabilityResult
+from mavis.capabilities import Capability, CapabilityRequest, CapabilityResult
 
 
 class EchoCapability(Capability):

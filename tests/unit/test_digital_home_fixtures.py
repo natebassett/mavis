@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from types import MappingProxyType
 import unittest
+from types import MappingProxyType
 
-from app.home import (
+from mavis.home import (
     DeviceState,
     DigitalHomeFixture,
     InvalidHomeModelError,

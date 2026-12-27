@@ -1,28 +1,28 @@
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
 
-# Environment secrets
+# Private settings (the template is kept)
 .env
+!.env.example
 
-# Logs
+# Local data and logs
+data/
 logs/
 *.log
-
-# Databases
 *.db
 *.sqlite
 *.sqlite3
 
-# IDE
+# Editor and OS
 .vscode/
 .idea/
-
-# Keep template env
-!.env.example
-
-# OS
 .DS_Store
 Thumbs.db

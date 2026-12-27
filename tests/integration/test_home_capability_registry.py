@@ -5,13 +5,13 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from app.capabilities import (
+from mavis.capabilities import (
     CapabilityConfiguration,
     CapabilityRegistry,
     CapabilityRequest,
     CapabilityStatus,
 )
-from app.home import HomeCapability, HomeSimulator
+from mavis.home import HomeCapability, HomeSimulator
 
 
 class HomeCapabilityRegistryIntegrationTests(unittest.TestCase):
@@ -47,7 +47,11 @@ class HomeCapabilityRegistryIntegrationTests(unittest.TestCase):
         self.assertIsNone(read_result.data["previous_state"])
         self.assertEqual(
             {key: state for key, state in before.items() if key != "living-room-lamp"},
-            {key: state for key, state in self.simulator.snapshot().items() if key != "living-room-lamp"},
+            {
+                key: state
+                for key, state in self.simulator.snapshot().items()
+                if key != "living-room-lamp"
+            },
         )
 
     def test_expected_failures_remain_correlated_and_do_not_change_state(self) -> None:

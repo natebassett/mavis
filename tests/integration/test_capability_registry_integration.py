@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.capabilities import CapabilityConfiguration, CapabilityRegistry, CapabilityRequest
+from mavis.capabilities import CapabilityConfiguration, CapabilityRegistry, CapabilityRequest
 from tests.support.capabilities import RecordingCapability
 
 
@@ -33,9 +33,7 @@ class CapabilityRegistryIntegrationTests(unittest.TestCase):
             CapabilityConfiguration(capability="recording", enabled=False),
         )
 
-        result = registry.execute(
-            CapabilityRequest(capability="recording", action="record-event")
-        )
+        result = registry.execute(CapabilityRequest(capability="recording", action="record-event"))
 
         self.assertFalse(result.was_successful)
         self.assertEqual("capability_disabled", result.error_code)
