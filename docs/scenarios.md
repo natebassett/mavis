@@ -527,9 +527,42 @@ stranger: dim the living room lamp
 mavis: How bright should the Living Room Lamp be, from 0 to 100?
 ```
 
+## Routines
+
+### 37. Teach a phrase, use it and remove it
+
+```text
+you: next time I say film night, dim the living room lamp to 20 and turn off the kitchen light
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+    2. turn off the Kitchen Main Light
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+you: remove routine film night
+mavis: I have removed "film night".
+you: film night
+mavis: I did not understand that. Say 'help' to see what I can do.
+```
+
+### 38. What a routine may not be
+
+```text
+you: when I say goodnight, unlock the front door
+mavis: I cannot put unlocking in a routine, because a short phrase should not hide it.
+you: when I say sure, turn on the lamp
+mavis: "sure" already means something to me. Please choose another phrase.
+you: when I say goodnight, turn off the lamp at 9pm
+mavis: I cannot use "turn off the lamp at 9pm". I can only act right now, not later or on a condition. Nothing was changed. Please teach me the whole routine again.
+stranger: when I say goodnight, turn off the lamp
+mavis: Only the owner can teach or change routines, and only by typing.
+```
+
 ## Following what was said
 
-### 37. "It" is the device that was just changed
+### 39. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light

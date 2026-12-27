@@ -31,9 +31,10 @@ MAVIS: I will remind you every weekday at 07:30, starting tomorrow: take my tabl
 - **Memory:** saves facts on your computer, and finds them by word or, optionally, by meaning. You can see, correct and forget them, and each can have an end date.
 - **Reminders:** once or repeating, shown while you use Mavis. One you missed appears the next time you start it.
 - **Preferences:** what to call you, and how far to dim a light when you do not say.
+- **Routines:** "when I say film night, dim the lamp to 20 and turn off the kitchen light" teaches a phrase of your own.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 37 examples, each run as a test. Still to come: taught routines, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 39 examples, each run as a test. Still to come: voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 

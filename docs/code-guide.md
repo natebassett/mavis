@@ -33,6 +33,7 @@ How the Mavis code is laid out, what each part does, and why it is built that wa
 | `validation.py` | Checks shared by the packages below | |
 | `database/` | Opens the SQLite file, lets one Mavis use it, and moves old data | config, errors |
 | `reminders/` | Saves reminders | database, when |
+| `routines/` | Saves taught routines, and turns them back into scenes | database, home |
 | `memory/` | Saves and searches memories and preferences | database, capabilities (who is asking), when |
 | `capabilities/` | The interface for anything Mavis can operate | validation, clock |
 | `home/` | The simulated house | validation, capabilities |
@@ -106,7 +107,8 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 | `saving.py` | `SaveGate` checks every save, change and deletion that someone asks for |
 | `topic.py` | What every subject has in common: its own exact commands, and messages that it recognises |
 | `just_now.py` | `JustNow` holds what one person just did, for exactly one more message |
-| `memories.py`, `reminders.py`, `preferences.py`, `records.py` | One subject each |
+| `memories.py`, `reminders.py`, `preferences.py`, `routines.py`, `records.py` | One subject each |
+| `lessons.py` | Reads what someone teaches as one phrase and its steps |
 | `home.py` | Asks the language provider what a message means, and passes on what it proposes |
 
 `Orchestrator.process(text, requester)` turns one message from one person into one reply. It tries these in order:
@@ -117,7 +119,7 @@ A `StartupError` ends Mavis with a sentence that says what to do, not a list of 
 4. **The home,** through the language provider, which returns a reply, a question or a proposed action. Proposals go to `ActionService`, the only thing that can make them happen.
 5. **Built-in replies** for greetings, goodbyes, help and status, if nobody else has an answer.
 
-To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`.
+To add a subject, write a `Topic` and pass it to the orchestrator in `app.py`. Give it `about`, the words that show a message is about it, so that nobody can teach a routine whose phrase it would take.
 
 **Only one thing waits for an answer at a time,** for two minutes. A `Question` says who was asked, what "yes" and "no" do, and what happens if the conversation moves on instead. Asking a new one drops the old one and says so, and the new one is always shown. Otherwise a "yes" could unlock the door by accident. After any other message, Mavis asks again, so a "yes" always answers the last thing asked. Only the person who was asked can see or answer it, except that anyone who lives here may approve an action.
 
@@ -385,6 +387,16 @@ A scene cannot contain `read-state`, or the same action twice for one device.
 - **Only a request with the source `ROUTINE` finds one.** Only Mavis's own code can set that source, so a language model that guesses `routine-1` gets "unknown scene".
 - **Teaching a phrase again gives it a new ID.** An approval that was waiting for the old one then finds nothing, rather than running steps that nobody saw.
 - **A damaged row has no commands.** It is still listed, so that it can be removed, and it never stops Mavis from starting.
+
+### Teaching a routine
+
+`conversation/lessons.py` reads "film night, dim the lamp to 20 and turn off the kitchen light", and `conversation/routines.py` asks, saves and starts it.
+
+- **Only the fixed phrases read a lesson, never the language model.** The same lesson then always means the same thing, and works with the model switched off.
+- **A lesson has exactly one reading, or it is refused with the reason.** Without quotes, the phrase may end after any of the first six words, so every split is tried. If two of them work, Mavis asks for quotes instead of guessing.
+- **A phrase that already means something is refused.** `_is_taken` checks exact commands, the `about` words of every topic, greetings and the like, home commands, and words that could answer a question, such as "the kitchen one". The same check runs whenever a routine is started. If a newer version of Mavis has learned the phrase, the built-in meaning wins and the reply says so.
+- **A taught phrase is looked up before the language model is asked,** so it is instant.
+- **Using one allows nothing new.** It goes through `HomeTalk.propose` like every other proposal, so the safety policy judges each step for whoever is asking.
 
 ### Using it through the capability
 
