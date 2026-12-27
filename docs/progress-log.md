@@ -17,6 +17,7 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 | [#20](https://github.com/natebassett/mavis/issues/20) | A permanent record of every action, which Mavis can explain in plain English |
 | [#21](https://github.com/natebassett/mavis/issues/21) | The simulated home can be reset, and its devices can be broken on purpose |
 | [#23](https://github.com/natebassett/mavis/issues/23) | Memories are reached only through a gate that checks what is asking and who |
+| [#17](https://github.com/natebassett/mavis/issues/17) | Typing to Mavis gives real answers, and saves and finds memories |
 
 **Decisions**
 

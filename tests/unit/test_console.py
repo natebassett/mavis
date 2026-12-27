@@ -5,7 +5,6 @@ import logging
 import pytest
 
 from mavis.console import run_console
-from mavis.orchestrator import Orchestrator
 
 
 @pytest.fixture
@@ -30,17 +29,17 @@ def type_lines(monkeypatch):
 def test_console_stops_cleanly(type_lines, capsys, ending):
     type_lines("hello", ending)
 
-    run_console(Orchestrator().process)
+    run_console(str.upper)
 
     output = capsys.readouterr().out
-    assert "MAVIS: You said: hello" in output
+    assert "MAVIS: HELLO\n" in output
     assert output.endswith("MAVIS shutting down.\n")
 
 
 def test_blank_lines_are_ignored(type_lines, capsys):
     type_lines("", "   ", "exit")
 
-    run_console(Orchestrator().process)
+    run_console(str.upper)
 
     assert "MAVIS: " not in capsys.readouterr().out
 

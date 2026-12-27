@@ -67,12 +67,12 @@ def contents(memories):
     ("topic", "found"),
     [
         ("", ["Likes spicy food", "Sister is called Rosa", "The party is on Friday"]),
+        ("me", ["Likes spicy food", "Sister is called Rosa", "The party is on Friday"]),
         ("what I like", ["Likes spicy food"]),
         ("my sister", ["Sister is called Rosa"]),
         ("the parties", []),
         ("art", []),
         ("dinner", ["Likes spicy food"]),
-        ("the", []),
     ],
 )
 def test_recall_matches_whole_words_then_meaning(gate, embedder, topic, found):
