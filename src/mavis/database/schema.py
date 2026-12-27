@@ -126,4 +126,24 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         )
         """,
     ),
+    # 7: learning from habits. Nobody is learned from without a row that says so.
+    (
+        """
+        CREATE TABLE habit_settings (
+            member_id TEXT PRIMARY KEY,
+            is_on INTEGER NOT NULL,
+            learn_from TEXT
+        )
+        """,
+        """
+        CREATE TABLE habit_suggestions (
+            member_id TEXT NOT NULL,
+            steps TEXT NOT NULL,
+            days INTEGER NOT NULL,
+            answer TEXT NOT NULL,
+            at TEXT NOT NULL,
+            PRIMARY KEY (member_id, steps)
+        )
+        """,
+    ),
 )

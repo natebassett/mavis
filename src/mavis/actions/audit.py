@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any
 
@@ -86,6 +86,17 @@ class AuditTrail:
             limit,
         )
 
+    def done_by(self, member_id: str, source: Source, after: datetime) -> tuple[AuditEvent, ...]:
+        """Return what one person asked for that then succeeded, oldest first."""
+        events = self._select(
+            "WHERE stage = ? AND member_id = ? AND source = ? AND at > ? ORDER BY id",
+            Stage.SUCCEEDED,
+            member_id,
+            source,
+            after.astimezone(UTC).isoformat(),
+        )
+        return tuple(event for event in events if event.by.known_member_id == member_id)
+
     def explain(self, request_id: str, reader: Requester | None = None) -> str | None:
         """Tell the story of one request in plain English, or return None if there is none.
 
@@ -111,9 +122,9 @@ class AuditTrail:
             lines.append(f"{event.at.astimezone():%H:%M:%S} {stage}{by}: {event.message}")
         return "\n".join(lines)
 
-    def _select(self, condition: str, parameter: str | int) -> tuple[AuditEvent, ...]:
+    def _select(self, condition: str, *parameters: str | int) -> tuple[AuditEvent, ...]:
         with self._database.connect() as connection:
-            rows = connection.execute(f"SELECT * FROM action_events {condition}", (parameter,))
+            rows = connection.execute(f"SELECT * FROM action_events {condition}", parameters)
             return tuple(
                 AuditEvent(
                     row["request_id"],
