@@ -8,30 +8,17 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-MAVIS is in its foundation stage. The current repository contains a working Python baseline, not a finished assistant.
+Phase 2 of 7 is in progress. The parts below work and are tested, but they are not joined into an assistant yet: the console currently repeats back what you type.
 
-Implemented today:
+Working today:
 
-- Configuration loading from environment variables.
-- Structured application logging.
-- A console-based background runtime.
-- A basic orchestrator shell.
-- Keyword intent routing with confidence and fallback results.
-- SQLite-backed memories and preferences.
-- Semantic memory embeddings and similarity search.
-- An in-process message bus and agent-message type.
-- A capability registry with validated requests and correlated execution results.
-- A deterministic digital home with device rules, atomic simulated scenes, and a `home` capability adapter.
-- Automated unit, integration, and acceptance tests with CI.
+- **Console:** starts Mavis and accepts typed input.
+- **Intents:** recognises greetings, help, status, remember and recall requests.
+- **Memory:** saves memories and preferences on your computer, with text search and optional search by meaning.
+- **Capabilities:** one shared interface for anything Mavis can operate.
+- **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-Not yet implemented:
-
-- An LLM integration or local Ollama deployment.
-- End-to-end assistant action handling, user permission policies, and approvals.
-- Voice input/output, wake-word detection, and speaker recognition.
-- A web/dashboard interface, real smart-home integration, or an always-on server deployment.
-
-The detailed, living plan is in [ROADMAP.md](ROADMAP.md).
+Still to come: joining these into an assistant, permissions and approvals, a local language model, voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
@@ -56,7 +43,7 @@ The eventual home deployment will use a replaceable local model runtime. MAVIS w
 6. **MAVIS Home** — deployment to real always-on hardware, local models, and home devices.
 7. **MAVIS Developer** — a later coding-assistant capability, added once suitable model hardware is available.
 
-Each milestone has a defined outcome and remains useful after later hardware is added. See [ROADMAP.md](ROADMAP.md) for scope and acceptance criteria.
+Each milestone has a defined outcome and remains useful after later hardware is added. The [roadmap](docs/roadmap.md) has the scope and exit criteria.
 
 ## Architecture
 
@@ -76,56 +63,56 @@ Input adapters (typed now; voice later)
 
 The central rule is simple: MAVIS core code talks to capability interfaces, not directly to a microphone, model, light, lock, or cloud service. A simulated implementation can therefore be used during development and replaced by a real adapter later.
 
-The concrete Phase 2 contract is documented in [docs/capability-framework.md](docs/capability-framework.md).
-
-The household models, simulator, device rules, scenes, and home capability adapter are documented in [docs/digital-home.md](docs/digital-home.md).
-
 ## Repository layout
 
 ```text
-app/
-  config/       Environment-based configuration
-  core/         Runtime, orchestration, messaging
-  capabilities/ Shared action contracts and capability registry
-  home/         Household models, simulator, rules, scenes, and capability adapter
-  intent/       Intent types and routing
-  memory/       SQLite storage and semantic memory utilities
-  utils/        Shared utilities, including logging
-tests/          Automated test layers, fixtures, and manual checks
-docs/           Architecture and public contract documentation
-main.py         Console entry point
-ROADMAP.md      Product roadmap and scope controls
+src/mavis/
+  __main__.py      Starts Mavis
+  config.py        Settings
+  logs.py          Logging setup
+  console.py       Typed conversation loop
+  orchestrator.py  Decides how to answer
+  intent.py        Recognises the kind of request
+  validation.py    Checks shared by capabilities and home
+  capabilities/    The interface for anything Mavis can operate
+  home/            The simulated house
+  memory/          Memories, preferences and search
+tests/             Unit, integration and acceptance tests
+docs/              Code guide, roadmap, ways of working, progress log
 ```
+
+The [code guide](docs/code-guide.md) explains how each part works and why.
 
 ## Getting started
 
-Prerequisites: Python 3.11 or later is recommended.
+You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python main.py
+uv sync
+uv run mavis
 ```
 
-The current runtime accepts text in the terminal. Enter `exit`, `quit`, or `shutdown` to stop it.
+Type `exit`, `quit` or `shutdown` to stop.
 
-Run the deterministic automated suite with `python scripts/run_tests.py`. It needs no hardware, model runtime, or external services. Exploratory scripts are kept separately in `tests/manual/`; see [tests/README.md](tests/README.md).
+Search by meaning is optional because it installs PyTorch, which is very large. The second command downloads the model once; after that it works offline.
+
+```powershell
+uv sync --extra semantic
+uv run python -m mavis.memory.embeddings
+```
+
+Run the tests with `uv run pytest`. They need no hardware, model or internet. [Ways of working](docs/ways-of-working.md) covers branches, checks and issues.
 
 ## Configuration and privacy
 
-Copy `.env.example` to `.env` and keep `.env` private. Do not commit API keys, local databases, recordings, voice profiles, personal logs, or credentials.
+The defaults work without any setup. To change them, copy `.env.example` to `.env`:
 
-Current configuration values include:
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `LOG_LEVEL` | How much detail goes in the log | `INFO` |
+| `DATABASE_PATH` | Where memories and preferences are saved | `data/mavis.sqlite3` |
 
-| Variable | Purpose |
-| --- | --- |
-| `MAVIS_ENV` | Selects the runtime environment. |
-| `LOG_LEVEL` | Sets application log verbosity. |
-| `DATABASE_PATH` | Sets the local SQLite memory database path. |
-| `WAKE_WORD` | Reserves the wake phrase setting for future voice support. |
-| `OPENAI_API_KEY` | Reserved for an optional future provider; it is not required by the current runtime. |
+Relative paths start from the folder containing `.env`. Your memories stay in `data/` and the log in `logs/`; both folders are ignored by Git. The log never contains what you type.
 
 ## Scope discipline
 

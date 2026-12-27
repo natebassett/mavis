@@ -16,37 +16,9 @@ It is a living plan, not a promise to build every idea at once. Every phase must
 - **Replaceable intelligence:** model providers, prompts, retrieval, and future adapters are versioned components, not the MAVIS core.
 - **Incremental delivery:** finish narrow vertical slices instead of building disconnected feature collections.
 
-## Delivery model
+## How work is delivered
 
-MAVIS uses a phase-based feature-branch workflow. It keeps the stable product line protected while allowing the active phase to evolve through small, reviewable changes.
-
-```text
-main                         Stable, release-ready history
-└── p2/sandbox               Active Phase 2 integration branch
-    └── p2/<feature>         Focused, short-lived feature branch
-```
-
-The same convention applies to later phases, for example `p3/<feature>` and `p4/<feature>`.
-
-### Branch responsibilities
-
-| Branch | Responsibility |
-| --- | --- |
-| `main` | Contains only validated, release-ready milestones. Each completed phase is merged here. |
-| `p<phase>/<integration>` | Integrates tested features for one active phase; currently `p2/sandbox`. |
-| `p<phase>/<feature>` | Contains one coherent, independently reviewable outcome and its tests. |
-
-### Feature quality gate
-
-Before a feature branch merges into its phase integration branch, it must:
-
-1. Have a narrow written purpose and avoid unrelated changes.
-2. Include automated tests or documented validation appropriate to the feature.
-3. Update relevant documentation, configuration examples, or migration notes.
-4. Pass the phase integration checks.
-5. Be reviewed through a pull request, including self-review when MAVIS is a solo project.
-
-Feature branches are created from the current phase integration branch and merged back promptly. Avoid opening dependent branches at the same time; begin the next one after its prerequisite has reached the integration branch.
+Each phase is a GitHub milestone, split into issues. Branches, checks and the definition of done are in [ways of working](ways-of-working.md); finished work and decisions are in the [progress log](progress-log.md).
 
 ---
 
@@ -59,11 +31,10 @@ Feature branches are created from the current phase integration branch and merge
 - [x] Repository setup, `.gitignore`, and environment configuration.
 - [x] Application logging and configuration manager.
 - [x] Console background runtime.
-- [x] Orchestrator shell.
-- [x] Intent types, routing, confidence, and unknown-intent fallback.
+- [x] Orchestrator shell. Connecting it to intents and memory is [#17](https://github.com/natebassett/mavis/issues/17).
+- [x] Intent types, routing, and unknown-intent fallback.
 - [x] SQLite memory database and preference storage.
 - [x] Semantic embeddings and semantic memory search.
-- [x] Agent-message type and in-process message bus.
 
 ### Exit criteria
 
@@ -80,7 +51,7 @@ Feature branches are created from the current phase integration branch and merge
 
 - [x] Define capability interfaces for action execution, device state, and structured execution results. The model-response contract is a separate unfinished stream below.
 - [x] Implement a capability registry, shared error types, and configuration validation.
-- [ ] Implement a simulated household: rooms, users, lights, locks, scenes, and routine device states.
+- [x] Implement a simulated household: rooms, users, lights, locks, scenes, and routine device states.
 - [ ] Add an action lifecycle: plan, validate, request approval, execute, and record a result.
 - [ ] Add risk classification, permission rules, confirmation flows, dry-run mode, and an emergency stop.
 - [ ] Add a timestamped audit/event trail with human-readable explanations and correlation identifiers.
@@ -95,22 +66,22 @@ Feature branches are created from the current phase integration branch and merge
 
 ### Planned delivery streams
 
-Phase 2 is intentionally split into focused feature branches. Each stream includes its own tests and documentation, then merges into `p2/sandbox` before the next dependent stream begins.
+Phase 2 is split into streams. Each one includes its own tests and documentation, and is merged before any stream that depends on it begins.
 
-| Order | Feature branch | Outcome | Depends on | Status |
+| Order | Stream | Outcome | Depends on | Status |
 | ---: | --- | --- | --- | --- |
-| 1 | `p2/capability-framework` | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
-| 2 | `p2/test-harness` | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
-| 3 | `p2/digital-home` | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | In progress |
-| 4 | `p2/action-lifecycle` | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
-| 5 | `p2/safety-policy` | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
-| 6 | `p2/audit-events` | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
-| 7 | `p2/simulation-tools` | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Planned |
-| 8 | `p2/model-provider-contract` | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Planned |
-| 9 | `p2/memory-contract` | Explicit action-to-memory context and storage boundary. | Capability framework | Planned |
-| 10 | `p2/assistant-loop` | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Planned |
-| 11 | `p2/diagnostics` | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Planned |
-| 12 | `p2/local-model-pilot` | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Optional; not an exit requirement |
+| 1 | Capability framework ([#4](https://github.com/natebassett/mavis/issues/4)) | Stable contracts for capabilities, requests, results, errors, and registration. | MAVIS Kernel | Complete |
+| 2 | Test harness ([#5](https://github.com/natebassett/mavis/issues/5)) | Test layout, fixtures, scenario conventions, integration checks, and CI. | MAVIS Kernel | Complete |
+| 3 | Digital home ([#6](https://github.com/natebassett/mavis/issues/6)) | Simulated rooms, users, devices, scenes, and deterministic state changes. | Capability framework, test harness | In progress |
+| 4 | Action lifecycle ([#18](https://github.com/natebassett/mavis/issues/18)) | Structured planning, validation, execution, and result handling. | Capability framework, digital home | Planned |
+| 5 | Safety policy ([#19](https://github.com/natebassett/mavis/issues/19)) | Risk levels, confirmations, permissions, dry-run, and emergency-stop rules. | Action lifecycle | Planned |
+| 6 | Audit events ([#20](https://github.com/natebassett/mavis/issues/20)) | Inspectable event history, explanations, and action correlation. | Action lifecycle, safety policy | Planned |
+| 7 | Simulation tools ([#21](https://github.com/natebassett/mavis/issues/21)) | State reset, deterministic clock, fixtures, and fault injection. | Digital home, test harness | Planned |
+| 8 | Model-provider contract ([#22](https://github.com/natebassett/mavis/issues/22)) | Replaceable model interface and a fake scripted provider for tests. | Capability framework | Planned |
+| 9 | Memory contract ([#23](https://github.com/natebassett/mavis/issues/23)) | Explicit action-to-memory context and storage boundary. | Capability framework | Planned |
+| 10 | Assistant loop ([#24](https://github.com/natebassett/mavis/issues/24)) | Conversation-to-action composition: clarify ambiguous requests, handle approvals/cancellation, execute validated proposals, and explain actual results. | Safety policy, audit events, simulation tools, model-provider contract, memory contract | Planned |
+| 11 | Diagnostics ([#25](https://github.com/natebassett/mavis/issues/25)) | Help/health/status output, pending-action inspection, configuration checks, and developer diagnostics. | Assistant loop, audit events | Planned |
+| 12 | Local-model pilot ([#26](https://github.com/natebassett/mavis/issues/26)) | Optional lightweight local-provider evaluation: paraphrases, clarification, invalid proposals, latency, and offline behaviour. | Assistant loop, diagnostics | Optional; not an exit requirement |
 
 The initial sequence is deliberate: it creates the shared contracts and quality infrastructure before behaviour is added. This allows real devices, voice, model runtimes, dashboards, and future coding tools to replace adapters rather than restructure the assistant core.
 
@@ -131,11 +102,12 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 - [ ] **2a.7** — Complete digital-home integration and acceptance scenarios.
 - [ ] **2a.8** — Document the completed simulation contract and update Phase 2 progress.
 
-### Phase 2 trajectory review — 2026-10-07
+### Next steps
 
-The software-first trajectory remains appropriate. Digital home sections 2a.1–2a.6 are implemented, including named scenes that commit simulated state only after every step succeeds. The automated suite currently passes 90 tests. This is evidence for the current contracts and simulator, not completion of the whole sandbox or of language understanding.
-
-Next, finish 2a.7's broader digital-home integration/acceptance scenarios and 2a.8's consolidated documentation, then review and merge the feature through the existing branch quality gate. Continue with the action lifecycle, safety, and audit streams before adding model-driven execution. The roadmap now explicitly names the assistant-loop composition work and permits an earlier optional local-model trial without making hardware or model downloads a blocker.
+1. Finish 2a.7 and 2a.8 ([#6](https://github.com/natebassett/mavis/issues/6)).
+2. Prepare for the action lifecycle: preview an action before running it ([#14](https://github.com/natebassett/mavis/issues/14)) and record who is asking ([#15](https://github.com/natebassett/mavis/issues/15)).
+3. Connect intents and memory to the orchestrator ([#17](https://github.com/natebassett/mavis/issues/17)), as a small early version of the assistant loop.
+4. Continue with streams 4 to 11.
 
 ### Exit criteria
 
@@ -146,7 +118,7 @@ Next, finish 2a.7's broader digital-home integration/acceptance scenarios and 2a
 - Ambiguous requests require clarification; invalid model proposals, unavailable models, and timeouts leave state unchanged.
 - Simulation state can be reset and scenarios can be replayed deterministically.
 - The assistant loop is tested with outbound networking disabled and a scripted provider. Help, memory-context access, and simulated local actions do not require cloud services. Missing local artifacts fail clearly rather than downloading silently.
-- The phase integration branch passes all automated checks without microphones, speakers, local models, or smart-home hardware.
+- `development` passes all automated checks without microphones, speakers, local models, or smart-home hardware.
 
 Document the 20 text scenarios independently of the test count: they must exercise the composed assistant loop, not merely direct capability calls. Optional local-model results are reported separately and do not replace deterministic safety checks.
 

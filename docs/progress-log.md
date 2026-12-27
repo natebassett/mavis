@@ -1,0 +1,39 @@
+# Progress log
+
+What was finished, when, and the decisions behind it. Planned work is in [GitHub issues](https://github.com/natebassett/mavis/issues).
+
+## Phase 2: Sandbox
+
+### 27 December 2026: project restructure
+
+Before continuing Phase 2, the project was reviewed and reorganised.
+
+| Issue | Result |
+| --- | --- |
+| [#7](https://github.com/natebassett/mavis/issues/7) | Code moved into the `src/mavis` package, with a lock file, linting and one `mavis` command |
+| [#8](https://github.com/natebassett/mavis/issues/8) | The console stops cleanly when input ends, and typed text stays out of the log |
+| [#9](https://github.com/natebassett/mavis/issues/9) | Intents match whole words and ignore negated instructions |
+| [#10](https://github.com/natebassett/mavis/issues/10) | Memory works offline and closes every database connection |
+| [#11](https://github.com/natebassett/mavis/issues/11) | Shared validation, and less repeated code in the capability and home packages |
+| [#12](https://github.com/natebassett/mavis/issues/12) | One code guide, and shorter comments in the code |
+| [#13](https://github.com/natebassett/mavis/issues/13) | Issues, milestones, ways of working and this log |
+
+**Decisions**
+
+- **One `development` branch replaces `p2/sandbox`.** Every feature passed through two long-lived branches before reaching `main`, which left them out of step.
+- **Unused code was removed:** the message bus and agent message, the intent confidence score (it was only ever 0 or 1), capability settings, the database migration code, unused settings such as `WAKE_WORD`, and the manual check scripts. Git history keeps them if they are needed later.
+- **Search by meaning is an optional install.** It needs PyTorch, which is very large, and nothing else in Mavis depends on it.
+- **The model is downloaded only on purpose,** never while Mavis is running.
+
+### 10 September to 7 October 2026: digital home
+
+Household models, fixtures, simulator, device rules, capability adapter and scenes (2a.1 to 2a.6), tracked in [#6](https://github.com/natebassett/mavis/issues/6). Acceptance scenarios (2a.7) and the final documentation (2a.8) are still open.
+
+### September 2026: foundations for the sandbox
+
+- Capability framework ([#4](https://github.com/natebassett/mavis/issues/4)).
+- Layered tests and the CI workflow ([#5](https://github.com/natebassett/mavis/issues/5)). CI first ran on GitHub on 27 December 2026.
+
+## Phase 1: Kernel
+
+Finished in June 2026: configuration, logging and console ([#1](https://github.com/natebassett/mavis/issues/1)), intent routing ([#2](https://github.com/natebassett/mavis/issues/2)), and memory ([#3](https://github.com/natebassett/mavis/issues/3)).
