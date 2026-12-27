@@ -165,3 +165,20 @@ def test_time_may_run_out_while_an_answer_is_handled(talk, answer):
 def test_a_broken_character_or_a_huge_message_is_handled(talk):
     assert talk("remember that \ud83d hi") == "I will remember that: ? hi"
     assert talk("x" + " please" * 8000).startswith("That is too long for me.")
+
+
+def test_forget_it_drops_a_question_and_never_a_memory(talk):
+    talk("remember that it is my birthday")
+    talk("turn on the light")
+
+    assert talk("forget it") == "OK, never mind."
+    assert "it is my birthday" in talk("what do you know about my birthday?")
+
+
+def test_waiting_shows_a_question_only_to_the_person_who_was_asked(talk):
+    question = talk("turn on the light")
+
+    assert talk("waiting") == f"I asked you: {question}"
+    assert talk("waiting", Requester("mavis-guest", "typed", 1.0)) == (
+        "Only people who live here can ask about that."
+    )

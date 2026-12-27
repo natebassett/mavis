@@ -85,13 +85,13 @@ src/mavis/
   config.py        Settings
   logs.py          Logging setup
   console.py       Typed conversation loop
-  orchestrator.py  Holds the conversation
   diagnostics.py   Checks that every part is working
   intent.py        Recognises the kind of request
   clock.py         The time and new IDs, replaceable in tests
   errors.py        The error that stops Mavis from starting
   validation.py    Checks shared by the packages below
   actions/         Safety rules, approval and the audit trail
+  conversation/    Decides who answers each message, and what is waiting for a yes
   database/        The SQLite file, its upgrades, backup and lock
   capabilities/    The interface for anything Mavis can operate
   home/            The simulated house

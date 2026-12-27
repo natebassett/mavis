@@ -6,12 +6,19 @@ from mavis.actions import ActionService, AuditTrail, SafetyPolicy
 from mavis.capabilities import CapabilityRegistry
 from mavis.clock import Clock, IdSource, random_id, system_clock
 from mavis.config import Settings
+from mavis.conversation import (
+    HomeTalk,
+    MemoryTalk,
+    Orchestrator,
+    RecordTalk,
+    SaveGate,
+    WaitingPlace,
+)
 from mavis.database import Database
 from mavis.diagnostics import Diagnostics
 from mavis.home import HomeCapability, HomeSimulator
 from mavis.language import LayeredProvider, ModelProvider, OllamaProvider, PhraseProvider
 from mavis.memory import ALL_TYPES, MemoryGate, MemoryGrant, MemoryStore
-from mavis.orchestrator import Orchestrator
 
 
 def create_orchestrator(
@@ -42,16 +49,19 @@ def create_orchestrator(
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
     provider = provider or _choose_provider(settings, simulator, model_timeout_seconds)
-    return Orchestrator(
+    diagnostics = Diagnostics(settings, database, registry, actions, provider, clock=clock)
+
+    waiting = WaitingPlace(clock, policy.may_see_records)
+    memory_talk = MemoryTalk(memories, SaveGate(policy, actions))
+    home = HomeTalk(
         actions,
-        policy,
-        audit,
-        memories,
         provider,
-        Diagnostics(settings, database, registry, actions, provider, clock=clock),
-        clock=clock,
+        waiting,
+        memory_talk.related_to,
         model_timeout_seconds=model_timeout_seconds,
     )
+    records = RecordTalk(actions, policy, audit, waiting, diagnostics)
+    return Orchestrator(actions, waiting, home, records, [memory_talk])
 
 
 def _choose_provider(
