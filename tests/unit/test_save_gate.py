@@ -14,12 +14,13 @@ OWNER = Requester("mavis-owner", "typed", 1.0)
 
 @pytest.fixture
 def limits():
-    return SimpleNamespace(stopped=False, dry_run=False)
+    return SimpleNamespace(stopped=False, dry_run=False, has_traces=False)
 
 
 @pytest.fixture
 def gate(limits):
-    return SaveGate(SafetyPolicy(HomeSimulator.with_default_fixture().home), limits)
+    policy = SafetyPolicy(HomeSimulator.with_default_fixture().home)
+    return SaveGate(policy, limits, lambda: limits.has_traces)
 
 
 def save(gate, requester=OWNER):
@@ -32,11 +33,17 @@ def test_the_owner_can_save(gate):
     assert save(gate) == ("Saved.", True)
 
 
+def test_text_that_could_not_be_erased_is_mentioned(gate, limits):
+    limits.has_traces = True
+
+    assert save(gate)[0].startswith("Saved.\nSome erased text may still be in my files.")
+
+
 @pytest.mark.parametrize(
     ("limit", "reply"),
     [
         ("stopped", "Emergency stop is on, so I did not save that."),
-        ("dry_run", "Dry run: nothing saved. I would remember tea"),
+        ("dry_run", "Dry run: nothing changed. I would remember tea"),
     ],
 )
 def test_a_limit_that_starts_after_the_question_still_counts(gate, limits, limit, reply):

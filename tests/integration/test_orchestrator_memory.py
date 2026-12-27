@@ -46,7 +46,7 @@ def test_a_memory_is_saved_as_typed_and_found_again(say, message):
     assert say(message) == "I will remember that: my sister is called Rosa"
 
     for question in ("what do you know about my sister?", "do you remember Rosa", "recall sister"):
-        assert say(question) == "I remember:\n  my sister is called Rosa"
+        assert say(question) == "I remember:\n  1. my sister is called Rosa (you told me today)"
 
 
 def test_memories_last_after_a_restart(say, settings):

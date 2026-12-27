@@ -22,6 +22,7 @@ HELP = """You can say things like:
   turn on the kitchen light         dim the lamp to 30
   is the door locked?               movie time
   remember that I like tea          what do you know about tea?
+  forget 1, correct 1 to ...        change what I remember
 When I ask first, answer 'yes' or 'no'.
   why, history, waiting             what I did, and what needs an answer
   status                            whether everything is working
@@ -70,7 +71,7 @@ class Orchestrator:
         self._commands = exact(
             {
                 "no|n|nope|no don't|don't|don't do it|cancel|cancel it|cancel that": self._cancel,
-                "never mind|nevermind|forget it": self._cancel,
+                "never mind|nevermind|forget it|forget about it": self._cancel,
                 "stop": self._stop_or_cancel,
                 "emergency stop|stop everything|stop all": self._stop,
                 "dry run|dry run on|start dry run|turn on dry run": self._start_dry_run,

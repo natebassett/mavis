@@ -40,6 +40,14 @@ from mavis.language.honesty import NOTE, NOTHING_CHANGED, make_honest
         "I have saved that for you.",
         "I can't do that yet, but I'll keep an eye on the lights.",
         "I\N{RIGHT SINGLE QUOTATION MARK}ve locked the door.",
+        "I have forgotten that.",
+        "Forgotten.",
+        "Sure, I've deleted it.",
+        "I'll cancel the reminder.",
+        "Cancelled!",
+        "That's been removed for you.",
+        "It is now deleted.",
+        "Your memories are all erased.",
     ],
 )
 def test_claims_are_replaced(claim):

@@ -127,7 +127,7 @@ def test_a_number_does_not_choose_a_brightness_before_the_light_is_known(talk):
 
 def test_nothing_is_remembered_while_changes_are_stopped_or_only_practised(talk):
     talk("dry run")
-    assert talk("remember that I like tea").startswith("Dry run: nothing saved.")
+    assert talk("remember that I like tea").startswith("Dry run: nothing changed.")
     talk("dry run off")
     talk("emergency stop")
     assert talk("remember that I like tea") == "Emergency stop is on, so I did not save that."

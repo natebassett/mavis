@@ -394,7 +394,7 @@ mavis: I will remember that: my sister is called Rosa
 * Mavis restarts
 you: what do you know about my sister?
 mavis: I remember:
-    my sister is called Rosa
+    1. my sister is called Rosa (you told me today)
 stranger: what do you know about Rosa?
 mavis: I only keep personal things for people who live here.
 ```
@@ -415,15 +415,46 @@ mavis: I will remember that until the end of Sunday 4 January: Anna has the spar
 * 3 days pass
 you: what do you know about the spare key?
 mavis: I remember:
-    Anna has the spare key
+    1. Anna has the spare key (you told me on Thursday 1 January, until the end of today)
 * 1 days pass
+you: what do you know about the spare key?
+mavis: I do not remember anything about that.
+```
+
+### 32. Correct and forget
+
+```text
+you: remember that my sister is called Rose
+mavis: I will remember that: my sister is called Rose
+you: remember that the spare key is under the blue pot
+mavis: I will remember that: the spare key is under the blue pot
+you: what do you know about me?
+mavis: I remember:
+    1. the spare key is under the blue pot (you told me today)
+    2. my sister is called Rose (you told me today)
+you: correct 2 to my sister is called Rosa
+mavis: This would change: my sister is called Rose
+    to: my sister is called Rosa
+  Shall I go ahead?
+you: yes
+mavis: I have changed that to: my sister is called Rosa
+you: forget 1
+mavis: This would forget: the spare key is under the blue pot
+  Shall I go ahead?
+you: no
+mavis: OK, I kept that memory as it is.
+you: forget about the spare key
+mavis: This would forget: the spare key is under the blue pot
+  Shall I go ahead?
+you: yes
+mavis: I have forgotten that.
 you: what do you know about the spare key?
 mavis: I do not remember anything about that.
 ```
 
 ## Following what was said
 
-### 32. "It" is the device that was just changed
+### 33. "It" is the device that was just changed
 
 ```text
 you: turn on the bedroom light
