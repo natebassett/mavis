@@ -8,6 +8,7 @@ from mavis.capabilities.contracts import (
     CapabilityResult,
     CapabilityStatus,
     PlannedStep,
+    RiskLevel,
 )
 from mavis.capabilities.errors import (
     CapabilityContractError,
@@ -35,4 +36,5 @@ __all__ = [
     "InvalidCapabilityRequestError",
     "PlannedStep",
     "Requester",
+    "RiskLevel",
 ]

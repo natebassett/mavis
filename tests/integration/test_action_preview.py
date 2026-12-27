@@ -11,6 +11,7 @@ from mavis.capabilities import (
     CapabilityStatus,
     InvalidCapabilityRequestError,
     PlannedStep,
+    RiskLevel,
 )
 from mavis.home import HomeCapability, HomeSimulator
 from tests.support.capabilities import EchoCapability
@@ -37,6 +38,7 @@ def test_single_action_preview_describes_the_change_without_making_it(home):
             action="set-power",
             target="living-room-lamp",
             summary="turn on the Living Room Lamp",
+            risk=RiskLevel.LOW,
             read_only=False,
             parameters={"power": True},
             changes={"power": True},
@@ -134,4 +136,4 @@ def test_preview_needs_steps_or_a_refusal_and_reads_change_nothing():
     with pytest.raises(InvalidCapabilityRequestError):
         CapabilityPreview("request-1")
     with pytest.raises(InvalidCapabilityRequestError):
-        PlannedStep("read-state", "lamp", "check the lamp", read_only=True, changes={"power": True})
+        PlannedStep("read-state", "lamp", "check it", RiskLevel.LOW, True, changes={"power": True})

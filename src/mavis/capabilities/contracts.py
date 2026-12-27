@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 from functools import partial
 from typing import Any
 
@@ -192,6 +192,14 @@ class CapabilityResult:
         )
 
 
+class RiskLevel(IntEnum):
+    """How much harm a step could do if it were a mistake."""
+
+    LOW = 1  # Comfort, and easily undone.
+    MEDIUM = 2  # Affects security, privacy or equipment.
+    HIGH = 3  # Could let someone in or put someone at risk.
+
+
 @dataclass(frozen=True, slots=True)
 class PlannedStep:
     """One thing a request would do, worked out without doing it.
@@ -203,6 +211,7 @@ class PlannedStep:
     action: str
     target: str
     summary: str
+    risk: RiskLevel
     read_only: bool
     parameters: Mapping[str, Any] = field(default_factory=dict)
     changes: Mapping[str, Any] = field(default_factory=dict)
@@ -217,6 +226,8 @@ class PlannedStep:
             parameters=freeze_mapping(self.parameters, "parameters", error),
             changes=freeze_mapping(self.changes, "changes", error),
         )
+        if not isinstance(self.risk, RiskLevel):
+            raise error("risk must be a RiskLevel.")
         if not isinstance(self.read_only, bool):
             raise error("read_only must be a boolean.")
         if self.read_only and self.changes:

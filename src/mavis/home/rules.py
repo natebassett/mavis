@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from mavis.capabilities import RiskLevel
 from mavis.home.errors import (
     DeviceActionValidationError,
     InvalidActionParametersError,
@@ -174,6 +175,16 @@ class DeviceActionRules:
             expected = "an integer between 0 and 100" if key == "brightness" else "a boolean"
             raise InvalidActionParametersError(f"{key} must be {expected}.")
         return command.parameters
+
+    @staticmethod
+    def risk_of(device: Device, command: DeviceCommand) -> RiskLevel:
+        """Return the risk of a valid command."""
+        if device.device_type is DeviceType.LIGHT:
+            return RiskLevel.LOW
+        if command.action is DeviceAction.SET_LOCK_STATE and not command.parameters["locked"]:
+            return RiskLevel.HIGH
+        # A switch can power anything. Locks and sensors reveal whether anyone is home.
+        return RiskLevel.MEDIUM
 
     @staticmethod
     def _require_parameters(

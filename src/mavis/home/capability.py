@@ -24,7 +24,7 @@ from mavis.home.errors import (
     UnsupportedDeviceActionError,
 )
 from mavis.home.models import DeviceAction
-from mavis.home.rules import DeviceCommand
+from mavis.home.rules import DeviceActionRules, DeviceCommand
 from mavis.home.scenes import Scene
 from mavis.home.simulator import DeviceActionResult, HomeSimulator
 from mavis.home.wording import describe_change, describe_command, describe_no_change, describe_state
@@ -137,11 +137,13 @@ class HomeCapability(Capability):
 
     def _planned_step(self, outcome: DeviceActionResult) -> PlannedStep:
         command, transition = outcome.command, outcome.transition
+        device = self._simulator.device_for(command.device_id)
         changed_fields = () if transition is None else transition.changed_fields
         return PlannedStep(
             action=command.action.value,
             target=command.device_id,
-            summary=describe_command(self._simulator.device_for(command.device_id), command),
+            summary=describe_command(device, command),
+            risk=DeviceActionRules.risk_of(device, command),
             read_only=command.action is DeviceAction.READ_STATE,
             parameters=command.parameters,
             changes={key: outcome.state.values[key] for key in changed_fields},
