@@ -52,4 +52,6 @@ def test_other_people_cannot_save(gate, requester):
     reply, done = save(gate, requester)
 
     assert not done
-    assert "private" in reply
+    assert (
+        reply == gate.not_for(requester) == "I only keep personal things for people who live here."
+    )

@@ -99,4 +99,4 @@ def test_the_same_fact_is_kept_once(say):
 def test_strangers_cannot_use_memories(say, message):
     say("remember that tea is in the cupboard")
 
-    assert say(message, Requester()) == "Memories are private to the owner for now."
+    assert say(message, Requester()) == "I only keep personal things for people who live here."

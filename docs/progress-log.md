@@ -30,6 +30,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#27](https://github.com/natebassett/mavis/issues/27) | The database and log live in the computer's own data folder. `--move-data` moves old ones safely, and only one Mavis can use a database |
 | [#28](https://github.com/natebassett/mavis/issues/28) | The database has a version number. Upgrades are all or nothing, after a checked backup that is deleted after seven days |
 | [#29](https://github.com/natebassett/mavis/issues/29) | One waiting place for every question, one gate for every save, and a module for each subject of conversation |
+| [#30](https://github.com/natebassett/mavis/issues/30) | "Turn it off" straight after a change means that device, without the language model |
 
 ## Phase 2: Sandbox
 

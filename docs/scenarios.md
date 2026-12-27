@@ -396,7 +396,7 @@ you: what do you know about my sister?
 mavis: I remember:
     my sister is called Rosa
 stranger: what do you know about Rosa?
-mavis: Memories are private to the owner for now.
+mavis: I only keep personal things for people who live here.
 ```
 
 ### 30. A memory that sounds like a command is only a memory
@@ -405,4 +405,23 @@ mavis: Memories are private to the owner for now.
 you: remember that I like the front door unlocked
 mavis: I will remember that: I like the front door unlocked
 state: The Entrance Door Lock is locked.
+```
+
+## Following what was said
+
+### 31. "It" is the device that was just changed
+
+```text
+you: turn on the bedroom light
+mavis: Turned on the Bedroom Light.
+you: dim it to 30
+mavis: Set the Bedroom Light to 30% brightness.
+you: don't turn it off
+mavis: Nothing was changed.
+you: turn it off
+mavis: Which device do you mean?
+you: the bedroom light
+mavis: Turned off the Bedroom Light.
+stranger: turn it on
+mavis: Which device do you mean?
 ```

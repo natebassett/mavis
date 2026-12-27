@@ -66,6 +66,13 @@ class SafetyPolicy:
             return Decision(Verdict.REFUSE, decision.risk, reason)
         return Decision(Verdict.ALLOW, decision.risk, "The answer was yes.")
 
+    def may_keep_personal_data(self, requester: Requester) -> bool:
+        """Whether this person may have memories, reminders and other things of their own.
+
+        Each person only ever reaches what is theirs, so this does not open anyone else's.
+        """
+        return self._home.role_of(requester) is not HouseholdRole.GUEST
+
     def may_use_memories(self, requester: Requester) -> bool:
         """Whether this person may read or add memories.
 
