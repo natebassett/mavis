@@ -1,6 +1,7 @@
 """The phrases used to score a language model fit the simulated home."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -44,4 +45,6 @@ def test_the_exact_rules_never_block_a_right_answer(phrases):
         provider = LayeredProvider(
             PhraseProvider(HOME.home, HOME.scenes), ScriptedProvider([wanted])
         )
-        assert provider.respond(Prompt(text)) == wanted, text
+        output = provider.respond(Prompt(text))
+        # The phrases may answer before the model does, but with the same action.
+        assert replace(output, source=wanted.source) == wanted, text

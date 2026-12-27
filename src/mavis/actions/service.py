@@ -21,6 +21,7 @@ from mavis.capabilities import (
     CapabilityStatus,
     PlannedStep,
     Requester,
+    Source,
 )
 from mavis.clock import Clock, IdSource, random_id, system_clock
 
@@ -56,14 +57,26 @@ class ActionService:
         self.dry_run = False
 
     def submit(
-        self, capability: str, action: str, parameters: Mapping[str, Any], requester: Requester
+        self,
+        capability: str,
+        action: str,
+        parameters: Mapping[str, Any],
+        requester: Requester,
+        source: Source = Source.UNKNOWN,
     ) -> Action:
         """Plan and judge a request, then run it, refuse it or leave it waiting for approval.
+
+        Args:
+            capability: Which capability to use.
+            action: What it should do.
+            parameters: The details, which the capability checks.
+            requester: Who is asking.
+            source: What chose this action. Some actions are refused if a model did.
 
         Raises:
             InvalidCapabilityRequestError: The request is malformed.
         """
-        request = self._new_request(capability, action, parameters, requester)
+        request = self._new_request(capability, action, parameters, requester, source)
         preview = self._preview(request)
         planned = Action(
             request, Stage.PLANNED, "Planned.", self._clock(), preview.steps, result=preview.refusal
@@ -199,13 +212,18 @@ class ActionService:
 
     def _note(self, name: str, requester: Requester, stage: Stage, message: str) -> Action:
         """Treat a change to the service itself as an action, so it is recorded like one."""
-        request = self._new_request("mavis", name, {}, requester)
+        request = self._new_request("mavis", name, {}, requester, Source.PHRASE)
         planned = Action(request, Stage.PLANNED, "Planned.", self._clock())
         self._move(planned, Stage.PLANNED, "Planned.")
         return self._move(planned, stage, message)
 
     def _new_request(
-        self, capability: str, action: str, parameters: Mapping[str, Any], requester: Requester
+        self,
+        capability: str,
+        action: str,
+        parameters: Mapping[str, Any],
+        requester: Requester,
+        source: Source,
     ) -> CapabilityRequest:
         return CapabilityRequest(
             capability,
@@ -214,6 +232,7 @@ class ActionService:
             request_id=self._new_id(),
             requested_at=self._clock(),
             requester=requester,
+            source=source,
         )
 
     def _preview(self, request: CapabilityRequest) -> CapabilityPreview:

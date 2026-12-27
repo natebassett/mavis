@@ -7,7 +7,7 @@ import pytest
 
 from mavis.actions import AuditTrail
 from mavis.app import create_orchestrator
-from mavis.capabilities import Requester
+from mavis.capabilities import Requester, Source
 from mavis.config import Settings
 from mavis.database import (
     Database,
@@ -49,9 +49,9 @@ def test_nothing_in_a_version_0_2_0_database_is_lost(old):
             assert "id" in shared
     assert [memory.id for memory in MemoryStore(database).all()] == [4, 5, 3, 1]
     assert PreferenceStore(database).get("voice") == "calm"
-    assert AuditTrail(database).events_for("request-1")[-1].message == (
-        "Turned on the Kitchen Main Light."
-    )
+    last = AuditTrail(database).events_for("request-1")[-1]
+    assert last.message == "Turned on the Kitchen Main Light."
+    assert last.source is Source.UNKNOWN
 
 
 def test_the_backup_is_the_old_database(old):

@@ -1,7 +1,10 @@
 """Fixed phrases take priority and model proposals are checked before use."""
 
+from dataclasses import replace
+
 import pytest
 
+from mavis.capabilities import Source
 from mavis.home import create_default_fixture
 from mavis.language import (
     ActionProposal,
@@ -30,7 +33,7 @@ def phrases():
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        ("Turn on the bedroom light", TURN_ON),
+        ("Turn on the bedroom light", replace(TURN_ON, source=Source.PHRASE)),
         ("Turn on", Clarification("Which device do you mean?")),
         ("Don't turn on the bedroom light", Reply("Nothing was changed.")),
     ],

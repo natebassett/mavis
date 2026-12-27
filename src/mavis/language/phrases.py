@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
+from mavis.capabilities import Source
 from mavis.home import Device, DeviceType, Home, Scene
 from mavis.language.contracts import ActionProposal, Clarification, Output, Prompt, Reply
 
@@ -137,7 +138,7 @@ class _Command:
                 self.action, "locked"
             )
             parameters[field] = self.value
-        return ActionProposal("home", self.action, parameters)
+        return ActionProposal("home", self.action, parameters, Source.PHRASE)
 
 
 class PhraseProvider:
@@ -212,7 +213,7 @@ class PhraseProvider:
                 f"These scenes change several: {self._scene_names}."
             )
         if scene_id:
-            return ActionProposal("home", "apply-scene", {"scene_id": scene_id})
+            return ActionProposal("home", "apply-scene", {"scene_id": scene_id}, Source.PHRASE)
         if _SCENE_REQUEST.fullmatch(message) and re.search(r"\bscene\b", message):
             return Reply(f"I do not know that scene. The scenes are: {self._scene_names}.")
         return self._resolve(command, self._devices) if command else None

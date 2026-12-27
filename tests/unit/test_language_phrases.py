@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from mavis.capabilities import Source
 from mavis.home.fixtures import create_default_fixture
 from mavis.home.models import Device, DeviceAction, DeviceType, Home, Room
 from mavis.home.rules import DeviceCommand
@@ -100,7 +101,7 @@ def test_commands(
 ) -> None:
     key = "scene_id" if action == "apply-scene" else "device_id"
     assert provider.respond(Prompt(phrase)) == ActionProposal(
-        "home", action, {key: target, **settings}
+        "home", action, {key: target, **settings}, Source.PHRASE
     )
 
 
@@ -230,7 +231,7 @@ def test_follow_up(
     settings: dict[str, bool | int],
 ) -> None:
     assert provider.respond(Prompt(answer, earlier=earlier)) == ActionProposal(
-        "home", action, {"device_id": device, **settings}
+        "home", action, {"device_id": device, **settings}, Source.PHRASE
     )
 
 
@@ -264,10 +265,11 @@ def test_configured_vocabulary() -> None:
     command = DeviceCommand(device.device_id, power, {"power": True})
     scene = Scene("work-session", "Focus Session", (command,))
     provider = PhraseProvider(Home("annex", "Annex", (room,), devices=(device,)), (scene,))
-    proposal = ActionProposal("home", "set-power", {"device_id": device.device_id, "power": True})
+    turn_on = {"device_id": device.device_id, "power": True}
+    proposal = ActionProposal("home", "set-power", turn_on, Source.PHRASE)
     for target in ("task fixture", "Drafting Sconce", "the lamp in the writing studio"):
         assert provider.respond(Prompt(f"turn on {target}")) == proposal
-    proposal = ActionProposal("home", "apply-scene", {"scene_id": scene.scene_id})
+    proposal = ActionProposal("home", "apply-scene", {"scene_id": scene.scene_id}, Source.PHRASE)
     assert all(provider.respond(Prompt(s)) == proposal for s in ("Focus Session", "work-session"))
     assert isinstance(provider.respond(Prompt("turn on the bedroom light")), Reply)
     assert provider.respond(Prompt("bedtime")) is None

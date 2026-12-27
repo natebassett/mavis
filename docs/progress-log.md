@@ -31,6 +31,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#28](https://github.com/natebassett/mavis/issues/28) | The database has a version number. Upgrades are all or nothing, after a checked backup that is deleted after seven days |
 | [#29](https://github.com/natebassett/mavis/issues/29) | One waiting place for every question, one gate for every save, and a module for each subject of conversation |
 | [#30](https://github.com/natebassett/mavis/issues/30) | "Turn it off" straight after a change means that device, without the language model |
+| [#31](https://github.com/natebassett/mavis/issues/31) | Every action records whether a phrase, a routine or the model chose it, and `why` says when it was the model |
 
 ## Phase 2: Sandbox
 

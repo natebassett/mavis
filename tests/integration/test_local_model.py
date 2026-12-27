@@ -101,3 +101,14 @@ def test_a_model_in_the_settings_is_used_after_the_phrases(settings, monkeypatch
     assert "Understanding: Ollama is not running, so I only know the built-in phrases" in report
     # The model gives up just before the orchestrator does.
     assert chosen == [("a-model", 4.5)]
+
+
+def test_why_says_whether_the_model_chose_an_action(settings):
+    say, _ = start(settings, BEDROOM_ON)
+    chosen = "The language model worked that out from what was said."
+
+    say("I can hardly see in here")
+    assert chosen in say("why")
+
+    say("turn off the bedroom light")
+    assert chosen not in say("why")

@@ -420,6 +420,7 @@ Low and medium risk go straight from planned to running. An action can also end 
 Every stage of every action is added to the `action_events` table: when, who and how they were identified, the steps and their risk, and the reason. `explain(request_id)` turns that into a few plain sentences, and `recent()` lists how the latest requests ended.
 
 - **`running` is saved before the action runs.** If it cannot be saved, the action does not happen. If only the result cannot be saved, the action has happened, so Mavis reports it and says it was not recorded.
+- **Each action says what chose it:** an exact phrase, a routine you taught or the language model. Mavis's own code sets this `Source`, and an answer from a model that tries to is refused. A proposal counts as the model's unless an exact rule says otherwise, because that gives it the fewest rights. Records from before 0.3.0 say `unknown`.
 - **Nothing in the code changes or deletes an event.**
 - **What the user typed is never saved,** only the action it led to. An impossible request is saved as "something I cannot do" with the kind of problem, because its details could be anything a model wrote.
 
