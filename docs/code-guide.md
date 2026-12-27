@@ -421,6 +421,8 @@ A provider's `respond(prompt)` returns one of these, or `None` to leave the mess
 
 **Using a real model later** means writing one class with a `name` and `respond`, which sends the prompt to the model and passes its text to `parse_output`. Nothing else changes.
 
+**Is the model good enough?** `uv run python trials/score.py` asks a provider the 37 messages in `trials/phrases.json` and reports how many it got right, its speed and every wrong action. The fixed phrases score 21 with no wrong actions, so a model has to understand more than that without acting when it should not. It is a measurement, so it is not one of the automatic checks.
+
 ## 9. Tests
 
 | Folder | Covers |
