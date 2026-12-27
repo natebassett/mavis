@@ -51,7 +51,7 @@ uv run pytest
 | `tests/acceptance/` | A complete scenario a user would recognise |
 | `tests/support/` | Fakes shared between tests |
 
-Run one layer with `uv run pytest tests/unit`. Tests never use the internet, real devices, a real model or your own data. Acceptance tests set up a known state, make a request, then check both the reply and the resulting state.
+Run one layer with `uv run pytest tests/unit`. Tests never use the internet, real devices, a real model or your own data. Acceptance tests set up a known state, make a request, then check the result, and the state of anything it changed.
 
 ## Definition of done
 
