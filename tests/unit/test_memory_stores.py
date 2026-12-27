@@ -3,7 +3,8 @@ import sqlite3
 
 import pytest
 
-from mavis.memory import Database, MemoryStore, PreferenceStore
+from mavis.database import Database
+from mavis.memory import MemoryStore, PreferenceStore
 
 
 class FakeEmbedder:

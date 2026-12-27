@@ -4,7 +4,7 @@ import heapq
 import json
 from dataclasses import dataclass, fields
 
-from mavis.memory.database import Database
+from mavis.database import Database
 from mavis.memory.embeddings import Embedder, LocalEmbedder, cosine_similarity
 
 

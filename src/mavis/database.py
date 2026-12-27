@@ -1,4 +1,4 @@
-"""SQLite storage shared by memories and preferences."""
+"""The SQLite file that holds everything Mavis keeps."""
 
 import sqlite3
 from collections.abc import Iterator

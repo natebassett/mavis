@@ -1,6 +1,5 @@
 """Local storage and search for memories and preferences."""
 
-from mavis.memory.database import Database
 from mavis.memory.embeddings import (
     Embedder,
     EmbeddingUnavailableError,
@@ -11,7 +10,6 @@ from mavis.memory.memories import Memory, MemoryStore
 from mavis.memory.preferences import PreferenceStore
 
 __all__ = [
-    "Database",
     "Embedder",
     "EmbeddingUnavailableError",
     "LocalEmbedder",
