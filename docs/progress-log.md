@@ -44,6 +44,20 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 
 **Review.** Two separate reviews of the finished parts found that a "yes" meant for a question that had run out could approve someone else's request, that some questions erased things ("forget my name?"), and that a taught phrase could take the answer to a question. These and the smaller findings were fixed and given tests. Neither review found a way for the language model, a document or a routine to unlock the door.
 
+### What proves it
+
+Each [exit criterion](roadmap.md#exit-criteria-2) has a conversation in [scenarios.md](scenarios.md) or a test. All of them run offline and without a language model; where one is involved, a script plays its part.
+
+| What must be true | Proof |
+| --- | --- |
+| An older database is upgraded without loss, and a failed upgrade changes nothing | `tests/acceptance/test_from_version_0_2_0.py`, `tests/integration/test_database_upgrades.py` |
+| People can see, correct and remove what is kept about them, and forgotten text is in no file | "Correct and forget", "Teach a phrase, use it and remove it", "A habit is only ever a question", and the first test above |
+| Taught routines survive a restart and always mean the same steps | "What was taught is still there after a restart", `tests/integration/test_saved_scenes.py` |
+| A routine passes the same checks as any other request. Only the owner can teach one, and the language model cannot start one | "A routine follows the same rules as any other request", "What a routine may not be" |
+| Emergency stop and dry run block every kind of save | "Nothing is saved while Mavis is stopped or practising" |
+| Reminders are on time or marked late, also after a restart and when the clocks change | The scenarios under "Reminders", `tests/integration/test_reminders.py` |
+| Everything Mavis knows comes from something a person told it or did | "Remember, and still know after a restart", "See what is waiting and what was done" |
+
 ## Phase 2: Sandbox
 
 **Released as version 0.2.0 on 27 December 2026.**

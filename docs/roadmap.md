@@ -131,13 +131,13 @@ The [Phase 3 plan](phase-3-plan.md) explains the decisions behind this scope.
 
 ### Scope
 
-- [ ] Keep private data out of synced folders, and upgrade the database safely.
-- [ ] Create an editable memory model with an owner, a source, an end date and a date of correction. There is no confidence score, because only confirmed facts are saved.
-- [ ] Teach MAVIS by talking to it, for example "next time I say film night, dim the lamp to 20". It repeats the instruction back and saves it as an exact rule only after confirmation. This includes creating scenes, which are currently written in the code.
-- [ ] Suggest routines from habits found in the audit trail ([#20](https://github.com/natebassett/mavis/issues/20)). A habit is only ever a suggestion; nothing runs by itself until it is accepted.
-- [ ] Add reminders, once or repeating, that only ever say something.
-- [ ] Add a short, typed list of preferences.
-- [ ] Give the user visibility and control over stored personal information.
+- [x] Keep private data out of synced folders, and upgrade the database safely.
+- [x] Create an editable memory model with an owner, a source, an end date and a date of correction. There is no confidence score, because only confirmed facts are saved.
+- [x] Teach MAVIS by talking to it, for example "next time I say film night, dim the lamp to 20". It repeats the instruction back and saves it as an exact rule only after confirmation. This includes creating scenes, which are currently written in the code.
+- [x] Suggest routines from habits found in the audit trail ([#20](https://github.com/natebassett/mavis/issues/20)). A habit is only ever a suggestion; nothing runs by itself until it is accepted.
+- [x] Add reminders, once or repeating, that only ever say something.
+- [x] Add a short, typed list of preferences.
+- [x] Give the user visibility and control over stored personal information.
 - [ ] Optionally, define MAVIS's manner as version-controlled configuration.
 - [x] Optionally, search local documents without giving their text to the model.
 

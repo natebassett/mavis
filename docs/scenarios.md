@@ -639,3 +639,134 @@ mavis: Turned off the Bedroom Light.
 stranger: turn it on
 mavis: Which device do you mean?
 ```
+
+## Phase 3, all together
+
+### 42. Nothing is saved while Mavis is stopped or practising
+
+```text
+you: remember that I like tea
+mavis: I will remember that: I like tea
+you: when I say film night, dim the lamp to 20
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: what do you know about me?
+mavis: I remember:
+    1. I like tea (you told me today)
+you: emergency stop
+mavis: Emergency stop is on. I will not change anything until the owner says resume.
+you: forget 1
+mavis: Emergency stop is on, so I did not forget that.
+you: film night
+mavis: Emergency stop is on, so I did not set the Living Room Lamp to 20% brightness.
+you: when I say reading time, turn on the lamp
+mavis: Emergency stop is on, so I did not save that.
+you: remind me at 8pm to call Rosa
+mavis: Emergency stop is on, so I did not save that.
+you: call me Sam
+mavis: Emergency stop is on, so I did not save that.
+you: learn my habits
+mavis: Emergency stop is on, so I did not save that.
+you: remove routine film night
+mavis: Emergency stop is on, so I did not remove that.
+you: resume
+mavis: I can make changes again.
+you: dry run on
+mavis: Dry run is on. I will say what I would do, without doing it.
+you: remember that I like coffee
+mavis: Dry run: nothing changed. I would remember that: I like coffee
+you: film night
+mavis: Dry run: nothing changed. I would set the Living Room Lamp to 20% brightness.
+you: when I say reading time, turn on the lamp
+mavis: Dry run: nothing changed. I would learn "reading time".
+you: remind me at 8pm to call Rosa
+mavis: Dry run: nothing changed. I would remind you today at 20:00: call Rosa.
+you: call me Sam
+mavis: Dry run: nothing changed. I would call you Sam
+you: dry run off
+mavis: Dry run is off. I can make changes again.
+you: what do you know about me?
+mavis: I remember:
+    1. I like tea (you told me today)
+you: my reminders
+mavis: You have no reminders.
+you: hello
+mavis: Hello. What can I do for you?
+you: routines
+mavis: Routines:
+    "film night": set the Living Room Lamp to 20% brightness
+  Say 'remove routine ...' to remove one.
+state: The Living Room Lamp is off, at 0% brightness.
+```
+
+### 43. What was taught is still there after a restart
+
+```text
+you: remember that my sister is called Rosa
+mavis: I will remember that: my sister is called Rosa
+you: call me Sam
+mavis: I will call you Sam.
+you: when I say film night, dim the lamp to 20 and turn on the lamp
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+    2. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: remind me at 8pm to call Rosa
+mavis: I will remind you today at 20:00: call Rosa.
+you: when I say film night, turn on the kitchen light
+mavis: Whenever you say "film night", I will:
+    1. turn on the Kitchen Main Light
+  This replaces what it does now.
+  Shall I save that?
+* Mavis restarts
+you: yes
+mavis: Nothing is waiting for a yes. I only wait two minutes, so please ask me again.
+you: hello
+mavis: Hello, Sam. What can I do for you?
+you: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+state: The Living Room Lamp is on, at 20% brightness.
+state: The Kitchen Main Light is off, at 0% brightness.
+you: what do you know about my sister?
+mavis: I remember:
+    1. my sister is called Rosa (you told me today)
+* 500 minutes pass
+shown: Reminder from today at 20:00: call Rosa.
+```
+
+### 44. A routine follows the same rules as any other request
+
+```text
+you: when I say film night, turn on the lamp
+mavis: Whenever you say "film night", I will:
+    1. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+* the model answers {"type": "action", "capability": "home", "action": "apply-scene", "parameters": {"scene_id": "routine-1"}}
+you: put on something for the film please
+mavis: Unknown scene: 'routine-1'.
+state: The Living Room Lamp is off, at 0% brightness.
+stranger: when I say film night, turn off the lamp
+mavis: Only the owner can teach or change routines, and not by voice.
+stranger: remove routine film night
+mavis: Only the owner can teach or change routines, and not by voice.
+you (voice): remove routine film night
+mavis: Only the owner can teach or change routines, and not by voice.
+* the living-room-lamp breaks
+you: film night
+mavis: The Living Room Lamp is not responding. Nothing was changed.
+* the living-room-lamp is repaired
+stranger: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+you: why
+mavis: Someone I could not identify asked me to turn on the Living Room Lamp at 12:00 on 1 January 2026.
+  That was a routine I was taught.
+  12:00:00 Running: The risk is low, so I did not need to ask.
+  12:00:00 Succeeded: The routine is set. Changed: Living Room Lamp.
+```
