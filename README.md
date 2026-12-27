@@ -8,7 +8,7 @@ The goal is not to imitate a chatbot. MAVIS is being designed as a maintainable 
 
 ## Project status
 
-Phases 1 and 2 of 7 are complete, and [Phase 3](docs/phase-3-plan.md) is planned. You can type to Mavis, and it controls a simulated house safely:
+Phases 1 to 3 of 7 are built. You can type to Mavis. It controls a simulated house safely, and learns only what you tell it to:
 
 ```text
 You: turn on the light
@@ -35,7 +35,7 @@ MAVIS: I will remind you every weekday at 07:30, starting tomorrow: take my tabl
 - **Your documents:** "add my notes from ~/notes", then "what do my notes say about the boiler?" shows the passages and which file each came from.
 - **Digital home:** a simulated house with lights, a switch, a lock, a sensor and scenes.
 
-[Conversations Mavis must get right](docs/scenarios.md) has 41 examples, each run as a test. Still to come: voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
+[Conversations Mavis must get right](docs/scenarios.md) has 44 examples, each run as a test. Still to come: voice, a dashboard and real devices. See the [roadmap](docs/roadmap.md) and [open issues](https://github.com/natebassett/mavis/issues).
 
 ## Product direction
 
