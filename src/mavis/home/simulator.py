@@ -17,9 +17,10 @@ from mavis.home.errors import (
     UnknownSceneError,
 )
 from mavis.home.fixtures import DigitalHomeFixture, create_default_fixture
-from mavis.home.models import Device, DeviceAction, DeviceState, Home
+from mavis.home.models import Device, DeviceAction, DeviceState, DeviceType, Home
 from mavis.home.rules import DeviceActionRules, DeviceCommand
 from mavis.home.scenes import Scene
+from mavis.home.wording import describe_state
 from mavis.validation import as_tuple, freeze_mapping, set_fields
 
 
@@ -189,6 +190,18 @@ class HomeSimulator:
     def snapshot(self) -> Mapping[str, DeviceState]:
         """Return an immutable copy of every current simulator state."""
         return MappingProxyType(dict(self._states))
+
+    def describe_lights(self) -> tuple[str, ...]:
+        """Say how each working light is right now.
+
+        This is all that a language model is told about the state of the home. Never add a lock
+        or a sensor: whether the door is open or someone is moving is nobody else's business.
+        """
+        return tuple(
+            describe_state(device, self._states[device.device_id].values)
+            for device in self.home.devices
+            if device.device_type is DeviceType.LIGHT and device.device_id not in self._broken
+        )
 
     def scene_for(self, scene_id: str) -> Scene:
         """Return a fixture scene or raise a typed lookup error."""

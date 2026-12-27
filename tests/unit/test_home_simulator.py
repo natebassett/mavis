@@ -149,3 +149,14 @@ class HomeSimulatorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_only_working_lights_are_described():
+    simulator = HomeSimulator.with_default_fixture()
+    simulator.break_device("bedroom-light")
+    simulator.perform_action(DeviceCommand("living-room-lamp", "set-power", {"power": True}))
+
+    assert simulator.describe_lights() == (
+        "The Kitchen Main Light is off, at 0% brightness.",
+        "The Living Room Lamp is on, at 0% brightness.",
+    )

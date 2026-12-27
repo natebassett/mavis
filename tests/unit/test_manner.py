@@ -10,6 +10,7 @@ greeting = "Hi{name}!"
 goodbye = "Bye."
 introduction = "I am Mavis."
 help = "Just ask."
+tone = "Be kind."
 """
 
 

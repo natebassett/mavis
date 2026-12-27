@@ -80,7 +80,9 @@ def create_orchestrator(
     )
     actions = ActionService(registry, policy, audit, clock=clock, new_id=new_id)
     phrases = PhraseProvider(simulator.home, simulator.scenes)
-    provider = provider or _choose_provider(settings, simulator, phrases, model_timeout_seconds)
+    provider = provider or _choose_provider(
+        settings, simulator, phrases, manner.tone, model_timeout_seconds
+    )
     waiting = WaitingPlace(clock, policy.may_see_records)
     turns = Turns(clock)
     gate = SaveGate(policy, actions, database.has_traces)
@@ -137,7 +139,11 @@ def create_orchestrator(
 
 
 def _choose_provider(
-    settings: Settings, simulator: HomeSimulator, phrases: PhraseProvider, timeout_seconds: float
+    settings: Settings,
+    simulator: HomeSimulator,
+    phrases: PhraseProvider,
+    tone: str,
+    timeout_seconds: float,
 ) -> ModelProvider:
     if not settings.language_model:
         return phrases
@@ -147,5 +153,7 @@ def _choose_provider(
         simulator.home,
         simulator.scenes,
         timeout_seconds=0.9 * timeout_seconds,
+        tone=tone,
+        lights=simulator.describe_lights,
     )
     return LayeredProvider(phrases, model)

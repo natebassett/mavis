@@ -136,6 +136,34 @@ def test_chat_sends_the_conversation_so_far(provider, ollama_server):
     assert answer == {"role": "user", "content": "What you know about me:\n- I like lamps\n\nyes"}
 
 
+def test_chat_sends_the_lights_as_they_are_at_that_moment(ollama_server, home):
+    url, answers, requests = ollama_server
+    now = ["The lamp is off."]
+    provider = OllamaProvider(MODEL, home.home, home.scenes, url=url, lights=lambda: now)
+    for light in ("The lamp is off.", "The lamp is on."):
+        now[:] = [light]
+        answers.append((200, REPLY_BODY))
+        provider.respond(Prompt(MESSAGE, memories=("I like lamps",)))
+
+    first, second = (body["messages"] for _, _, body in requests)
+    assert second[-1]["content"] == (
+        "The lights now:\n- The lamp is on.\n\n"
+        f"What you know about me:\n- I like lamps\n\n{MESSAGE}"
+    )
+    assert "- The lamp is off." in first[-1]["content"]
+    # Ollama only has to read instructions that change.
+    assert first[0] == second[0]
+
+
+def test_the_instructions_ask_for_the_tone(ollama_server, home):
+    url, answers, requests = ollama_server
+    answers.append((200, REPLY_BODY))
+
+    OllamaProvider(MODEL, home.home, (), url=url, tone="Be {odd}.").respond(Prompt(MESSAGE))
+
+    assert "short sentences. Be {odd}.\n" in requests[0][2]["messages"][0]["content"]
+
+
 @pytest.mark.parametrize("has_scenes", [True, False], ids=["one-scene", "no-scenes"])
 def test_schema_limits_actions_to_this_home(ollama_server, home, has_scenes):
     url, answers, requests = ollama_server
