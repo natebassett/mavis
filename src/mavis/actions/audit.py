@@ -9,8 +9,14 @@ from itertools import pairwise
 from typing import Any
 
 from mavis.actions.contracts import Action, Stage
-from mavis.capabilities import Requester
+from mavis.capabilities import Requester, Source
 from mavis.database import Database
+
+# Exact phrases need no explanation, and older records do not say.
+_HOW_IT_WAS_CHOSEN = {
+    Source.MODEL: "The language model worked that out from what was said.",
+    Source.ROUTINE: "That was a routine I was taught.",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +30,7 @@ class AuditEvent:
     message: str
     by: Requester
     steps: tuple[dict[str, Any], ...]
+    source: Source
 
 
 class AuditTrail:
@@ -51,7 +58,7 @@ class AuditTrail:
         with self._database.connect() as connection:
             connection.execute(
                 "INSERT INTO action_events (request_id, at, stage, summary, message, steps, "
-                "member_id, method, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "member_id, method, confidence, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     action.request.request_id,
                     action.at.isoformat(),
@@ -63,6 +70,7 @@ class AuditTrail:
                     by.member_id,
                     by.method,
                     by.confidence,
+                    action.request.source,
                 ),
             )
 
@@ -93,6 +101,8 @@ class AuditTrail:
             f"{who[0].upper()}{who[1:]} asked me to {first.summary} "
             f"at {asked:%H:%M} on {asked.day} {asked:%B %Y}."
         ]
+        if how := _HOW_IT_WAS_CHOSEN.get(first.source):
+            lines.append(how)
         for before, event in pairwise(events):
             if event.message == before.message:
                 continue
@@ -113,6 +123,7 @@ class AuditTrail:
                     row["message"],
                     Requester(row["member_id"], row["method"], row["confidence"]),
                     tuple(json.loads(row["steps"])),
+                    Source(row["source"] or Source.UNKNOWN),
                 )
                 for row in rows
             )

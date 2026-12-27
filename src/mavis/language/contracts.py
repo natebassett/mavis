@@ -9,6 +9,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Any, Protocol
 
+from mavis.capabilities import Source
 from mavis.validation import freeze_mapping, normalise_identifier, normalise_name, set_fields
 
 
@@ -64,11 +65,13 @@ class Clarification:
 
 @dataclass(frozen=True, slots=True)
 class ActionProposal:
-    """An action a model suggests. It is checked like any other request and may be refused."""
+    """An action to take. It is checked like any other request and may be refused."""
 
     capability: str
     action: str
     parameters: Mapping[str, Any] = field(default_factory=dict)
+    # Counted as the model's unless Mavis's own rules say otherwise, because it has fewer rights.
+    source: Source = Source.MODEL
 
     def __post_init__(self) -> None:
         error = InvalidModelOutputError
@@ -130,7 +133,8 @@ def parse_output(raw: str | Mapping[str, Any]) -> Output:
     output_type = _OUTPUT_TYPES.get(kind) if isinstance(kind, str) else None
     if output_type is None:
         raise InvalidModelOutputError("The model's answer has an unknown type.")
-    if set(values) != {item.name for item in fields(output_type)}:
+    # A model cannot say where its answer came from.
+    if set(values) != {item.name for item in fields(output_type)} - {"source"}:
         raise InvalidModelOutputError(f"The model's {kind} answer has missing or extra fields.")
     return output_type(**values)
 

@@ -75,7 +75,11 @@ class HomeTalk:
     def _submit(self, proposal: ActionProposal, requester: Requester) -> str:
         """Pass on a proposal. Only the action service decides whether it happens."""
         action = self._actions.submit(
-            proposal.capability, proposal.action, proposal.parameters, requester
+            proposal.capability,
+            proposal.action,
+            proposal.parameters,
+            requester,
+            proposal.source,
         )
         if action.stage is Stage.WAITING:
             return self._ask_to_approve(action, requester)

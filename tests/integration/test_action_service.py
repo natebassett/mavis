@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from mavis.actions import ActionNotWaitingError, ActionService, AuditTrail, SafetyPolicy, Stage
-from mavis.capabilities import CapabilityConfiguration, CapabilityRegistry, Requester
+from mavis.capabilities import CapabilityConfiguration, CapabilityRegistry, Requester, Source
 from mavis.clock import ManualClock, numbered_ids
 from mavis.database import Database
 from mavis.home import HomeCapability, HomeSimulator
@@ -262,6 +262,26 @@ def test_an_action_can_be_explained_in_plain_english(house):
     ]
     assert house.audit.explain(waiting.request.request_id, OWNER).startswith("You (voice) asked")
     assert house.audit.explain("made-up") is None
+
+
+@pytest.mark.parametrize(
+    ("source", "sentence"),
+    [
+        (Source.MODEL, "The language model worked that out from what was said."),
+        (Source.ROUTINE, "That was a routine I was taught."),
+        (Source.PHRASE, None),
+        (Source.UNKNOWN, None),
+    ],
+)
+def test_the_record_says_what_chose_an_action(house, source, sentence):
+    unlock = {"device_id": "entrance-door-lock", "locked": False}
+    action = house.service.submit("home", "set-lock-state", unlock, OWNER, source)
+    house.service.approve(action.request.request_id, OWNER)
+
+    events = house.audit.events_for(action.request.request_id)
+    assert {event.source for event in events} == {source}
+    second_line = house.audit.explain(action.request.request_id).splitlines()[1]
+    assert (second_line == sentence) is (sentence is not None)
 
 
 def test_recent_shows_how_each_request_ended_newest_first(house):

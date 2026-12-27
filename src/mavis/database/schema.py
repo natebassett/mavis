@@ -43,4 +43,6 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
         """,
         "CREATE INDEX IF NOT EXISTS action_events_by_request ON action_events (request_id)",
     ),
+    # 2: what chose each action. Older records do not know, so theirs stays empty.
+    ("ALTER TABLE action_events ADD COLUMN source TEXT",),
 )
