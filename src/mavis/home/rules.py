@@ -156,9 +156,7 @@ class DeviceActionRules:
             )
 
         if command.action not in device.supported_actions:
-            raise UnsupportedDeviceActionError(
-                f"Device '{device.device_id}' does not support '{command.action.value}'."
-            )
+            raise UnsupportedDeviceActionError(f"The {device.name} cannot do that.")
 
         if command.action is DeviceAction.READ_STATE:
             cls._require_parameters(command, expected_keys=frozenset())
@@ -172,8 +170,8 @@ class DeviceActionRules:
 
         cls._require_parameters(command, expected_keys=frozenset({key}))
         if not cls._valid_field(key, command.parameters[key]):
-            expected = "an integer between 0 and 100" if key == "brightness" else "a boolean"
-            raise InvalidActionParametersError(f"{key} must be {expected}.")
+            expected = "a whole number from 0 to 100" if key == "brightness" else "true or false"
+            raise InvalidActionParametersError(f"{key.capitalize()} must be {expected}.")
         return command.parameters
 
     @staticmethod

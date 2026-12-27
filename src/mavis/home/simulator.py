@@ -165,6 +165,11 @@ class HomeSimulator:
         """Return the immutable household definition used by the simulator."""
         return self._fixture.home
 
+    @property
+    def scenes(self) -> tuple[Scene, ...]:
+        """Return every scene this home knows."""
+        return self._fixture.scenes
+
     def device_for(self, device_id: str) -> Device:
         """Return device metadata or raise a simulator-specific lookup error."""
         try:

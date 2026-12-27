@@ -130,11 +130,14 @@ class PhraseProvider:
 
     def respond(self, prompt: Prompt) -> Output | None:
         """Understand the message alone, or as an answer that completes an earlier command."""
-        message = _clean(prompt.message)
+        message = clean(prompt.message)
         alone = self._understand(message)
         if isinstance(alone, ActionProposal) or not prompt.earlier:
             return alone
-        return self._complete([_clean(text) for text in prompt.earlier], message) or alone
+        # Start from the first question, and drop the oldest messages if they do not lead here.
+        earlier = [clean(text) for text in prompt.earlier]
+        attempts = (self._complete(earlier[start:], message) for start in range(len(earlier)))
+        return next(filter(None, attempts), alone)
 
     def _understand(self, message: str) -> Output | None:
         """Answer one message, checking every reason not to act before proposing anything."""
@@ -243,8 +246,8 @@ def _normalise(text: str) -> str:
     return " ".join(re.sub(r"(?<=\w)-(?=[^\W\d])", " ", text).split())
 
 
-def _clean(message: str) -> str:
-    """Remove greetings, courtesies and final punctuation from around a command."""
+def clean(message: str) -> str:
+    """Return the command inside a message, without greetings, courtesies or final punctuation."""
     message = _normalise(message).rstrip(_ENDING)
     while match := _LEAD.match(message):
         message = message[match.end() :]

@@ -257,10 +257,10 @@ def test_an_action_can_be_explained_in_plain_english(house):
         f"at {day:%H:%M} on {day.day} {day:%B %Y}.",
         f"{asked} Waiting: This would unlock the Entrance Door Lock, which is high risk. "
         "Shall I go ahead?",
-        f"{finished} Approved, by mavis-owner (typed): Approved.",
-        f"{finished} Running: Approved.",
+        f"{finished} Approved, by mavis-owner (typed): The answer was yes.",
         f"{finished} Succeeded: Unlocked the Entrance Door Lock.",
     ]
+    assert house.audit.explain(waiting.request.request_id, OWNER).startswith("You (voice) asked")
     assert house.audit.explain("made-up") is None
 
 
