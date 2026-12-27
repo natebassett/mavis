@@ -31,7 +31,12 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 - **Only one thing waits for an answer at a time,** so a "yes" cannot be meant for something else.
 - **Memories are private to the owner** until each memory records whose it is, in Phase 3.
 - **Anyone can stop Mavis; only the owner can start it again.**
+- **A question never counts as permission.** Not "yes?" for an approval, and not "bedtime?" for a scene.
+- **A question from Mavis belongs to the person it asked,** for two minutes. Nobody else can answer or see it.
+- **Emergency stop and dry run cover memories as well as devices.**
 - **Someone is known only at 0.8 confidence or above.** The number is a starting point, to be checked with real voices in Phase 4.
+
+**Review.** The finished phase was reviewed separately, with about 200,000 random messages. Nothing unlocked the door without the owner's approval. The review found the problems behind the three decisions on questions and memories above, some phrases that were read too loosely, and unusual model answers that caused errors. All of them were fixed and given tests.
 
 ### 27 December 2026: project restructure
 
