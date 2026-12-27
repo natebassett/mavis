@@ -18,6 +18,7 @@ from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
 from mavis.language import ModelError, agrees, clean
+from mavis.reminders import Reminder
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,7 @@ class Orchestrator:
         """Return the reply to one message from this person."""
         # Half of a broken character cannot be saved or printed, so it becomes a "?".
         text = text.encode("utf-8", "replace").decode("utf-8").strip()
+        was_dropped = self._waiting.take_dropped(requester)
         if not text:
             return "I didn't catch that."
         self._turns.begin(requester)
@@ -115,7 +117,9 @@ class Orchestrator:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
         self._upkeep()
         try:
-            reply = self._routines.notice(text) + self._reply(text, requester)
+            reply = self._routines.notice(text) + self._reply(
+                text, requester, was_dropped=was_dropped
+            )
         except ActionNotWaitingError:
             # The two minutes ran out while this message was being handled.
             return _NOTHING_WAITING
@@ -126,8 +130,8 @@ class Orchestrator:
             return reply
         return f"{reply}\n{question.text}"
 
-    def announcements(self, requester: Requester) -> list[tuple[str, Callable[[], None]]]:
-        """Return each line that is due for this person, and what to call once it was shown.
+    def announcements(self, requester: Requester) -> list[tuple[Reminder, str, Callable[[], None]]]:
+        """Return each reminder that is due for this person, its line, and what to call once shown.
 
         There are none while a question is open, or an answer could look like it was meant for
         the line instead.
@@ -136,13 +140,13 @@ class Orchestrator:
         due = self._reminders.due(requester)
         if not self._waiting.is_empty:
             return []
-        return [(line, partial(self._reminders.shown, requester, item)) for line, item in due]
+        return [(item, line, partial(self._reminders.shown, requester, item)) for line, item in due]
 
     def report_announcements(self, is_working: bool) -> None:
         """Note whether the last attempt to show what was due worked, for ``status``."""
         self._reminders.is_working = is_working
 
-    def _reply(self, text: str, requester: Requester) -> str:
+    def _reply(self, text: str, requester: Requester, *, was_dropped: bool) -> str:
         # Looking closes and records any action that nobody approved in time.
         self._actions.waiting()
         question = self._waiting.question_for(requester)
@@ -150,6 +154,8 @@ class Orchestrator:
         if command := self._commands.get(message):
             return command(requester)
         permission = None if _ASKS.search(text) else self._permissions.get(message)
+        if permission == self._yes and was_dropped:
+            return "Your earlier question was dropped, because someone else asked for something."
         # A "yes" may also be an answer in words, to a question from the language provider.
         is_words = permission == self._yes and question and question.yes is None
         if permission and not is_words:

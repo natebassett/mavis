@@ -1,7 +1,10 @@
 """ "It" means the one device this person just changed, and nothing else."""
 
+from dataclasses import replace
+
 import pytest
 
+from mavis.home import HomeSimulator, create_default_fixture
 from mavis.language import ActionProposal, ScriptedProvider
 from tests.support.talk import OWNER, STRANGER, Talk
 
@@ -122,3 +125,13 @@ def test_asking_whether_to_turn_it_off_changes_nothing_even_if_the_model_wants_t
 
     assert reply.startswith("Was that a question?")
     assert talk.home.state_for("bedroom-light").values["power"]
+
+
+def test_a_scene_with_one_device_is_not_it(talk):
+    fixture = create_default_fixture()
+    scene = replace(fixture.scenes[0], commands=fixture.scenes[0].commands[:1])
+    talk.home = HomeSimulator(replace(fixture, scenes=(scene,)))
+    talk.start()
+
+    assert talk("movie time") == "Movie Time is set. Changed: Living Room Lamp."
+    assert talk("turn it off") == WHICH
