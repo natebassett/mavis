@@ -20,6 +20,7 @@ from mavis.database import (
 from mavis.memory import MemoryStore, PreferenceStore
 from tests.support.old_database import contents, make_old_database, version_of
 
+OWNER = "mavis-owner"
 TABLES = ("memories", "preferences", "action_events")
 
 
@@ -47,7 +48,8 @@ def test_nothing_in_a_version_0_2_0_database_is_lost(old):
             shared = row_before.keys() & row_after.keys()
             assert {k: row_before[k] for k in shared} == {k: row_after[k] for k in shared}
             assert "id" in shared
-    assert [memory.id for memory in MemoryStore(database).all()] == [4, 5, 3, 1]
+    assert [memory.id for memory in MemoryStore(database).all(OWNER)] == [4, 5, 3, 1]
+    assert {row["source"] for row in after["memories"]} == {"unknown"}
     assert PreferenceStore(database).get("voice") == "calm"
     last = AuditTrail(database).events_for("request-1")[-1]
     assert last.message == "Turned on the Kitchen Main Light."
@@ -96,7 +98,7 @@ def test_a_failure_halfway_changes_nothing_and_the_next_start_tries_again(monkey
     assert everything(old) == before
 
     monkeypatch.setattr(schema, "UPGRADES", good)
-    assert len(MemoryStore(Database(old)).all()) == len(before["memories"])
+    assert len(MemoryStore(Database(old)).all(OWNER)) == len(before["memories"])
 
 
 def test_a_failed_backup_stops_the_upgrade(monkeypatch, old):
@@ -143,14 +145,14 @@ def test_a_second_mavis_stops_before_the_backup_and_the_upgrade(old):
 def test_an_error_undoes_every_change_made_with_it(tmp_path):
     database = Database(tmp_path / "mavis.sqlite3")
     store = MemoryStore(database)
-    store.add("I like tea")
+    store.add(OWNER, "I like tea")
 
     with pytest.raises(RuntimeError), database.connect() as connection:
         connection.execute("DELETE FROM memories")
         connection.execute("CREATE TABLE extra (id)")
         raise RuntimeError
 
-    assert [memory.content for memory in store.all()] == ["I like tea"]
+    assert [memory.content for memory in store.all(OWNER)] == ["I like tea"]
     with database.connect() as connection:
         assert not connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'extra'").fetchone()
 

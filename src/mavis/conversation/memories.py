@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from datetime import date
 
 from mavis.capabilities import Requester
 from mavis.conversation.saving import SaveGate
 from mavis.conversation.topic import Topic
 from mavis.intent import IntentType, route
 from mavis.memory import MemoryAccessError, MemoryGate
+from mavis.when import UnclearTimeError, describe_day, find_end_date
 
 _TO_REMEMBER = re.compile(
     r"\b(?:remember(?: that| this)?|note that|save this|store this)\b[\s:,-]*(.*)",
@@ -24,9 +27,10 @@ _MOST_SHOWN = 10
 class MemoryTalk(Topic):
     """Everything someone can say about their memories."""
 
-    def __init__(self, memories: MemoryGate, gate: SaveGate) -> None:
+    def __init__(self, memories: MemoryGate, gate: SaveGate, today: Callable[[], date]) -> None:
         self._memories = memories
         self._gate = gate
+        self._today = today
 
     def answer(self, text: str, requester: Requester) -> str | None:
         """Save or find a memory, if that is what the message asks for."""
@@ -58,12 +62,24 @@ class MemoryTalk(Topic):
         if content.lower().startswith("to "):
             return "I cannot remind you to do things yet, but I can remember facts."
 
+        try:
+            ends_on, content = find_end_date(content, self._today()) or (None, content)
+        except UnclearTimeError as error:
+            return str(error)
+        promise = f"remember that{self._until(ends_on)}: {content}"
+
         def save() -> str:
-            if self._memories.remember(content, requester):
-                return f"I will remember that: {content}"
+            if self._memories.remember(content, requester, ends_on=ends_on):
+                return f"I will {promise}"
             return "I already know that."
 
-        return self._gate.save(requester, f"remember that: {content}", save)
+        return self._gate.save(requester, promise, save)
+
+    def _until(self, day: date | None) -> str:
+        """Say how long something is kept, for example " until the end of Friday 2 January"."""
+        if day is None:
+            return ""
+        return f" until the end of {describe_day(day, self._today()).removeprefix('on ')}"
 
     def _recall(self, topic: str, requester: Requester) -> str:
         memories = self._memories.recall(topic, requester)

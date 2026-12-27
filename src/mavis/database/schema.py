@@ -45,4 +45,35 @@ UPGRADES: tuple[tuple[str, ...], ...] = (
     ),
     # 2: what chose each action. Older records do not know, so theirs stays empty.
     ("ALTER TABLE action_events ADD COLUMN source TEXT",),
+    # 3: whose each memory is, how Mavis was told and when it ends. The table is made again so
+    # that no memory can ever be saved without a person. Until now only the owner had any.
+    (
+        """
+        CREATE TABLE new_memories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id TEXT NOT NULL,
+            content TEXT NOT NULL,
+            memory_type TEXT NOT NULL,
+            importance INTEGER NOT NULL,
+            is_permanent INTEGER NOT NULL,
+            source TEXT NOT NULL,
+            ends_on TEXT,
+            embedding TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        INSERT INTO new_memories
+        SELECT id, 'mavis-owner', content, COALESCE(memory_type, 'general'),
+            COALESCE(importance, 1), COALESCE(is_permanent, 0), 'unknown', NULL, embedding,
+            COALESCE(created_at, CURRENT_TIMESTAMP),
+            COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)
+        FROM memories
+        """,
+        "DROP TABLE memories",
+        "ALTER TABLE new_memories RENAME TO memories",
+        # Holds a row while erased text may still be somewhere in the files.
+        "CREATE TABLE erasing (id INTEGER PRIMARY KEY CHECK (id = 1))",
+    ),
 )

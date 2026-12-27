@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from mavis.actions import ActionNotWaitingError, ActionService
 from mavis.capabilities import Requester
@@ -56,6 +56,7 @@ class Orchestrator:
         home: HomeTalk,
         records: RecordTalk,
         topics: Sequence[Topic],
+        upkeep: Callable[[], None],
     ) -> None:
         self._actions = actions
         self._waiting = waiting
@@ -63,6 +64,7 @@ class Orchestrator:
         self._home = home
         self._records = records
         self._topics = tuple(topics)
+        self._upkeep = upkeep
 
         # Exact phrases, so that no model decides what counts as a "yes" or a "stop".
         self._commands = exact(
@@ -93,6 +95,7 @@ class Orchestrator:
             return "I didn't catch that."
         if len(text) > _LONGEST_MESSAGE:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
+        self._upkeep()
         self._turns.begin(requester)
         try:
             reply = self._reply(text, requester)

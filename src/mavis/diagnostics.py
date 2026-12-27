@@ -54,6 +54,7 @@ class Diagnostics:
             Check("Log", log_exists, str(log_path) if log_exists else f"missing: {log_path}"),
             *self._check_privacy(),
             *self._check_backup(),
+            *self._check_erasing(),
             *(
                 Check(name.capitalize(), item.enabled, "on" if item.enabled else "turned off")
                 for name, item in enabled.items()
@@ -102,6 +103,17 @@ class Diagnostics:
             return ()
         path = backup_path_for(self._database.path)
         return (Check("Backup", False, f"too old, but it could not be deleted: {path}"),)
+
+    def _check_erasing(self) -> tuple[Check, ...]:
+        """Warn about erased text that may still be in a file."""
+        try:
+            if not self._database.has_traces():
+                return ()
+        except sqlite3.Error:
+            # The database has a check of its own.
+            return ()
+        detail = "some erased text may still be in Mavis's files. I try again at every start"
+        return (Check("Erasing", False, detail),)
 
     def _check_database(self) -> Check:
         try:
