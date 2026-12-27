@@ -9,6 +9,11 @@ from mavis.capabilities import Requester
 
 Command = Callable[[Requester], str]
 
+_GREETING = re.compile(
+    r"^(?:(?:hi|hey|hello|ok|okay|mavis|please|(?:can|could|would|will) you|just|now)[ ,]+)+",
+    re.IGNORECASE,
+)
+
 
 class Topic:
     """A subject with its own exact commands, and messages that it recognises."""
@@ -32,6 +37,14 @@ class Topic:
 
     def reserve(self, commands: Iterable[str], topics: Iterable[Topic]) -> None:
         """Hear about every exact command and subject, once they are all known."""
+
+
+def without_greeting(text: str) -> str:
+    """Remove the courtesies before a request, and nothing else.
+
+    The usual cleaning lowers the case and splits hyphens, which would spoil a name or a path.
+    """
+    return _GREETING.sub("", text)
 
 
 def exact(commands: Mapping[str, Command]) -> dict[str, Command]:

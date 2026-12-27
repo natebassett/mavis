@@ -6,15 +6,9 @@ import re
 
 from mavis.capabilities import Requester
 from mavis.conversation.saving import SaveGate
-from mavis.conversation.topic import Topic, exact
+from mavis.conversation.topic import Topic, exact, without_greeting
 from mavis.memory import Preference, PreferenceError, PreferenceStore, tidy_value
 
-# Greetings and courtesies around a request. They are removed here, because the usual cleaning
-# lowers the case and splits hyphens, which would spoil a name.
-_LEAD = re.compile(
-    r"^(?:(?:hi|hey|hello|ok|okay|mavis|please|(?:can|could|would|will) you|just|now)[ ,]+)+",
-    re.IGNORECASE,
-)
 _TAIL = re.compile(
     r"(?:[ ,]+(?:please|thanks|thank you|mavis|from now on)|[ ,.!])+$", re.IGNORECASE
 )
@@ -65,7 +59,7 @@ class PreferenceTalk(Topic):
         # A question never changes anything.
         if "?" in text:
             return None
-        request = _TAIL.sub("", _LEAD.sub("", text))
+        request = _TAIL.sub("", without_greeting(text))
         if match := _CALL_ME.fullmatch(request):
             return self._call(match["value"], requester)
         if match := _STOP_CALLING_ME.fullmatch(request):
