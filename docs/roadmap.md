@@ -155,12 +155,16 @@ Document the 20 text scenarios independently of the test count: they must exerci
 - [ ] Extend the existing household model for interface identity and permission requirements rather than redefine rooms and devices.
 - [ ] Build Home Assistant/Matter integration boundaries and simulated implementations.
 - [ ] Add optional internet-search/page-reading interfaces, query privacy rules, and explicit offline/unavailable results, without a cloud-inference dependency.
+- [ ] Give MAVIS its own voice, using local speech software. It should not sound clearly male or female; check this with several listeners. Save its settings so the voice stays the same on new hardware, and do not copy a real person's voice.
+- [ ] Recognise who is speaking from voiceprints, with a confidence level. Treat an uncertain match as a guest. Memories must record whose they are first, so one person's are not shared with another.
+- [ ] Protect voiceprints as sensitive data: made only with the person's permission, kept locally, and easy to delete.
 - [ ] Test wake and voice flows with synthetic events and recorded fixtures only where consented.
 
 ### Exit criteria
 
 - The core behaves identically when using simulated interfaces or a future real adapter.
 - No microphone, speaker, device, or cloud account is required to verify the phase.
+- A recognised voice alone never approves a high-risk action, such as unlocking a door.
 
 ---
 
@@ -232,7 +236,7 @@ These are deliberately outside the critical path:
 - Full autonomous task delegation.
 - Mobile, smart-mirror, smart-glasses, and wearable experiences.
 - Distributed local AI networking.
-- Advanced multi-user voice authentication.
+- Using a voice as proof of identity for high-risk actions. Recognising who is speaking is in Phase 4.
 
 They may be promoted into a future phase only after the preceding system is stable and the required hardware, privacy model, and safety controls are understood.
 
