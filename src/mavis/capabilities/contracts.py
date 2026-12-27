@@ -10,6 +10,7 @@ from functools import partial
 from typing import Any
 
 from mavis.capabilities.errors import InvalidCapabilityRequestError
+from mavis.capabilities.requester import Requester
 from mavis.clock import random_id, system_clock
 from mavis.validation import (
     copy_result_data,
@@ -57,7 +58,7 @@ class CapabilityConfiguration:
 
 @dataclass(frozen=True, slots=True)
 class CapabilityRequest:
-    """A single request to perform a named action through a capability."""
+    """One person's request to perform a named action through a capability."""
 
     capability: str
     action: str
@@ -65,8 +66,11 @@ class CapabilityRequest:
     context: Mapping[str, Any] = field(default_factory=dict)
     request_id: str = field(default_factory=random_id)
     requested_at: datetime = field(default_factory=system_clock)
+    requester: Requester = field(default_factory=Requester)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.requester, Requester):
+            raise InvalidCapabilityRequestError("requester must be a Requester.")
         set_fields(
             self,
             capability=_identifier(self.capability, "capability"),

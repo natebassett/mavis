@@ -8,6 +8,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
+from mavis.capabilities import Requester
 from mavis.home.errors import InvalidHomeModelError
 from mavis.validation import (
     as_tuple,
@@ -37,7 +38,7 @@ class DeviceAction(StrEnum):
 
 
 class HouseholdRole(StrEnum):
-    """A household role recorded for future policy decisions."""
+    """What a person is to the household, which decides what they may do."""
 
     OWNER = "owner"
     MEMBER = "member"
@@ -201,6 +202,12 @@ class Home:
         return self._rooms_by_id.get(
             normalise_identifier(room_id, "room_id", InvalidHomeModelError)
         )
+
+    def role_of(self, requester: Requester) -> HouseholdRole:
+        """Return a requester's role; anyone Mavis is not sure about is a guest."""
+        known_id = requester.known_member_id
+        roles = {member.member_id: member.role for member in self.members}
+        return roles.get(known_id, HouseholdRole.GUEST)
 
     def device_by_id(self, device_id: str) -> Device | None:
         """Return a device by ID if it exists."""
