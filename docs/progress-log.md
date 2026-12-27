@@ -28,6 +28,7 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | Issue | Result |
 | --- | --- |
 | [#27](https://github.com/natebassett/mavis/issues/27) | The database and log live in the computer's own data folder. `--move-data` moves old ones safely, and only one Mavis can use a database |
+| [#28](https://github.com/natebassett/mavis/issues/28) | The database has a version number. Upgrades are all or nothing, after a checked backup that is deleted after seven days |
 
 ## Phase 2: Sandbox
 

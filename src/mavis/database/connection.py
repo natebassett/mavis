@@ -1,64 +1,53 @@
 """The SQLite file that holds everything Mavis keeps."""
 
+from __future__ import annotations
+
+import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from datetime import datetime
 from pathlib import Path
 
-SCHEMA = (
-    """
-    CREATE TABLE IF NOT EXISTS memories (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        content TEXT NOT NULL,
-        memory_type TEXT DEFAULT 'general',
-        importance INTEGER DEFAULT 1,
-        embedding TEXT,
-        is_permanent INTEGER DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS preferences (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        preference_key TEXT NOT NULL UNIQUE,
-        preference_value TEXT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS action_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        request_id TEXT NOT NULL,
-        at TEXT NOT NULL,
-        stage TEXT NOT NULL,
-        summary TEXT NOT NULL,
-        message TEXT NOT NULL,
-        steps TEXT NOT NULL,
-        member_id TEXT,
-        method TEXT NOT NULL,
-        confidence REAL NOT NULL
-    )
-    """,
-    "CREATE INDEX IF NOT EXISTS action_events_by_request ON action_events (request_id)",
-)
+from mavis.database.backup import backup_is_overdue, delete_backup
+from mavis.database.upgrades import upgrade
+
+logger = logging.getLogger(__name__)
 
 
 class Database:
-    """A SQLite file holding the Mavis tables."""
+    """An up-to-date SQLite file holding the Mavis tables."""
 
     def __init__(self, path: Path) -> None:
+        """Open the file, creating or upgrading it if needed.
+
+        Raises:
+            StartupError: It cannot be read or upgraded, or a newer Mavis made it.
+        """
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connect() as connection:
-            for statement in SCHEMA:
-                connection.execute(statement)
+        upgrade(self.path)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
-        """Open a connection that commits on success, rolls back on error and always closes."""
-        # sqlite3's own context manager ends the transaction but leaves the connection open.
-        with closing(sqlite3.connect(self.path)) as connection, connection:
+        """Open a connection whose changes are all saved together, or not at all."""
+        # Python's default mode does not cover every statement, so the transaction is explicit.
+        with closing(sqlite3.connect(self.path, autocommit=True)) as connection:
             connection.row_factory = sqlite3.Row
+            # Overwrites what is deleted. Without it, the text stays readable in the file.
+            connection.execute("PRAGMA secure_delete = ON")
+            # Claiming the right to write now means that two threads wait for each other here,
+            # not halfway through.
+            connection.execute("BEGIN IMMEDIATE")
             yield connection
+            # After an error this is never reached, and closing undoes everything.
+            connection.execute("COMMIT")
+
+    def tidy(self, now: datetime) -> None:
+        """Delete the backup made before an upgrade, once it is old enough."""
+        if self.has_overdue_backup(now) and not delete_backup(self.path):
+            logger.warning("The backup from before the last upgrade could not be deleted.")
+
+    def has_overdue_backup(self, now: datetime) -> bool:
+        """Whether there is still a backup that should have been deleted."""
+        return backup_is_overdue(self.path, now)

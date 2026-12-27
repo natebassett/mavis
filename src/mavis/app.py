@@ -31,6 +31,7 @@ def create_orchestrator(
     """
     simulator = simulator or HomeSimulator.with_default_fixture()
     database = Database(settings.database_path)
+    database.tidy(clock())
     policy = SafetyPolicy(simulator.home)
     audit = AuditTrail(database)
     registry = CapabilityRegistry([HomeCapability(simulator)], clock=clock)
@@ -47,7 +48,7 @@ def create_orchestrator(
         audit,
         memories,
         provider,
-        Diagnostics(settings, database, registry, actions, provider),
+        Diagnostics(settings, database, registry, actions, provider, clock=clock),
         clock=clock,
         model_timeout_seconds=model_timeout_seconds,
     )

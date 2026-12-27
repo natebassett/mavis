@@ -8,8 +8,9 @@ from importlib.util import find_spec
 
 from mavis.actions import ActionService
 from mavis.capabilities import CapabilityRegistry
+from mavis.clock import Clock, system_clock
 from mavis.config import Settings
-from mavis.database import Database, syncing_service
+from mavis.database import Database, backup_path_for, syncing_service
 from mavis.language import ModelProvider
 
 
@@ -32,12 +33,15 @@ class Diagnostics:
         registry: CapabilityRegistry,
         actions: ActionService,
         provider: ModelProvider,
+        *,
+        clock: Clock = system_clock,
     ) -> None:
         self._settings = settings
         self._database = database
         self._registry = registry
         self._actions = actions
         self._provider = provider
+        self._clock = clock
 
     def checks(self) -> tuple[Check, ...]:
         """Check every part. Nothing here changes anything or leaves this computer."""
@@ -49,6 +53,7 @@ class Diagnostics:
             self._check_database(),
             Check("Log", log_exists, str(log_path) if log_exists else f"missing: {log_path}"),
             *self._check_privacy(),
+            *self._check_backup(),
             *(
                 Check(name.capitalize(), item.enabled, "on" if item.enabled else "turned off")
                 for name, item in enabled.items()
@@ -90,6 +95,13 @@ class Diagnostics:
         if not copied:
             return ()
         return (Check("Privacy", False, f"{', and '.join(copied)}. See the README"),)
+
+    def _check_backup(self) -> tuple[Check, ...]:
+        """Warn about a backup that should have been deleted, because it holds private data."""
+        if not self._database.has_overdue_backup(self._clock()):
+            return ()
+        path = backup_path_for(self._database.path)
+        return (Check("Backup", False, f"too old, but it could not be deleted: {path}"),)
 
     def _check_database(self) -> Check:
         try:
