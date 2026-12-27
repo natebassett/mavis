@@ -13,6 +13,7 @@ from mavis.conversation.home import HomeTalk
 from mavis.conversation.just_now import Turns
 from mavis.conversation.records import RecordTalk
 from mavis.conversation.reminders import ReminderTalk
+from mavis.conversation.routines import RoutineTalk
 from mavis.conversation.topic import Topic, exact
 from mavis.conversation.waiting import Question, WaitingPlace
 from mavis.intent import IntentType, route
@@ -25,6 +26,9 @@ HELP = """You can say things like:
   is the door locked?               movie time
   remember that I like tea          what do you know about tea?
   forget 1, correct 1 to ...        change what I remember
+  remind me at 8pm to call Rosa     call me Sam
+  when I say film night, dim the lamp to 20 and turn off the kitchen light
+  reminders, routines, preferences  what I keep for you
 When I ask first, answer 'yes' or 'no'.
   why, history, waiting             what I did, and what needs an answer
   status                            whether everything is working
@@ -59,6 +63,7 @@ class Orchestrator:
         home: HomeTalk,
         records: RecordTalk,
         reminders: ReminderTalk,
+        routines: RoutineTalk,
         topics: Sequence[Topic],
         *,
         name_of: Callable[[Requester], str | None],
@@ -70,6 +75,7 @@ class Orchestrator:
         self._home = home
         self._records = records
         self._reminders = reminders
+        self._routines = routines
         self._topics = (reminders, *topics)
         self._upkeep = upkeep
         self._name_of = name_of
@@ -96,6 +102,8 @@ class Orchestrator:
             }
         )
 
+        routines.reserve([*self._commands, *self._permissions], self._topics)
+
     def process(self, text: str, requester: Requester) -> str:
         """Return the reply to one message from this person."""
         # Half of a broken character cannot be saved or printed, so it becomes a "?".
@@ -107,7 +115,7 @@ class Orchestrator:
             return f"That is too long for me. Please use at most {_LONGEST_MESSAGE} characters."
         self._upkeep()
         try:
-            reply = self._reply(text, requester)
+            reply = self._routines.notice(text) + self._reply(text, requester)
         except ActionNotWaitingError:
             # The two minutes ran out while this message was being handled.
             return _NOTHING_WAITING

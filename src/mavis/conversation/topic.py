@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 
 from mavis.capabilities import Requester
@@ -14,6 +15,8 @@ class Topic:
 
     # Whole messages, cleaned of courtesies, and what they do.
     commands: Mapping[str, Command] = {}
+    # Words that show a message is about this subject, so the phrase of a routine cannot use them.
+    about: re.Pattern[str] | None = None
 
     def answer(self, text: str, requester: Requester) -> str | None:
         """Reply to a message about this subject, or return None if it is about something else."""

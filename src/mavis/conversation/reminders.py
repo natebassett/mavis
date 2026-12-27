@@ -42,6 +42,8 @@ _TimeParts = tuple[tuple[str, str], ...]
 class ReminderTalk(Topic):
     """Handle personal reminders and turn due occurrences into lines to show."""
 
+    about = re.compile(r"\bremind(?:ers?)?\b")
+
     def __init__(
         self,
         store: ReminderStore,

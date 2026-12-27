@@ -64,10 +64,9 @@ class HomeTalk:
         output = consult(self._provider, prompt, self._timeout)
         if output is None:
             return None
-        # The conversation has moved on, so a later "yes" must not approve the earlier action.
-        notice = self._waiting.move_on(requester)
         if isinstance(output, ActionProposal):
-            return notice + self._submit(output, requester)
+            return self.propose(output, requester)
+        notice = self._waiting.move_on(requester)
         if isinstance(output, Clarification):
             exchange = (*earlier, text)[-_LONGEST_EXCHANGE:]
             finish = partial(self.converse, earlier=exchange, asked=output.question, it=it)
@@ -75,8 +74,10 @@ class HomeTalk:
             return notice + self._waiting.ask(question, requester)
         return notice + output.text
 
-    def _submit(self, proposal: ActionProposal, requester: Requester) -> str:
+    def propose(self, proposal: ActionProposal, requester: Requester) -> str:
         """Pass on a proposal. Only the action service decides whether it happens."""
+        # The conversation has moved on, so a later "yes" must not approve the earlier action.
+        notice = self._waiting.move_on(requester)
         action = self._actions.submit(
             proposal.capability,
             proposal.action,
@@ -85,9 +86,9 @@ class HomeTalk:
             proposal.source,
         )
         if action.stage is Stage.WAITING:
-            return self._ask_to_approve(action, requester)
+            return notice + self._ask_to_approve(action, requester)
         self._note_change(action, requester)
-        return action.message
+        return notice + action.message
 
     def _note_change(self, action: Action, requester: Requester) -> None:
         """Let "it" mean this device next, if exactly one was changed."""
