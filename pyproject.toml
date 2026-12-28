@@ -2,7 +2,7 @@
 
 [project]
 name = "mavis"
-version = "0.2.0"
+version = "0.3.0"
 description = "A local-first personal assistant platform, built and tested in simulation first."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -23,7 +23,12 @@ build-backend = "hatchling.build"
 packages = ["src/mavis"]
 
 [dependency-groups]
-dev = ["pre-commit>=4.7.0", "pytest>=9.2.0", "ruff>=0.17.7"]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "tzdata>=2026.6 ; sys_platform == 'win32'",
+]
 
 [tool.ruff]
 line-length = 100

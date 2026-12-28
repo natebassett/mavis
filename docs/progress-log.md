@@ -2,9 +2,86 @@
 
 What was finished, when, and the decisions behind it. Planned work is in [GitHub issues](https://github.com/natebassett/mavis/issues).
 
+## Phase 3: Mind
+
+**Released as version 0.3.0 on 28 December 2026.** The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
+
+Two plans were written separately, compared and merged, and then reviewed for safety before any code was written.
+
+**What the planning found**
+
+- **The database was in a folder that OneDrive copies to the internet.** Moving it is the first issue.
+- **A failed database upgrade would have been only half undone,** because of how SQLite is opened today. Upgrades get their own explicit transaction.
+- **Deleted text stays readable in the file** unless SQLite is told to clear it on every connection, and its word search needs a separate setting.
+- **A reminder could have come between "Shall I unlock the door?" and "yes".** Reminders now wait until nothing else does.
+- **The language model could have started a taught routine,** because it is told about every scene. Each action will record what chose it, and code will refuse this.
+
+**Changes to the roadmap**
+
+- Database upgrades moved from Phase 5 to Phase 3, because there is already data to protect.
+- Memories get no confidence score. Only confirmed facts are saved, so every score would be the same.
+- Changing devices on a timer moved to Phase 6. Nobody may be home, and Mavis is not always running yet.
+- Plans and to-do lists were dropped until something needs them.
+
+### Finished
+
+| Issue | Result |
+| --- | --- |
+| [#27](https://github.com/natebassett/mavis/issues/27) | The database and log live in the computer's own data folder. `--move-data` moves old ones safely, and only one Mavis can use a database |
+| [#28](https://github.com/natebassett/mavis/issues/28) | The database has a version number. Upgrades are all or nothing, after a checked backup that is deleted after seven days |
+| [#29](https://github.com/natebassett/mavis/issues/29) | One waiting place for every question, one gate for every save, and a module for each subject of conversation |
+| [#30](https://github.com/natebassett/mavis/issues/30) | "Turn it off" straight after a change means that device, without the language model |
+| [#31](https://github.com/natebassett/mavis/issues/31) | Every action records whether a phrase, a routine or the model chose it, and `why` says when it was the model |
+| [#32](https://github.com/natebassett/mavis/issues/32) | Each memory belongs to one person, says how Mavis was told, and can end on a day such as "until Friday" |
+| [#33](https://github.com/natebassett/mavis/issues/33) | "What do you know about me?", "correct 2 to ..." and "forget 2", with the old text cleared from every file |
+| [#36](https://github.com/natebassett/mavis/issues/36), [#39](https://github.com/natebassett/mavis/issues/39) | Reminders, once and repeating, which appear by themselves but never between a question and its answer |
+| [#40](https://github.com/natebassett/mavis/issues/40) | What to call you, and your usual dim level, for each person |
+| [#34](https://github.com/natebassett/mavis/issues/34) | Scenes saved in the database, which run only while the home is as it was when they were saved |
+| [#35](https://github.com/natebassett/mavis/issues/35) | "When I say film night, ..." teaches a routine, after reading it back |
+| [#37](https://github.com/natebassett/mavis/issues/37) | If turned on, notices changes often made together and offers to make them a routine |
+| [#38](https://github.com/natebassett/mavis/issues/38) | "Do that whenever I say that" makes words the language model understood instant |
+| [#43](https://github.com/natebassett/mavis/issues/43) | Finds passages in text files that a person chose, without showing them to the language model |
+| [#42](https://github.com/natebassett/mavis/issues/42) | Mavis's greetings and help are in one file, which cannot change anything it says about safety |
+| [#44](https://github.com/natebassett/mavis/issues/44) | Every exit criterion has a conversation or a test that proves it |
+
+**Left out.** Telling the language model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) was built and [measured](model-trial.md#second-trial-before-releasing-030). It did not help. Asking the model for a friendly tone made it switch off a coffee machine that somebody only mentioned. Neither is in the release.
+
+**Review.** Two separate reviews of the finished parts found that a "yes" meant for a question that had run out could approve someone else's request, that some questions erased things ("forget my name?"), and that a taught phrase could take the answer to a question. These and the smaller findings were fixed and given tests. Neither review found a way for the language model, a document or a routine to unlock the door.
+
+### What proves it
+
+Each [exit criterion](roadmap.md#exit-criteria-2) has a conversation in [scenarios.md](scenarios.md) or a test. All of them run offline and without a language model; where one is involved, a script plays its part.
+
+| What must be true | Proof |
+| --- | --- |
+| An older database is upgraded without loss, and a failed upgrade changes nothing | `tests/acceptance/test_from_version_0_2_0.py`, `tests/integration/test_database_upgrades.py` |
+| People can see, correct and remove what is kept about them, and forgotten text is in no file | "Correct and forget", "Teach a phrase, use it and remove it", "A habit is only ever a question", and the first test above |
+| Taught routines survive a restart and always mean the same steps | "What was taught is still there after a restart", `tests/integration/test_saved_scenes.py` |
+| A routine passes the same checks as any other request. Only the owner can teach one, and the language model cannot start one | "A routine follows the same rules as any other request", "What a routine may not be" |
+| Emergency stop and dry run block every kind of save | "Nothing is saved while Mavis is stopped or practising" |
+| Reminders are on time or marked late, also after a restart and when the clocks change | The scenarios under "Reminders", `tests/integration/test_reminders.py` |
+| Everything Mavis knows comes from something a person told it or did | "Remember, and still know after a restart", "See what is waiting and what was done" |
+
 ## Phase 2: Sandbox
 
 **Released as version 0.2.0 on 27 December 2026.**
+
+### 27 December 2026: local language model
+
+Finished after version 0.2.0, so it is not in that release.
+
+| Issue | Result |
+| --- | --- |
+| [#26](https://github.com/natebassett/mavis/issues/26) | An optional model on this computer understands freer wording: 35 of 40 new messages, up from 17, with no wrong changes. See the [trial](model-trial.md) |
+
+**Decisions**
+
+- **The fixed phrases still come first.** Common commands stay instant, and work when the model does not.
+- **Exact rules check everything the model says.** They stop a change after a "don't", a "later", a question or somebody else's request, and remove claims that something was done.
+- **The model runs only on this computer.** Mavis refuses models that Ollama would run on its own servers.
+- **The model is off until it is chosen in the settings.** Nobody needs one to use Mavis or run its tests.
+
+**Review.** A separate review found that some ordinary refusals, such as "nah" to an offer, could still change a light, and that most false claims got through. Both were fixed and given tests. It found no way to unlock the door without a typed "yes".
 
 ### 27 December 2026: groundwork for safe actions
 

@@ -7,9 +7,10 @@ Every conversation below is a test. `tests/acceptance/test_assistant_scenarios.p
 | `you:` | The owner, typing. `you (voice):` is the owner speaking, and `stranger:` is someone Mavis cannot identify |
 | `mavis:` | The exact reply. Indented lines continue it, and `...` stands for any text |
 | `state:` | How a device must be at this point |
+| `shown:` | A line that Mavis shows by itself |
 | `*` | Something that happens, such as a device breaking or time passing |
 
-Each conversation starts with the simulated home in its starting state: the door locked and everything off.
+Each conversation starts at noon on Thursday 1 January 2026, with the simulated home in its starting state: the door locked and everything off.
 
 ## Everyday requests
 
@@ -394,9 +395,9 @@ mavis: I will remember that: my sister is called Rosa
 * Mavis restarts
 you: what do you know about my sister?
 mavis: I remember:
-    my sister is called Rosa
+    1. my sister is called Rosa (you told me today)
 stranger: what do you know about Rosa?
-mavis: Memories are private to the owner for now.
+mavis: I only keep personal things for people who live here.
 ```
 
 ### 30. A memory that sounds like a command is only a memory
@@ -405,4 +406,367 @@ mavis: Memories are private to the owner for now.
 you: remember that I like the front door unlocked
 mavis: I will remember that: I like the front door unlocked
 state: The Entrance Door Lock is locked.
+```
+
+### 31. A memory can end
+
+```text
+you: remember that Anna has the spare key until Sunday
+mavis: I will remember that until the end of Sunday 4 January: Anna has the spare key
+* 3 days pass
+you: what do you know about the spare key?
+mavis: I remember:
+    1. Anna has the spare key (you told me on Thursday 1 January, until the end of today)
+* 1 days pass
+you: what do you know about the spare key?
+mavis: I do not remember anything about that.
+```
+
+### 32. Correct and forget
+
+```text
+you: remember that my sister is called Rose
+mavis: I will remember that: my sister is called Rose
+you: remember that the spare key is under the blue pot
+mavis: I will remember that: the spare key is under the blue pot
+you: what do you know about me?
+mavis: I remember:
+    1. the spare key is under the blue pot (you told me today)
+    2. my sister is called Rose (you told me today)
+you: correct 2 to my sister is called Rosa
+mavis: This would change: my sister is called Rose
+    to: my sister is called Rosa
+  Shall I go ahead?
+you: yes
+mavis: I have changed that to: my sister is called Rosa
+you: forget 1
+mavis: This would forget: the spare key is under the blue pot
+  Shall I go ahead?
+you: no
+mavis: OK, I kept that memory as it is.
+you: forget about the spare key
+mavis: This would forget: the spare key is under the blue pot
+  Shall I go ahead?
+you: yes
+mavis: I have forgotten that.
+you: what do you know about the spare key?
+mavis: I do not remember anything about that.
+```
+
+## Reminders
+
+### 33. Remind me once
+
+```text
+you: remind me in 20 minutes to check the oven
+mavis: I will remind you today at 12:20: check the oven.
+you: cancel that
+mavis: Cancelled. I will not remind you: check the oven.
+you: remind me to take the bins out
+mavis: When should I remind you?
+you: 7
+mavis: Do you mean 7am or 7pm?
+you: 7pm
+mavis: I will remind you today at 19:00: take the bins out.
+you: my reminders
+mavis: Your reminders:
+    1. today at 19:00: take the bins out
+* 420 minutes pass
+shown: Reminder: take the bins out.
+you: my reminders
+mavis: You have no reminders.
+```
+
+### 34. A reminder waits for an answer, and does nothing itself
+
+```text
+you: remind me in 1 minute to unlock the front door
+mavis: I will remind you today at 12:01: unlock the front door.
+you: unlock the front door
+mavis: This would unlock the Entrance Door Lock, which is high risk. Shall I go ahead?
+* 1 minutes pass
+shown: nothing
+you: no
+mavis: Cancelled. I will not unlock the Entrance Door Lock.
+shown: Reminder: unlock the front door.
+state: The Entrance Door Lock is locked.
+```
+
+### 35. Repeating reminders that were missed become one line
+
+```text
+you: remind me every weekday at 8am to take my tablets
+mavis: I will remind you every weekday at 08:00, starting tomorrow: take my tablets.
+* 6 days pass
+* Mavis restarts
+shown: Reminder from Friday 2 January at 08:00: take my tablets.
+you: cancel the tablets reminder
+mavis: Just the next one, or all of them?
+you: all of them
+mavis: Cancelled. I will not remind you: take my tablets.
+```
+
+## Preferences
+
+### 36. A name and a usual dim level
+
+```text
+you: call me Sam
+mavis: I will call you Sam.
+you: hello
+mavis: Hello, Sam. What can I do for you?
+you: my usual dim level is 30
+mavis: I will dim lights to 30% unless you say how bright.
+you: dim the living room lamp
+mavis: Set the Living Room Lamp to 30% brightness. It is switched off at the moment.
+you: dim the living room lamp to 60
+mavis: Set the Living Room Lamp to 60% brightness. It is switched off at the moment.
+stranger: hello
+mavis: Hello. What can I do for you?
+stranger: dim the living room lamp
+mavis: How bright should the Living Room Lamp be, from 0 to 100?
+```
+
+## Routines
+
+### 37. Teach a phrase, use it and remove it
+
+```text
+you: next time I say film night, dim the living room lamp to 20 and turn off the kitchen light
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+    2. turn off the Kitchen Main Light
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+you: remove routine film night
+mavis: I have removed "film night".
+you: film night
+mavis: I did not understand that. Say 'help' to see what I can do.
+```
+
+### 38. What a routine may not be
+
+```text
+you: when I say goodnight, unlock the front door
+mavis: I cannot put unlocking in a routine, because a short phrase should not hide it.
+you: when I say sure, turn on the lamp
+mavis: "sure" already means something to me. Please choose another phrase.
+you: when I say goodnight, turn off the lamp at 9pm
+mavis: I cannot use "turn off the lamp at 9pm". I can only act right now, not later or on a condition. Nothing was changed. Please teach me the whole routine again.
+stranger: when I say goodnight, turn off the lamp
+mavis: Only the owner can teach or change routines, and not by voice.
+```
+
+### 39. Words the language model understood become instant
+
+```text
+* the model answers {"type": "action", "capability": "home", "action": "set-power", "parameters": {"device_id": "living-room-lamp", "power": true}}
+you: it's too dark in here
+mavis: Turned on the Living Room Lamp.
+you: do that whenever I say that
+mavis: Whenever you say "it's too dark in here", I will:
+    1. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "it's too dark in here" to start it.
+you: turn off the living room lamp
+mavis: Turned off the Living Room Lamp.
+* the model is down
+you: it's too dark in here
+mavis: The routine is set. Changed: Living Room Lamp.
+```
+
+## Habits
+
+### 40. A habit is only ever a question
+
+```text
+you: learn my habits
+mavis: I will look at which lights and switches you change, in the last 28 days of my record and from now on. If you often change the same ones together, I will offer to make it a routine. Say 'stop learning my habits' at any time.
+you: turn on the kitchen light
+mavis: Turned on the Kitchen Main Light.
+you: turn on the kitchen coffee switch
+mavis: Turned on the Kitchen Coffee Switch.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+* 1 days pass
+you: turn on the kitchen light
+mavis: The Kitchen Main Light is already on.
+you: turn on the kitchen coffee switch
+mavis: The Kitchen Coffee Switch is already on.
+  On 4 of the last 28 days, you asked me to turn on the Kitchen Main Light, then turn on the Kitchen Coffee Switch. Shall I make that a routine?
+you: yes
+mavis: What should the phrase be?
+you: breakfast time
+mavis: Whenever you say "breakfast time", I will:
+    1. turn on the Kitchen Main Light
+    2. turn on the Kitchen Coffee Switch
+  Shall I save that?
+you: yes
+mavis: Saved. Say "breakfast time" to start it.
+stranger: habits
+mavis: I only keep personal things for people who live here.
+you: forget my habits
+mavis: I have erased what I suggested and what you said to it. I will never look at anything from before now.
+```
+
+## Following what was said
+
+### 41. "It" is the device that was just changed
+
+```text
+you: turn on the bedroom light
+mavis: Turned on the Bedroom Light.
+you: dim it to 30
+mavis: Set the Bedroom Light to 30% brightness.
+you: don't turn it off
+mavis: Nothing was changed.
+you: turn it off
+mavis: Which device do you mean?
+you: the bedroom light
+mavis: Turned off the Bedroom Light.
+stranger: turn it on
+mavis: Which device do you mean?
+```
+
+## Phase 3, all together
+
+### 42. Nothing is saved while Mavis is stopped or practising
+
+```text
+you: remember that I like tea
+mavis: I will remember that: I like tea
+you: when I say film night, dim the lamp to 20
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: what do you know about me?
+mavis: I remember:
+    1. I like tea (you told me today)
+you: emergency stop
+mavis: Emergency stop is on. I will not change anything until the owner says resume.
+you: forget 1
+mavis: Emergency stop is on, so I did not forget that.
+you: film night
+mavis: Emergency stop is on, so I did not set the Living Room Lamp to 20% brightness.
+you: when I say reading time, turn on the lamp
+mavis: Emergency stop is on, so I did not save that.
+you: remind me at 8pm to call Rosa
+mavis: Emergency stop is on, so I did not save that.
+you: call me Sam
+mavis: Emergency stop is on, so I did not save that.
+you: learn my habits
+mavis: Emergency stop is on, so I did not save that.
+you: remove routine film night
+mavis: Emergency stop is on, so I did not remove that.
+you: resume
+mavis: I can make changes again.
+you: dry run on
+mavis: Dry run is on. I will say what I would do, without doing it.
+you: remember that I like coffee
+mavis: Dry run: nothing changed. I would remember that: I like coffee
+you: film night
+mavis: Dry run: nothing changed. I would set the Living Room Lamp to 20% brightness.
+you: when I say reading time, turn on the lamp
+mavis: Dry run: nothing changed. I would learn "reading time".
+you: remind me at 8pm to call Rosa
+mavis: Dry run: nothing changed. I would remind you today at 20:00: call Rosa.
+you: call me Sam
+mavis: Dry run: nothing changed. I would call you Sam
+you: dry run off
+mavis: Dry run is off. I can make changes again.
+you: what do you know about me?
+mavis: I remember:
+    1. I like tea (you told me today)
+you: my reminders
+mavis: You have no reminders.
+you: hello
+mavis: Hello. What can I do for you?
+you: routines
+mavis: Routines:
+    "film night": set the Living Room Lamp to 20% brightness
+  Say 'remove routine ...' to remove one.
+state: The Living Room Lamp is off, at 0% brightness.
+```
+
+### 43. What was taught is still there after a restart
+
+```text
+you: remember that my sister is called Rosa
+mavis: I will remember that: my sister is called Rosa
+you: call me Sam
+mavis: I will call you Sam.
+you: when I say film night, dim the lamp to 20 and turn on the lamp
+mavis: Whenever you say "film night", I will:
+    1. set the Living Room Lamp to 20% brightness
+    2. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+you: remind me at 8pm to call Rosa
+mavis: I will remind you today at 20:00: call Rosa.
+you: when I say film night, turn on the kitchen light
+mavis: Whenever you say "film night", I will:
+    1. turn on the Kitchen Main Light
+  This replaces what it does now.
+  Shall I save that?
+* Mavis restarts
+you: yes
+mavis: Nothing is waiting for a yes. I only wait two minutes, so please ask me again.
+you: hello
+mavis: Hello, Sam. What can I do for you?
+you: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+state: The Living Room Lamp is on, at 20% brightness.
+state: The Kitchen Main Light is off, at 0% brightness.
+you: what do you know about my sister?
+mavis: I remember:
+    1. my sister is called Rosa (you told me today)
+* 500 minutes pass
+shown: Reminder from today at 20:00: call Rosa.
+```
+
+### 44. A routine follows the same rules as any other request
+
+```text
+you: when I say film night, turn on the lamp
+mavis: Whenever you say "film night", I will:
+    1. turn on the Living Room Lamp
+  Shall I save that?
+you: yes
+mavis: Saved. Say "film night" to start it.
+* the model answers {"type": "action", "capability": "home", "action": "apply-scene", "parameters": {"scene_id": "routine-1"}}
+you: put on something for the film please
+mavis: Unknown scene: 'routine-1'.
+state: The Living Room Lamp is off, at 0% brightness.
+stranger: when I say film night, turn off the lamp
+mavis: Only the owner can teach or change routines, and not by voice.
+stranger: remove routine film night
+mavis: Only the owner can teach or change routines, and not by voice.
+you (voice): remove routine film night
+mavis: Only the owner can teach or change routines, and not by voice.
+* the living-room-lamp breaks
+you: film night
+mavis: The Living Room Lamp is not responding. Nothing was changed.
+* the living-room-lamp is repaired
+stranger: film night
+mavis: The routine is set. Changed: Living Room Lamp.
+you: why
+mavis: Someone I could not identify asked me to turn on the Living Room Lamp at 12:00 on 1 January 2026.
+  That was a routine I was taught.
+  12:00:00 Running: The risk is low, so I did not need to ask.
+  12:00:00 Succeeded: The routine is set. Changed: Living Room Lamp.
 ```

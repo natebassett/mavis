@@ -9,6 +9,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Any, Protocol
 
+from mavis.capabilities import Source
 from mavis.validation import freeze_mapping, normalise_identifier, normalise_name, set_fields
 
 
@@ -28,13 +29,19 @@ class InvalidModelOutputError(ModelError, ValueError):
 class Prompt:
     """One message to answer.
 
-    ``earlier`` holds the messages that led to a question Mavis asked and is still waiting on.
+    ``question`` is one that Mavis asked and is still waiting on, and ``earlier`` holds the
+    messages that led to it.
     ``memories`` holds only what the person asking is allowed to know.
+    ``it`` is the ID of the one device this person just changed, if there is one.
+    ``dim_to`` is their usual dim level. Only Mavis's own rules use it.
     """
 
     message: str
     earlier: tuple[str, ...] = ()
     memories: tuple[str, ...] = ()
+    question: str = ""
+    it: str = ""
+    dim_to: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,11 +67,13 @@ class Clarification:
 
 @dataclass(frozen=True, slots=True)
 class ActionProposal:
-    """An action a model suggests. It is checked like any other request and may be refused."""
+    """An action to take. It is checked like any other request and may be refused."""
 
     capability: str
     action: str
     parameters: Mapping[str, Any] = field(default_factory=dict)
+    # Counted as the model's unless Mavis's own rules say otherwise, because it has fewer rights.
+    source: Source = Source.MODEL
 
     def __post_init__(self) -> None:
         error = InvalidModelOutputError
@@ -82,7 +91,7 @@ Output = Reply | Clarification | ActionProposal
 
 
 class ModelProvider(Protocol):
-    """Anything that can answer a prompt: fixed phrases now, a local model later."""
+    """Anything that can answer a prompt, such as the fixed phrases or a local model."""
 
     name: str
 
@@ -92,6 +101,10 @@ class ModelProvider(Protocol):
         Raises:
             ModelError: The model is unavailable or gave an unusable answer.
         """
+        ...
+
+    def problem(self) -> str | None:
+        """Say why it cannot answer at the moment, or return None if it can."""
         ...
 
 
@@ -122,7 +135,8 @@ def parse_output(raw: str | Mapping[str, Any]) -> Output:
     output_type = _OUTPUT_TYPES.get(kind) if isinstance(kind, str) else None
     if output_type is None:
         raise InvalidModelOutputError("The model's answer has an unknown type.")
-    if set(values) != {item.name for item in fields(output_type)}:
+    # A model cannot say where its answer came from.
+    if set(values) != {item.name for item in fields(output_type)} - {"source"}:
         raise InvalidModelOutputError(f"The model's {kind} answer has missing or extra fields.")
     return output_type(**values)
 

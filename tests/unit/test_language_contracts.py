@@ -50,6 +50,8 @@ def test_the_three_kinds_of_answer_are_told_apart(raw, output):
         '{"type": "reply", "text": 5}',
         '{"type": "reply", "text": "Hi", "action": "set-power"}',
         '{"type": "action", "capability": "home", "action": "set-power"}',
+        '{"type": "action", "capability": "home", "action": "apply-scene", "parameters": {},'
+        ' "source": "phrase"}',
         '{"type": "action", "capability": "home", "action": "a b", "parameters": {}}',
         '{"type": "action", "capability": "home", "action": "set-power", "parameters": []}',
     ],

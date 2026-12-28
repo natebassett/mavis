@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any
 
 from mavis.actions.contracts import Action, Stage
-from mavis.capabilities import Requester
+from mavis.capabilities import Requester, Source
 from mavis.database import Database
+
+# Exact phrases need no explanation, and older records do not say.
+_HOW_IT_WAS_CHOSEN = {
+    Source.MODEL: "The language model worked that out from what was said.",
+    Source.ROUTINE: "That was a routine I was taught.",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +30,7 @@ class AuditEvent:
     message: str
     by: Requester
     steps: tuple[dict[str, Any], ...]
+    source: Source
 
 
 class AuditTrail:
@@ -51,7 +58,7 @@ class AuditTrail:
         with self._database.connect() as connection:
             connection.execute(
                 "INSERT INTO action_events (request_id, at, stage, summary, message, steps, "
-                "member_id, method, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "member_id, method, confidence, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     action.request.request_id,
                     action.at.isoformat(),
@@ -63,6 +70,7 @@ class AuditTrail:
                     by.member_id,
                     by.method,
                     by.confidence,
+                    action.request.source,
                 ),
             )
 
@@ -77,6 +85,17 @@ class AuditTrail:
             "ORDER BY id DESC LIMIT ?",
             limit,
         )
+
+    def done_by(self, member_id: str, source: Source, after: datetime) -> tuple[AuditEvent, ...]:
+        """Return what one person asked for that then succeeded, oldest first."""
+        events = self._select(
+            "WHERE stage = ? AND member_id = ? AND source = ? AND at > ? ORDER BY id",
+            Stage.SUCCEEDED,
+            member_id,
+            source,
+            after.astimezone(UTC).isoformat(),
+        )
+        return tuple(event for event in events if event.by.known_member_id == member_id)
 
     def explain(self, request_id: str, reader: Requester | None = None) -> str | None:
         """Tell the story of one request in plain English, or return None if there is none.
@@ -93,6 +112,8 @@ class AuditTrail:
             f"{who[0].upper()}{who[1:]} asked me to {first.summary} "
             f"at {asked:%H:%M} on {asked.day} {asked:%B %Y}."
         ]
+        if how := _HOW_IT_WAS_CHOSEN.get(first.source):
+            lines.append(how)
         for before, event in pairwise(events):
             if event.message == before.message:
                 continue
@@ -101,9 +122,9 @@ class AuditTrail:
             lines.append(f"{event.at.astimezone():%H:%M:%S} {stage}{by}: {event.message}")
         return "\n".join(lines)
 
-    def _select(self, condition: str, parameter: str | int) -> tuple[AuditEvent, ...]:
+    def _select(self, condition: str, *parameters: str | int) -> tuple[AuditEvent, ...]:
         with self._database.connect() as connection:
-            rows = connection.execute(f"SELECT * FROM action_events {condition}", (parameter,))
+            rows = connection.execute(f"SELECT * FROM action_events {condition}", parameters)
             return tuple(
                 AuditEvent(
                     row["request_id"],
@@ -113,6 +134,7 @@ class AuditTrail:
                     row["message"],
                     Requester(row["member_id"], row["method"], row["confidence"]),
                     tuple(json.loads(row["steps"])),
+                    Source(row["source"] or Source.UNKNOWN),
                 )
                 for row in rows
             )

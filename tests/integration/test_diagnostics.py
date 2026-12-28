@@ -17,6 +17,7 @@ class Parts:
     """Diagnostics and the parts it checks."""
 
     def __init__(self, folder):
+        folder.mkdir(exist_ok=True)
         self.settings = Settings("INFO", folder / "mavis.log", folder / "mavis.sqlite3")
         self.settings.log_path.touch()
         home = HomeSimulator.with_default_fixture()
@@ -24,7 +25,12 @@ class Parts:
         self.registry = CapabilityRegistry([HomeCapability(home)])
         self.actions = ActionService(self.registry, SafetyPolicy(home.home), AuditTrail(database))
         self.diagnostics = Diagnostics(
-            self.settings, database, self.registry, self.actions, ScriptedProvider([])
+            self.settings,
+            database,
+            self.registry,
+            self.actions,
+            ScriptedProvider([]),
+            reminders_work=lambda: True,
         )
 
     def report(self):
@@ -75,3 +81,10 @@ def test_limits_and_waiting_actions_are_shown(parts):
         "  Changes: blocked by an emergency stop",
         "  Waiting for approval: 0",
     ]
+
+
+def test_data_in_a_synced_folder_is_a_problem(tmp_path):
+    report = Parts(tmp_path / "OneDrive").report()
+
+    assert report[0] == "Problems with: Privacy."
+    assert any("OneDrive may copy the database to the internet" in line for line in report)

@@ -45,6 +45,9 @@ class SometimesScripted:
         provider = self.phrases if line is None else ScriptedProvider([line])
         return provider.respond(prompt)
 
+    def problem(self):
+        return None
+
 
 class Stage:
     """A home, a clock and an assistant that follow the lines of one conversation."""
@@ -67,6 +70,7 @@ class Stage:
             provider=self.model,
             clock=self.clock,
             new_id=self.ids,
+            zone=UTC,
             model_timeout_seconds=0.5,
         )
 
@@ -82,15 +86,24 @@ class Stage:
                 replies.append(self.mavis.process(text, SPEAKERS[kind]))
             elif kind == "mavis":
                 assert_matches(replies[-1], text.replace("\n  ", "\n"))
+            elif kind == "shown":
+                assert self.shown() == ([] if text == "nothing" else [text])
             elif kind == "state":
                 assert text in self.device_states()
             else:
                 raise ValueError(f"Unknown line in {DOCUMENT.name}: {line}")
         return replies
 
+    def shown(self) -> list[str]:
+        """Return what the owner would see appear now, as if it had been printed."""
+        due = self.mavis.announcements(SPEAKERS["you"])
+        for _, _, confirm in due:
+            confirm()
+        return [text for _, text, _ in due]
+
     def make_happen(self, event: str) -> None:
-        if match := re.fullmatch(r"(\d+) minutes pass", event):
-            self.clock.advance(minutes=int(match[1]))
+        if match := re.fullmatch(r"(\d+) (minutes|days) pass", event):
+            self.clock.advance(**{match[2]: int(match[1])})
         elif match := re.fullmatch(r"the (\S+) breaks", event):
             self.home.break_device(match[1])
         elif match := re.fullmatch(r"the (\S+) is repaired", event):

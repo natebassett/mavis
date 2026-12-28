@@ -66,12 +66,12 @@ class SafetyPolicy:
             return Decision(Verdict.REFUSE, decision.risk, reason)
         return Decision(Verdict.ALLOW, decision.risk, "The answer was yes.")
 
-    def may_use_memories(self, requester: Requester) -> bool:
-        """Whether this person may read or add memories.
+    def may_keep_personal_data(self, requester: Requester) -> bool:
+        """Whether this person may have memories, reminders and other things of their own.
 
-        Memories do not yet say whose they are, so only the owner may.
+        Each person only ever reaches what is theirs, so this does not open anyone else's.
         """
-        return self._home.role_of(requester) is HouseholdRole.OWNER
+        return self._home.role_of(requester) is not HouseholdRole.GUEST
 
     def may_see_records(self, requester: Requester) -> bool:
         """Whether this person may ask what Mavis has done, which can show who was home."""
@@ -81,3 +81,7 @@ class SafetyPolicy:
         """Whether this person may end an emergency stop or a dry run."""
         is_owner = self._home.role_of(requester) is HouseholdRole.OWNER
         return is_owner and requester.method is not IdentificationMethod.VOICE
+
+    def may_teach(self, requester: Requester) -> bool:
+        """Whether this person may teach or remove routines, which work for everyone here."""
+        return self.may_lift_limits(requester)

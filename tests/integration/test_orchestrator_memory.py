@@ -46,7 +46,7 @@ def test_a_memory_is_saved_as_typed_and_found_again(say, message):
     assert say(message) == "I will remember that: my sister is called Rosa"
 
     for question in ("what do you know about my sister?", "do you remember Rosa", "recall sister"):
-        assert say(question) == "I remember:\n  my sister is called Rosa"
+        assert say(question) == "I remember:\n  1. my sister is called Rosa (you told me today)"
 
 
 def test_memories_last_after_a_restart(say, settings):
@@ -68,7 +68,7 @@ def test_asking_about_me_lists_what_is_known(say):
     ("message", "reply"),
     [
         ("remember", "What should I remember?"),
-        ("remember to buy milk", "I cannot remind you"),
+        ("also remember to buy milk", "I can remind you if you say when"),
         ("remember when we met?", "I do not remember anything"),
         ("what do you know about cars", "I do not remember anything"),
         ("don't remember this", "I did not understand that."),
@@ -99,4 +99,4 @@ def test_the_same_fact_is_kept_once(say):
 def test_strangers_cannot_use_memories(say, message):
     say("remember that tea is in the cupboard")
 
-    assert say(message, Requester()) == "Memories are private to the owner for now."
+    assert say(message, Requester()) == "I only keep personal things for people who live here."

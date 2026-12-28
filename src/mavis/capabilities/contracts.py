@@ -43,6 +43,18 @@ class CapabilityStatus(StrEnum):
     UNSUPPORTED = "unsupported"
 
 
+class Source(StrEnum):
+    """What chose an action. Mavis's own code sets it, never the text of a model's answer."""
+
+    # Words that Mavis understands exactly.
+    PHRASE = "phrase"
+    # A phrase that the owner taught.
+    ROUTINE = "routine"
+    MODEL = "model"
+    # Records from before version 0.3.0 do not say.
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True, slots=True)
 class CapabilityConfiguration:
     """Validated, immutable configuration for one registered capability."""
@@ -67,10 +79,13 @@ class CapabilityRequest:
     request_id: str = field(default_factory=random_id)
     requested_at: datetime = field(default_factory=system_clock)
     requester: Requester = field(default_factory=Requester)
+    source: Source = Source.UNKNOWN
 
     def __post_init__(self) -> None:
         if not isinstance(self.requester, Requester):
             raise InvalidCapabilityRequestError("requester must be a Requester.")
+        if not isinstance(self.source, Source):
+            raise InvalidCapabilityRequestError("source must be a Source.")
         set_fields(
             self,
             capability=_identifier(self.capability, "capability"),

@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from mavis.capabilities import Source
 from mavis.home.fixtures import create_default_fixture
 from mavis.home.models import Device, DeviceAction, DeviceType, Home, Room
 from mavis.home.rules import DeviceCommand
@@ -100,7 +101,7 @@ def test_commands(
 ) -> None:
     key = "scene_id" if action == "apply-scene" else "device_id"
     assert provider.respond(Prompt(phrase)) == ActionProposal(
-        "home", action, {key: target, **settings}
+        "home", action, {key: target, **settings}, Source.PHRASE
     )
 
 
@@ -230,7 +231,7 @@ def test_follow_up(
     settings: dict[str, bool | int],
 ) -> None:
     assert provider.respond(Prompt(answer, earlier=earlier)) == ActionProposal(
-        "home", action, {"device_id": device, **settings}
+        "home", action, {"device_id": device, **settings}, Source.PHRASE
     )
 
 
@@ -264,10 +265,11 @@ def test_configured_vocabulary() -> None:
     command = DeviceCommand(device.device_id, power, {"power": True})
     scene = Scene("work-session", "Focus Session", (command,))
     provider = PhraseProvider(Home("annex", "Annex", (room,), devices=(device,)), (scene,))
-    proposal = ActionProposal("home", "set-power", {"device_id": device.device_id, "power": True})
+    turn_on = {"device_id": device.device_id, "power": True}
+    proposal = ActionProposal("home", "set-power", turn_on, Source.PHRASE)
     for target in ("task fixture", "Drafting Sconce", "the lamp in the writing studio"):
         assert provider.respond(Prompt(f"turn on {target}")) == proposal
-    proposal = ActionProposal("home", "apply-scene", {"scene_id": scene.scene_id})
+    proposal = ActionProposal("home", "apply-scene", {"scene_id": scene.scene_id}, Source.PHRASE)
     assert all(provider.respond(Prompt(s)) == proposal for s in ("Focus Session", "work-session"))
     assert isinstance(provider.respond(Prompt("turn on the bedroom light")), Reply)
     assert provider.respond(Prompt("bedtime")) is None
@@ -288,7 +290,8 @@ def test_shuffled_phrases(provider: PhraseProvider) -> None:
     rng = random.Random(0)
     unsafe = (
         "don't|do not|never|dont|no need to|if|when|whenever|unless|until|after|before|later|"
-        "tonight|tomorrow|every|next time|at 9pm|in 10 minutes|for 5 minutes|monday"
+        "tonight|tomorrow|every|next time|at 9pm|at ten|at half past nine|"
+        "in 10 minutes|for 5 minutes|monday"
     ).split("|")
     words = (
         "turn dim unlock switch please the on off bedtime door light lamp bedroom kitchen now to "
@@ -301,3 +304,44 @@ def test_shuffled_phrases(provider: PhraseProvider) -> None:
         result = provider.respond(Prompt(phrase))
         if any(word in unsafe for word in sample):
             assert not isinstance(result, ActionProposal) or result.action == "read-state", phrase
+
+
+@pytest.mark.parametrize(
+    ("message", "earlier", "it", "brightness"),
+    [
+        ("dim the lamp", (), "", 30),
+        ("dim the bedroom light", (), "", 30),
+        ("dim it", (), LAMP, 30),
+        ("dim the lamp to 60", (), "", 60),
+        ("living room lamp", ("dim",), "", 30),
+        ("living room lamp", ("dim the light",), "", 30),
+    ],
+)
+def test_dim_without_a_number_uses_the_usual_level(
+    provider: PhraseProvider, message: str, earlier: tuple[str, ...], it: str, brightness: int
+) -> None:
+    result = provider.respond(Prompt(message, earlier, it=it, dim_to=30))
+
+    assert isinstance(result, ActionProposal)
+    assert (result.parameters["brightness"], result.source) == (brightness, Source.PHRASE)
+
+
+@pytest.mark.parametrize("message", ["brighten the lamp", "turn up the lamp", "turn the lamp down"])
+def test_only_dim_uses_the_usual_level(provider: PhraseProvider, message: str) -> None:
+    result = provider.respond(Prompt(message, dim_to=30))
+
+    assert result == Clarification(HOW_BRIGHT.format("Living Room Lamp"))
+
+
+def test_a_question_about_dimming_does_not_dim(provider: PhraseProvider) -> None:
+    assert isinstance(provider.respond(Prompt("dim the lamp?", dim_to=30)), Reply)
+
+
+@pytest.mark.parametrize("message", ["kitchen", "the one in the bedroom", "lamp 2", "20", ""])
+def test_devices_rooms_and_numbers_alone_could_answer_a_question(provider, message):
+    assert provider.is_answer(message)
+
+
+@pytest.mark.parametrize("message", ["kitchen party", "film night", "turn on the lamp"])
+def test_other_messages_could_not(provider, message):
+    assert not provider.is_answer(message)
