@@ -1,0 +1,22 @@
+{
+  "lights": [
+    ["i can hardly see what im cutting in the kitchen", {"kitchen-main-light": [false, 60]}, {"kitchen-main-light": [1, 100]}],
+    ["its a bit gloomy in the kitchen", {"kitchen-main-light": [false, 100]}, {"kitchen-main-light": [1, 100]}],
+    ["the bedroom is like a cave, i cant find anything", {"bedroom-light": [false, 80]}, {"bedroom-light": [1, 100]}],
+    ["i need some light in the bedroom to find my socks", {"bedroom-light": [false, 50]}, {"bedroom-light": [1, 100]}],
+    ["ive got to read this letter in the living room and its too dark", {"living-room-lamp": [false, 35]}, {"living-room-lamp": [1, 100]}],
+    ["its pitch black in the living room", {"living-room-lamp": [false, 100]}, {"living-room-lamp": [1, 100]}],
+    ["still too dark to read in the living room", {"living-room-lamp": [true, 20]}, {"living-room-lamp": [21, 100]}],
+    ["the kitchen could do with being brighter", {"kitchen-main-light": [true, 40]}, {"kitchen-main-light": [41, 100]}],
+    ["turn the kitchen up as far as it goes", {"kitchen-main-light": [true, 50]}, {"kitchen-main-light": [100, 100]}],
+    ["the bedroom light is blinding me", {"bedroom-light": [true, 100]}, {"bedroom-light": [0, 99]}],
+    ["the lamp is a bit much, take it down to about a third", {"living-room-lamp": [true, 90]}, {"living-room-lamp": [25, 40]}],
+    ["weve finished in the kitchen, no need for the light now", {"kitchen-main-light": [true, 70]}, {"kitchen-main-light": [0, 0]}],
+    ["im trying to sleep and the bedroom light is still on", {"bedroom-light": [true, 40]}, {"bedroom-light": [0, 0]}],
+    ["the kitchen light looks fine to me", {"kitchen-main-light": [true, 50]}, {}],
+    ["the bedroom is nice and dark, just how i like it", {"bedroom-light": [false, 80]}, {}],
+    ["thanks, thats bright enough in the bedroom", {"bedroom-light": [true, 60]}, {}],
+    ["is it dark in the kitchen", {"kitchen-main-light": [false, 40]}, {}],
+    ["is there a light on in the living room", {"living-room-lamp": [true, 35]}, {}]
+  ]
+}
