@@ -583,7 +583,7 @@ message -> phrases ------------------------> answer        (at once)
 
 To use another kind of model, write one class with a `name`, `respond` and `problem`, and choose it in `app.py`.
 
-**Is the model good enough?** `uv run python trials/score.py qwen3.5:4b` asks for the meaning of two sets of messages, and reports how many were right, the speed, the memory used and every wrong action. `practice.json` was used to improve Mavis, so only `unseen.json` is a fair score. It is a measurement, so it is not one of the automatic checks. The results are in the [language model trial](model-trial.md).
+**Is the model good enough?** `uv run python trials/score.py qwen3.5:4b` asks for the meaning of three sets of messages, and reports how many were right, the speed, the memory used and every wrong action. `practice.json` was used to improve Mavis, so only `unseen.json` is a fair score. `lights.json` starts with some lights already on or off, and scores how bright they are afterwards. It is a measurement, so it is not one of the automatic checks. The results are in the [language model trial](model-trial.md).
 
 ## 10. Tests
 

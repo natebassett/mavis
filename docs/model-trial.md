@@ -25,6 +25,23 @@ Laptop: RTX 3050 Ti with 4 GB of memory, 16 GB of main memory, Windows 11, Ollam
 - It twice asked a question it did not need to.
 - "Check if there's any movement" was refused, because Mavis's own rules took "if" for a condition. The rule was corrected after this score, and so was one promise that slipped past the honesty check. The score was not measured again, because these messages are no longer new to Mavis.
 
+## Second trial: before releasing 0.3.0
+
+Measured on 28 December 2026 with the 4B model.
+
+**Phase 3 did not make it worse.** The same 40 messages gave 36 right, up from 35, and no wrong changes. The one that improved is the question about movement above.
+
+**Telling it which lights are on did not help** ([#41](https://github.com/natebassett/mavis/issues/41)). The idea was to fix a light being set to 100% while it stays off. `trials/lights.json` has 18 new messages, each with some lights already on or off, and scores how bright the room is afterwards.
+
+| | Not told | Told |
+| --- | --- | --- |
+| Right | **14 of 18** | 13 of 18 |
+| Light was off and was needed | 2 of 6 | 1 of 6 |
+| Everything else | 12 of 12 | 12 of 12 |
+| Changes that left the room dark | 3 | 4 |
+
+The model still chose a brightness for a light it had just been told was off. So this was left out, and Mavis keeps saying when a light is still off. Real lights turn on when they are given a brightness, so the better fix is an exact rule in the home itself, in Phase 4.
+
 ## What it cannot do
 
 - **40 messages is a small test.** No wrong changes here does not mean there never will be. On a practice message, it once dimmed a light to 1% instead of turning it off.
@@ -53,5 +70,5 @@ Then set `LANGUAGE_MODEL=qwen3.5-text:4b` in `.env`. `num_gpu 99` puts the whole
 ## For later phases
 
 - **4B is the smallest size worth using.** A computer with a larger graphics card should try a larger model, which may need fewer rules.
-- **Write new messages for the next trial.** Move `unseen.json` into `practice.json` first, because it has now been used.
+- **Write new messages for the next trial.** Move `unseen.json` and `lights.json` into `practice.json` first, because they have now been used.
 - **Change the instructions or the rules, then measure.** An attempt to make answers shorter and faster looked harmless, but caused three wrong changes on the practice messages.
