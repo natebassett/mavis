@@ -130,7 +130,7 @@ Piece 5 comes early because habits need a few weeks of records to learn from.
 ### The language model
 
 - **It stays optional.** No required piece of this phase uses it.
-- **It is told which lights are on,** but nothing about locks, sensors or switches.
+- **It is not told what is on or off.** Telling it about the lights was planned, but a [test](model-trial.md#second-trial-before-releasing-030) showed no better choices, so it was left out.
 
 ### Documents
 
