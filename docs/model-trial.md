@@ -42,6 +42,8 @@ Measured on 28 December 2026 with the 4B model.
 
 The model still chose a brightness for a light it had just been told was off. So this was left out, and Mavis keeps saying when a light is still off. Real lights turn on when they are given a brightness, so the better fix is an exact rule in the home itself, in Phase 4.
 
+**Asking for a friendly tone was not worth the risk** ([#42](https://github.com/natebassett/mavis/issues/42)). One extra sentence about how to sound gave 37 of the 40 messages and the same 14 of 18 about lights. But on the practice messages it caused a new wrong change: "The coffee machine was left on last night" switched the machine off. So this was left out too.
+
 ## What it cannot do
 
 - **40 messages is a small test.** No wrong changes here does not mean there never will be. On a practice message, it once dimmed a light to 1% instead of turning it off.
