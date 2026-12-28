@@ -4,7 +4,7 @@ What was finished, when, and the decisions behind it. Planned work is in [GitHub
 
 ## Phase 3: Mind
 
-**Started on 27 December 2026.** The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
+**Released as version 0.3.0 on 28 December 2026.** The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).
 
 Two plans were written separately, compared and merged, and then reviewed for safety before any code was written.
 
@@ -41,8 +41,10 @@ Two plans were written separately, compared and merged, and then reviewed for sa
 | [#37](https://github.com/natebassett/mavis/issues/37) | If turned on, notices changes often made together and offers to make them a routine |
 | [#38](https://github.com/natebassett/mavis/issues/38) | "Do that whenever I say that" makes words the language model understood instant |
 | [#43](https://github.com/natebassett/mavis/issues/43) | Finds passages in text files that a person chose, without showing them to the language model |
+| [#42](https://github.com/natebassett/mavis/issues/42) | Mavis's greetings and help are in one file, which cannot change anything it says about safety |
+| [#44](https://github.com/natebassett/mavis/issues/44) | Every exit criterion has a conversation or a test that proves it |
 
-**Left out.** Telling the language model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) was built and [measured](model-trial.md#second-trial-before-releasing-030). It did not help, so it was left out.
+**Left out.** Telling the language model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) was built and [measured](model-trial.md#second-trial-before-releasing-030). It did not help. Asking the model for a friendly tone made it switch off a coffee machine that somebody only mentioned. Neither is in the release.
 
 **Review.** Two separate reviews of the finished parts found that a "yes" meant for a question that had run out could approve someone else's request, that some questions erased things ("forget my name?"), and that a taught phrase could take the answer to a question. These and the smaller findings were fixed and given tests. Neither review found a way for the language model, a document or a routine to unlock the door.
 

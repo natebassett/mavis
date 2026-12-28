@@ -104,7 +104,7 @@ For the optional pilot, record model/runtime versions, hardware, memory use, fir
 
 ### Next steps
 
-Phase 2 is complete. Version 0.2.0 has everything it requires. The optional [trial of a small local model](model-trial.md) was finished afterwards. Phase 3 is [planned](phase-3-plan.md) and comes next.
+Phase 2 is complete. Version 0.2.0 has everything it requires. The optional [trial of a small local model](model-trial.md) was finished afterwards.
 
 ### Exit criteria
 
@@ -138,7 +138,7 @@ The [Phase 3 plan](phase-3-plan.md) explains the decisions behind this scope.
 - [x] Add reminders, once or repeating, that only ever say something.
 - [x] Add a short, typed list of preferences.
 - [x] Give the user visibility and control over stored personal information.
-- [ ] Optionally, define MAVIS's manner as version-controlled configuration.
+- [x] Optionally, define MAVIS's manner as version-controlled configuration.
 - [x] Optionally, search local documents without giving their text to the model.
 
 ### Planned delivery streams
@@ -162,11 +162,13 @@ Each stream is one issue with its own tests and documentation, and is merged bef
 | 13 | Remind me again and again ([#39](https://github.com/natebassett/mavis/issues/39)) | Daily, weekday and weekly reminders. | 10 | Should | Complete |
 | 14 | Preferences that change what Mavis does ([#40](https://github.com/natebassett/mavis/issues/40)) | A fixed list of settings, changed by typing. | 2, 3 | Should | Complete |
 | 15 | Tell the model which lights are on ([#41](https://github.com/natebassett/mavis/issues/41)) | Measured, and [did not help](model-trial.md#second-trial-before-releasing-030). An exact rule in Phase 4 replaces it. | - | Should | Left out |
-| 16 | Keep Mavis's manner in one file ([#42](https://github.com/natebassett/mavis/issues/42)) | Greetings and tone in one version-controlled file. | - | Could | Planned |
+| 16 | Keep Mavis's manner in one file ([#42](https://github.com/natebassett/mavis/issues/42)) | Greetings and help in one version-controlled file. | - | Could | Complete |
 | 17 | Search my own documents ([#43](https://github.com/natebassett/mavis/issues/43)) | Finds passages in chosen text files. | 2, 3 | Could | Complete |
-| 18 | Prove Phase 3 and release 0.3.0 ([#44](https://github.com/natebassett/mavis/issues/44)) | Conversations that prove every exit criterion. | Every Must | Must | Planned |
+| 18 | Prove Phase 3 and release 0.3.0 ([#44](https://github.com/natebassett/mavis/issues/44)) | Conversations that prove every exit criterion. | Every Must | Must | Complete |
 
 ### Exit criteria
+
+All met on 28 December 2026. The [progress log](progress-log.md#what-proves-it) says what proves each one.
 
 - A 0.2.0 database is upgraded without loss, and a failed upgrade changes nothing.
 - A user can inspect, correct, and remove stored information, including taught rules and noticed habits. Forgotten text is gone from every file MAVIS keeps.
