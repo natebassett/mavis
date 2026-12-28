@@ -2,6 +2,25 @@
 
 What was finished, when, and the decisions behind it. Planned work is in [GitHub issues](https://github.com/natebassett/mavis/issues).
 
+## Phase 4: Interfaces
+
+**Planned on 28 December 2026. Building has not started.** The [plan](phase-4-plan.md) has the order and every decision; the issues are [#45](https://github.com/natebassett/mavis/issues/45) to [#58](https://github.com/natebassett/mavis/issues/58).
+
+Two plans were written separately, compared and merged. The result was then reviewed for safety against the code.
+
+**What the planning found**
+
+Two things matter today, and are part of [#47](https://github.com/natebassett/mavis/issues/47):
+
+- **A typed "stop" waits while the language model is thinking,** because the console reads and answers in turn.
+- **Closing Mavis ends an emergency stop,** although only the owner should be able to end it.
+
+The others would matter once there is a voice. Today one person types, and Mavis finishes each message before it reads the next.
+
+- **A stop could arrive just too late,** between the check and the step it should have prevented.
+- **A private memory could be spoken aloud,** because the language model is given memories to answer questions about the home.
+- **A question could be read out to the wrong person,** because it is repeated after an unrelated reply.
+
 ## Phase 3: Mind
 
 **Released as version 0.3.0 on 28 December 2026.** The [plan](phase-3-plan.md) has the order and every decision; the issues are [#27](https://github.com/natebassett/mavis/issues/27) to [#44](https://github.com/natebassett/mavis/issues/44).

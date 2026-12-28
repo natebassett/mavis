@@ -183,25 +183,52 @@ All met on 28 December 2026. The [progress log](progress-log.md#what-proves-it) 
 
 ## Phase 4 — MAVIS Interfaces
 
-**Goal:** prepare MAVIS to interact with a person and a home while retaining fully simulated development paths.
+**Goal:** let a person speak to MAVIS as well as type, and prepare it for a real home, while everything can still be proved in simulation.
+
+The [Phase 4 plan](phase-4-plan.md) explains the decisions behind this scope.
 
 ### Scope
 
-- [ ] Define adapters for text, voice input, speech output, displays, and notifications.
-- [ ] Model listening, muted, deafened, and manual-override states.
-- [ ] Extend the existing household model for interface identity and permission requirements rather than redefine rooms and devices.
-- [ ] Build Home Assistant/Matter integration boundaries and simulated implementations.
-- [ ] Add optional internet-search/page-reading interfaces, query privacy rules, and explicit offline/unavailable results, without a cloud-inference dependency.
-- [ ] Give MAVIS its own voice, using local speech software. It should not sound clearly male or female; check this with several listeners. Save its settings so the voice stays the same on new hardware, and do not copy a real person's voice.
-- [ ] Recognise who is speaking from voiceprints, with a confidence level. Treat an uncertain match as a guest. Phase 3 records whose each memory is, so one person's are not shared with another.
+- [ ] Share one conversation, one open question and one set of safety rules between text, voice, reminders and notifications.
+- [ ] Extend the household model with the interfaces in it: their room, what they can do, and whether they are private.
+- [ ] Model listening, muted and deafened, and a manual override that leaves one device alone.
+- [ ] Test voice flows with a scripted microphone, listener and speaker.
+- [ ] Recognise who is speaking from voiceprints. Treat an uncertain match as a guest.
 - [ ] Protect voiceprints as sensitive data: made only with the person's permission, kept locally, and easy to delete.
-- [ ] Test wake and voice flows with synthetic events and recorded fixtures only where consented.
+- [ ] Build the boundary for a real home, which can be slow, out of reach or changed by someone else, with a simulated version of it.
+- [ ] Optionally, connect a real microphone and local speech software, chosen by a trial.
+- [ ] Optionally, give MAVIS its own voice. It should not sound clearly male or female; check this with several listeners. Save its settings so the voice stays the same on new hardware, and do not copy a real person's voice.
+- [ ] Optionally, translate commands and states for Home Assistant, tested without one.
+
+### Planned delivery streams
+
+| Order | Stream | Outcome | Needs | Priority | Status |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | One conversation that every interface shares ([#45](https://github.com/natebassett/mavis/issues/45)) | The keyboard, a voice and the reminder clock share one conversation and one set of rules. | - | Must | Planned |
+| 2 | Know which interface is speaking, and keep private replies private ([#46](https://github.com/natebassett/mavis/issues/46)) | Private replies reach only a private screen. | 1 | Must | Planned |
+| 3 | Mute, deafen, and a stop that never waits ([#47](https://github.com/natebassett/mavis/issues/47)) | Mavis can be made not to speak or not to listen, and a stop works at once. | 1, 2 | Must | Planned |
+| 4 | Leave a device alone ([#48](https://github.com/natebassett/mavis/issues/48)) | Mavis keeps its hands off one device. | 3 | Must | Planned |
+| 5 | Talk to Mavis, with a scripted voice ([#49](https://github.com/natebassett/mavis/issues/49)) | A whole spoken conversation, without a microphone. | 2, 3 | Must | Planned |
+| 6 | A home that can be slow, missing or changed by someone else ([#50](https://github.com/natebassett/mavis/issues/50)) | Mavis never says "done" when it does not know. | 3, 4 | Must | Planned |
+| 7 | Recognise who is speaking, with their permission ([#51](https://github.com/natebassett/mavis/issues/51)) | Personal replies, by consent, and a voice that can be forgotten. | 2, 5 | Must | Planned |
+| 8 | Pop-up reminders that give nothing away ([#52](https://github.com/natebassett/mavis/issues/52)) | A reminder is noticed when the window is hidden. | 2 | Should | Planned |
+| 9 | Trial speech software on an ordinary laptop ([#53](https://github.com/natebassett/mavis/issues/53)) | Speed, memory, heat and mistakes, measured before choosing. | 5, 7 | Should | Planned |
+| 10 | A real microphone and speech, as an optional install ([#54](https://github.com/natebassett/mavis/issues/54)) | Hold a key, speak and hear the answer. | 9 | Should | Planned |
+| 11 | Give Mavis its own voice ([#55](https://github.com/natebassett/mavis/issues/55)) | One voice that is neither clearly a man's nor a woman's. | 10 | Should | Planned |
+| 12 | Speak Home Assistant's language ([#56](https://github.com/natebassett/mavis/issues/56)) | Mavis's commands as Home Assistant messages, and back. | 6 | Should | Planned |
+| 13 | "The light" means the one in this room ([#57](https://github.com/natebassett/mavis/issues/57)) | "Turn on the light" works without naming the room. | 2, 5 | Could | Planned |
+| 14 | Prove Phase 4 and release 0.4.0 ([#58](https://github.com/natebassett/mavis/issues/58)) | Conversations that prove every exit criterion. | Every Must | Must | Planned |
 
 ### Exit criteria
 
 - The core behaves identically when using simulated interfaces or a future real adapter.
 - No microphone, speaker, device, or cloud account is required to verify the phase.
-- A recognised voice alone never approves a high-risk action, such as unlocking a door.
+- An answer only ever counts for the question that person was shown, whichever interface it came from.
+- Emergency stop works while MAVIS is busy, and stays after a restart.
+- Nothing private is spoken aloud or shown on a shared screen.
+- A recognised voice alone never approves, teaches, erases or does anything of more than low risk.
+- A deleted voiceprint is gone from every file MAVIS keeps.
+- MAVIS never reports a change as done when the home has not confirmed it.
 
 ---
 
@@ -212,7 +239,8 @@ All met on 28 December 2026. The [progress log](progress-log.md#what-proves-it) 
 ### Scope
 
 - [ ] Create a private local API and administrative dashboard.
-- [ ] Add user roles, secret handling, settings validation, and permission management.
+- [ ] Add user roles, logins, secret handling, settings validation, and permission management. Each person then has a private screen and their own reminders.
+- [ ] Add optional internet search: off until turned on, showing exactly what will be sent, with clear offline results and no cloud inference.
 - [ ] Add health checks, structured audit logs, and diagnostics.
 - [ ] Add data export, a way to clear the record of actions, and managed backup/restore procedures, building on the database upgrades from Phase 3.
 - [ ] Add release packaging, configuration profiles, upgrade checks, and rollback procedures.
@@ -234,7 +262,9 @@ All met on 28 December 2026. The [progress log](progress-log.md#what-proves-it) 
 - [ ] Provision the home server and secure its local network access.
 - [ ] Deploy and tune a suitable local model through a supported runtime, building on any earlier local-model evaluation. No cloud inference is required.
 - [ ] Connect approved microphones, speakers, and real device adapters.
-- [ ] Integrate selected smart-home services and device protocols.
+- [ ] Connect to a real Home Assistant, and to Matter devices through it.
+- [ ] Listen for MAVIS's name, with a clear sign that the microphone is on.
+- [ ] Measure recognition with real voices, then decide whether a recognised voice may do more. High-risk actions always need more than a voice.
 - [ ] Change devices on a timer or when something happens, with separate permission and safe recovery. Phase 3 reminders only ever say something.
 - [ ] Tune latency, reliability, energy use, privacy controls, and recovery behaviour.
 - [ ] Establish a staged update process with model/configuration evaluation and rollback.

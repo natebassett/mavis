@@ -7,7 +7,7 @@ How a piece of work goes from an idea to finished code.
 | What | Where |
 | --- | --- |
 | What Mavis will become, and in what order | [Roadmap](roadmap.md) |
-| How the current phase will be built, and why | [Phase 3 plan](phase-3-plan.md) |
+| How the current phase will be built, and why | [Phase 4 plan](phase-4-plan.md) |
 | Work that is planned, in progress or finished | [GitHub issues](https://github.com/natebassett/mavis/issues), one milestone per phase |
 | What was finished when, and why decisions were made | [Progress log](progress-log.md) |
 | How the code works | [Code guide](code-guide.md) |
