@@ -33,7 +33,7 @@ People often say it indirectly, so think about what would help them.
 If they want something done but it could mean several devices, or a value is missing, ask:
 {{"type": "clarification", "question": "..."}}
 
-For anything else, answer in one or two short sentences:
+For anything else, answer in one or two short sentences. {tone}
 {{"type": "reply", "text": "..."}}
 That includes chat, general questions, asking for advice, telling you not to do something, \
 wanting it later or only if something happens, repeating what someone else said, talking about \
@@ -83,13 +83,24 @@ class OllamaProvider:
         *,
         url: str = "http://127.0.0.1:11434",
         timeout_seconds: float = 30,
+        tone: str = "",
     ) -> None:
+        """Set up the provider. Nothing is sent yet.
+
+        Args:
+            model: The name of a model that Ollama has.
+            home: The devices it may name.
+            scenes: The scenes it may name.
+            url: Where Ollama listens.
+            timeout_seconds: How long to wait for an answer.
+            tone: How it should sound.
+        """
         scenes = tuple(scenes)
         self.name = f"{model}, running on this computer"
         self._model = model
         self._url = url
         self._timeout = timeout_seconds
-        self._instructions = _describe(home, scenes)
+        self._instructions = _describe(home, scenes, tone)
         self._schema = _allowed_answers(home, scenes)
         # Without this, a proxy set up in Windows would be sent what the user typed.
         self._opener = build_opener(ProxyHandler({}))
@@ -138,7 +149,7 @@ class OllamaProvider:
             raise ConnectionError("Ollama stopped in the middle of an answer.") from error
 
 
-def _describe(home: Home, scenes: tuple[Scene, ...]) -> str:
+def _describe(home: Home, scenes: tuple[Scene, ...], tone: str) -> str:
     """Tell the model about this home, so that nothing about it is fixed in the instructions."""
     rooms = {room.room_id: room.name for room in home.rooms}
     devices = [
@@ -156,7 +167,7 @@ def _describe(home: Home, scenes: tuple[Scene, ...]) -> str:
         f"changes several devices"
         for scene in scenes
     ]
-    return _INSTRUCTIONS.format(devices="\n".join(devices), actions="\n".join(actions))
+    return _INSTRUCTIONS.format(devices="\n".join(devices), actions="\n".join(actions), tone=tone)
 
 
 def _allowed_answers(home: Home, scenes: tuple[Scene, ...]) -> dict[str, Any]:

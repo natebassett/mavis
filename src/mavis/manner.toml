@@ -8,6 +8,9 @@ greeting = "Hello{name}. What can I do for you?"
 goodbye = "Goodbye. Type 'exit' to close me."
 introduction = "I am Mavis, the assistant for this home. Say 'help' to see what I can do."
 
+# How the language model should sound, if you use one. It cannot change what Mavis may do.
+tone = "Sound calm, warm and plain, like a helpful friend."
+
 help = """
 You can say things like:
   turn on the kitchen light         dim the lamp to 30

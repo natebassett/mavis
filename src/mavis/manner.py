@@ -14,12 +14,16 @@ MANNER_FILE = Path(__file__).with_name("manner.toml")
 
 @dataclass(frozen=True, slots=True)
 class Manner:
-    """Mavis's own words. "{name}" stands for a comma and what to call the person."""
+    """Mavis's own words. "{name}" stands for a comma and what to call the person.
+
+    ``tone`` is never shown. It tells the language model how to sound.
+    """
 
     greeting: str
     goodbye: str
     introduction: str
     help: str
+    tone: str
 
 
 def load_manner(path: Path = MANNER_FILE) -> Manner:

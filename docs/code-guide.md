@@ -600,7 +600,7 @@ Tests never use the internet, a real model, or your private data folder. Memory 
 
 **Change how Mavis talks**
 
-Edit `src/mavis/manner.toml`: the greeting, the goodbye, how it introduces itself and the help text. A mistake there stops Mavis at the start and says what to fix. Approvals, refusals, results and the emergency stop are in the code, next to what they describe, and `tests/integration/test_manner.py` checks that the file cannot change them.
+Edit `src/mavis/manner.toml`: the greeting, the goodbye, how it introduces itself, the help text, and the tone that the language model is asked for. A mistake there stops Mavis at the start and says what to fix. Approvals, refusals, results and the emergency stop are in the code, next to what they describe, and `tests/integration/test_manner.py` checks that the file cannot change them.
 
 **Add a device action**
 

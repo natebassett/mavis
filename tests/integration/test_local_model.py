@@ -8,6 +8,7 @@ from mavis.capabilities import Requester
 from mavis.config import Settings
 from mavis.home import HomeSimulator
 from mavis.language import Clarification, LayeredProvider, PhraseProvider, ScriptedProvider
+from mavis.manner import load_manner
 
 OWNER = Requester("mavis-owner", "typed", 1.0)
 BEDROOM_ON = {
@@ -84,9 +85,9 @@ def test_a_model_in_the_settings_is_used_after_the_phrases(settings, monkeypatch
     chosen = []
 
     class FakeOllama(ScriptedProvider):
-        def __init__(self, name, home, scenes, *, timeout_seconds):
+        def __init__(self, name, home, scenes, *, timeout_seconds, tone):
             super().__init__([BEDROOM_ON])
-            chosen.append((name, timeout_seconds))
+            chosen.append((name, timeout_seconds, tone))
 
         def problem(self):
             return "Ollama is not running"
@@ -100,7 +101,7 @@ def test_a_model_in_the_settings_is_used_after_the_phrases(settings, monkeypatch
     assert report.startswith("Problems with: Understanding.")
     assert "Understanding: Ollama is not running, so I only know the built-in phrases" in report
     # The model gives up just before the orchestrator does.
-    assert chosen == [("a-model", 4.5)]
+    assert chosen == [("a-model", 4.5, load_manner().tone)]
 
 
 def test_why_says_whether_the_model_chose_an_action(settings):

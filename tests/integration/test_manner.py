@@ -7,7 +7,13 @@ import pytest
 from mavis.manner import Manner
 from tests.support.talk import Talk
 
-PIRATE = Manner("Ahoy{name}!", "Farewell{name}!", "I be Mavis.", "Yer wish be my command.")
+PIRATE = Manner(
+    greeting="Ahoy{name}!",
+    goodbye="Farewell{name}!",
+    introduction="I be Mavis.",
+    help="Yer wish be my command.",
+    tone="Talk like a pirate.",
+)
 SAFETY = (
     "unlock the front door",
     "maybe",
@@ -56,4 +62,4 @@ def test_what_is_said_about_safety_does_not(tmp_path, pirate, monkeypatch):
 def test_only_small_talk_is_in_the_file():
     # Something new here needs a decision: is it really never about safety?
     names = [field.name for field in fields(Manner)]
-    assert names == ["greeting", "goodbye", "introduction", "help"]
+    assert names == ["greeting", "goodbye", "introduction", "help", "tone"]

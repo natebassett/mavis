@@ -122,6 +122,15 @@ def test_chat_sends_the_settings_and_the_message(provider, ollama_server):
     assert user == {"role": "user", "content": MESSAGE}
 
 
+def test_the_instructions_ask_for_the_tone(ollama_server, home):
+    url, answers, requests = ollama_server
+    answers.append((200, REPLY_BODY))
+
+    OllamaProvider(MODEL, home.home, (), url=url, tone="Be {odd}.").respond(Prompt(MESSAGE))
+
+    assert "short sentences. Be {odd}.\n" in requests[0][2]["messages"][0]["content"]
+
+
 def test_chat_sends_the_conversation_so_far(provider, ollama_server):
     _, answers, requests = ollama_server
     answers.append((200, REPLY_BODY))
